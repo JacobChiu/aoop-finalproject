@@ -29,11 +29,23 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-狀態列選目標 `track_tests` 或 `pattern_tests` 執行，或：
+共有 4 個測試程式：`track_tests`、`pattern_tests`、`project_tests`、`playback_tests`。
+Build 完之後在 VS Code 終端機（PowerShell）直接執行，每個最後都應該顯示 `0 failure(s)`：
+
+```powershell
+.\build\bin\Debug\track_tests.exe
+.\build\bin\Debug\pattern_tests.exe
+.\build\bin\Debug\project_tests.exe
+.\build\bin\Debug\playback_tests.exe
+```
+
+如果電腦有另外安裝 CMake（終端機打得出 `ctest`），也可以一次跑全部：
 
 ```bat
 ctest --test-dir build -C Debug --output-on-failure
 ```
+
+> VS Code 預設用的是 Visual Studio 內建的 CMake，它沒有加進 PATH，所以終端機打 `ctest` 會說找不到，這是正常的，直接執行上面的 .exe 就好。
 
 ## 目前的程式結構
 
@@ -41,9 +53,13 @@ ctest --test-dir build -C Debug --output-on-failure
 src/core/
 ├─ Step.h/.cpp             [A] 單一步進：ON/OFF + 力度 (0~127)
 ├─ InstrumentTrack.h/.cpp  [A] 單一樂器音軌：名稱、.wav、音量、16 個 Step、發聲
-└─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
+├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
+├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
+└─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部」兩種模式
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
 tests/pattern_tests.cpp    [B] Pattern 單元測試
+tests/project_tests.cpp    [B] Project 單元測試
+tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
 assets/samples/            預設音色 kick / snare / hihat / clap
 ```
 
@@ -52,7 +68,7 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 | 組員 A 徐偉瀞 | 組員 B 邱禹峰 |
 |---|---|
 | ✅ `Step`、`InstrumentTrack` | ✅ `Pattern`（管理多條 InstrumentTrack） |
-| 新增 / 刪除音軌（加進 B 的 Pattern） | `Project`、播放引擎（BPM 計時） |
+| 新增 / 刪除音軌（加進 B 的 Pattern） | ✅ `Project`、播放引擎（BPM 計時） |
 | 單一 Pattern 編輯畫面 | 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
 | 匯入 .wav（Windows 檔案總管） | `Exporter` / `JsonExporter` 存檔讀檔 |
 
@@ -156,3 +172,84 @@ int sounded = pattern.playStep(currentStep);   // 回傳這一步有幾條音軌
 - `addTrack()` 回傳的 `InstrumentTrack&` 只在下一次 `addTrack` / `removeTrack` / `moveTrack` 之前有效，之後請用 `getTrack(i)` 重新取得。
 - 音軌 index 或步數超出範圍會丟 `std::out_of_range`。
 - `makeDefault` 找不到音檔時不會出錯，只是那條音軌沒有音色（`hasSample()` 為 false）。
+
+## Project 使用說明（整個專案的資料）
+
+一個 `Project` = 好幾個 `Pattern` + 目前選取的 Pattern + BPM。**永遠至少有一個 Pattern**，所以 `getCurrentPattern()` 一定拿得到東西。
+
+```cpp
+#include "core/Project.h"
+
+Project project;                                 // 自動建立預設鼓組的 "Pattern 1"，BPM 120
+Pattern& editing = project.getCurrentPattern();  // 編輯畫面編輯的就是這個
+
+project.setBpm(140);                  // 40~300，超出會被夾住
+project.addPattern();                 // 新增預設鼓組的 "Pattern 2"，並自動選取它
+project.duplicatePattern(0);          // 複製第 1 個，放在它後面，名稱 "Pattern 1 copy"，並選取
+project.selectPattern(0);             // 切換到第 1 個
+if (!project.removePattern(2)) { /* 只剩一個時不能刪 */ }
+project.movePattern(1, 0);            // 第 2 個移到最前面（「播放全部」照這個順序播）
+
+for (int i = 0; i < project.getPatternCount(); ++i) {   // 畫 Pattern 列表
+    const bool selected = (i == project.getCurrentPatternIndex());
+    // ... project.getPattern(i).getName() ...
+}
+```
+
+| 函式 | 說明 |
+|---|---|
+| `Project(samplesDir = "assets/samples")` | 建立專案，內含一個預設鼓組的 "Pattern 1" |
+| `getBpm()` / `setBpm(bpm)` | 速度，40~300（`kMinBpm` / `kMaxBpm`），預設 120 |
+| `getPatternCount()` / `getPattern(i)` | Pattern 數量 / 第 `i` 個 |
+| `Pattern& addPattern(name = "")` | 新增預設鼓組 Pattern 並選取；名稱留空自動取 "Pattern N"（不重複） |
+| `Pattern& addPattern(Pattern p)` | 放入一個做好的 Pattern 並選取（讀檔時用） |
+| `Pattern& duplicatePattern(i)` | 複製第 `i` 個放在它後面並選取，名稱「原名 copy」 |
+| `bool removePattern(i)` | 刪除；只剩一個時回傳 false |
+| `movePattern(from, to)` | 調整順序 |
+| `getCurrentPatternIndex()` / `selectPattern(i)` / `getCurrentPattern()` | 目前選取 |
+| `begin()` / `end()` | `for (Pattern& p : project)` |
+| `stopAll()` | 所有聲音停止 |
+
+- 刪除 / 移動 Pattern 時，「目前選取」會跟著同一個 Pattern 走；刪掉的是選取的那個，就改選原位置的下一個（或最後一個）。
+- `addPattern` / `duplicatePattern` 回傳的 `Pattern&`，在下一次新增 / 刪除 / 移動 Pattern 之前有效。
+
+## PlaybackEngine 使用說明（播放引擎）
+
+一格的時間 = **60 ÷ BPM ÷ 4 秒**（16 格 = 4 拍 = 一小節）。120 BPM 時一格 0.125 秒。
+
+引擎不開執行緒：**主迴圈每個畫面呼叫一次 `update(經過秒數)`**，引擎自己判斷時間到了沒、該播哪一格。
+
+```cpp
+#include "core/PlaybackEngine.h"
+
+Project        project;
+PlaybackEngine engine(project);   // project 必須比 engine 活得久（兩個都放在 main 裡）
+sf::Clock      clock;
+
+while (window.isOpen()) {
+    // ... 處理事件；例如按空白鍵 → engine.togglePlay(); ...
+
+    const sf::Time dt = clock.restart();
+    engine.update(dt.asSeconds());           // ← 每個畫面一次
+
+    // ... 畫 GUI ...
+    // 正在播的那一格要亮起來：
+    //   engine.isPlaying() && patternIndex == engine.getPlayingPatternIndex()
+    //                      && step == engine.getCurrentStep()
+}
+```
+
+| 函式 | 說明 |
+|---|---|
+| `PlaybackEngine(project)` | 建立引擎 |
+| `play()` / `stop()` / `togglePlay()` / `isPlaying()` | 播放控制。`play()` 從第 0 格開始並立刻播出第 0 格；`stop()` 停止所有聲音並歸零 |
+| `setMode(mode)` / `getMode()` | `Mode::LoopPattern`：循環目前選取的 Pattern（播放中切換選取會跟著換）<br>`Mode::PlayAll`：從第 1 個 Pattern 開始依序播放全部，播完回到第 1 個 |
+| `int update(seconds)` | 主迴圈每個畫面呼叫；回傳這次走了幾格 |
+| `getCurrentStep()` | 目前播到第幾格（0~15），給 GUI 亮燈用 |
+| `getPlayingPatternIndex()` | 正在播哪一個 Pattern |
+| `getLastSoundedTrackCount()` | 最近一格有幾條音軌發聲 |
+| `static stepDurationSeconds(bpm)` | 某個 BPM 下一格的秒數 |
+
+- 播放中改 BPM、切換模式、切換選取都會從下一格開始生效，不用重新播放。
+- 程式卡住很久（例如拖動視窗）時，引擎會直接跳到正確的格子，只播最後一格，不會一口氣補播一堆聲音。
+- 計時精準度取決於畫面更新率：60 FPS 時每格最多差約 16 毫秒，鼓機使用上聽不太出來。
