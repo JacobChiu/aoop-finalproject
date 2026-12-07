@@ -1,0 +1,270 @@
+// Pattern 單元測試（組員 B）。執行：ctest 或直接跑 pattern_tests
+#include "core/Pattern.h"
+
+#include <functional>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+int checks   = 0;
+
+#define CHECK(cond)                                                                       \
+    do {                                                                                  \
+        ++checks;                                                                         \
+        if (!(cond)) {                                                                    \
+            ++failures;                                                                   \
+            std::cerr << "  FAIL " << __FILE__ << ":" << __LINE__ << "  " #cond "\n";      \
+        }                                                                                 \
+    } while (0)
+
+template <typename E, typename F>
+bool throws(F&& f) {
+    try {
+        f();
+    } catch (const E&) {
+        return true;
+    } catch (...) {
+    }
+    return false;
+}
+
+const std::string kAssets  = DRUM_ASSETS_DIR;
+const std::string kSamples = kAssets + "/samples";
+const std::string kKick    = kSamples + "/kick.wav";
+
+// 依序列出所有音軌名稱，方便檢查順序
+std::vector<std::string> names(const Pattern& p) {
+    std::vector<std::string> out;
+    for (const InstrumentTrack& t : p) {
+        out.push_back(t.getTrackName());
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+void testBasics() {
+    Pattern p;
+    CHECK(p.getName() == "Pattern 1");
+    CHECK(p.getTrackCount() == 0);
+    p.setName("Verse");
+    CHECK(p.getName() == "Verse");
+
+    Pattern q("Chorus");
+    CHECK(q.getName() == "Chorus");
+}
+
+void testAddTrack() {
+    Pattern p;
+    InstrumentTrack& kick = p.addTrack("Kick");
+    CHECK(kick.getTrackName() == "Kick");
+    CHECK(p.getTrackCount() == 1);
+
+    // 名稱留空 → 自動取名
+    p.addTrack();
+    p.addTrack("");
+    CHECK((names(p) == std::vector<std::string>{"Kick", "Track 2", "Track 3"}));
+
+    // 回傳的參考可以直接設定音軌
+    InstrumentTrack& t = p.addTrack("Snare");
+    t.setStepActive(4, true);
+    CHECK(p.getTrack(3).isStepActive(4));
+
+    CHECK(throws<std::out_of_range>([&] { (void)p.getTrack(4); }));
+    CHECK(throws<std::out_of_range>([&] { (void)p.getTrack(-1); }));
+}
+
+void testRemoveTrack() {
+    Pattern p;
+    for (const char* n : {"A", "B", "C", "D"}) p.addTrack(n);
+
+    p.removeTrack(1);
+    CHECK((names(p) == std::vector<std::string>{"A", "C", "D"}));
+    p.removeTrack(2);   // 最後一條
+    CHECK((names(p) == std::vector<std::string>{"A", "C"}));
+    p.removeTrack(0);   // 第一條
+    CHECK((names(p) == std::vector<std::string>{"C"}));
+
+    CHECK(throws<std::out_of_range>([&] { p.removeTrack(1); }));
+    p.removeTrack(0);
+    CHECK(p.getTrackCount() == 0);
+    CHECK(throws<std::out_of_range>([&] { p.removeTrack(0); }));
+}
+
+void testMoveTrack() {
+    Pattern p;
+    for (const char* n : {"A", "B", "C", "D", "E"}) p.addTrack(n);
+
+    p.moveTrack(1, 3);   // B 往後移
+    CHECK((names(p) == std::vector<std::string>{"A", "C", "D", "B", "E"}));
+    p.moveTrack(4, 0);   // E 移到最前面
+    CHECK((names(p) == std::vector<std::string>{"E", "A", "C", "D", "B"}));
+    p.moveTrack(2, 2);   // 原地不動
+    CHECK((names(p) == std::vector<std::string>{"E", "A", "C", "D", "B"}));
+    p.moveTrack(0, 4);   // 第一條移到最後
+    CHECK((names(p) == std::vector<std::string>{"A", "C", "D", "B", "E"}));
+
+    CHECK(throws<std::out_of_range>([&] { p.moveTrack(0, 5); }));
+    CHECK(throws<std::out_of_range>([&] { p.moveTrack(-1, 0); }));
+    CHECK((names(p) == std::vector<std::string>{"A", "C", "D", "B", "E"}));   // 失敗時不變
+}
+
+void testMoveKeepsSample() {
+    // 移動音軌時 InstrumentTrack 會被搬移 (move)，音色必須還能播
+    Pattern p = Pattern::makeDefault("P", kSamples);
+    p.getTrack(0).setStepActive(0, true);   // Kick
+    p.moveTrack(0, 3);
+    CHECK(p.getTrack(3).getTrackName() == "Kick");
+    CHECK(p.getTrack(3).hasSample());
+    CHECK(p.getTrack(3).playStep(0));
+    p.stopAll();
+}
+
+void testPlayStep() {
+    Pattern empty;
+    CHECK(empty.playStep(0) == 0);   // 沒有音軌：不發聲、不當機
+    CHECK(throws<std::out_of_range>([&] { empty.playStep(16); }));
+    CHECK(throws<std::out_of_range>([&] { empty.playStep(-1); }));
+
+    Pattern p = Pattern::makeDefault("Beat", kSamples);
+    InstrumentTrack& kick  = p.getTrack(0);
+    kick.setStepActive(0, true);
+    kick.setStepActive(8, true);
+    p.getTrack(1).setStepActive(4, true);    // Snare
+    p.getTrack(2).setStepActive(0, true);    // Hi-Hat
+    p.addTrack("No sample").setStepActive(0, true);   // ON 但沒有音色 → 不算
+
+    CHECK(p.playStep(0) == 2);   // Kick + Hi-Hat
+    CHECK(p.playStep(4) == 1);   // Snare
+    CHECK(p.playStep(8) == 1);   // Kick
+    CHECK(p.playStep(1) == 0);
+
+    // 播放引擎的典型用法：0~15 走一輪
+    int total = 0;
+    for (int s = 0; s < Pattern::kStepCount; ++s) total += p.playStep(s);
+    CHECK(total == 4);
+    p.stopAll();
+}
+
+void testClearAllSteps() {
+    Pattern p = Pattern::makeDefault("P", kSamples);
+    for (InstrumentTrack& t : p) {
+        t.setStepActive(0, true);
+        t.setStepActive(15, true);
+        t.setVolume(50.f);
+    }
+    p.clearAllSteps();
+    for (const InstrumentTrack& t : p) {
+        CHECK(t.getActiveStepCount() == 0);
+        CHECK(t.hasSample());            // 音色保留
+        CHECK(t.getVolume() == 50.f);    // 音量保留
+    }
+}
+
+void testMakeDefault() {
+    Pattern p = Pattern::makeDefault("Default", kSamples);
+    CHECK(p.getName() == "Default");
+    CHECK((names(p) == std::vector<std::string>{"Kick", "Snare", "Hi-Hat", "Clap"}));
+    for (const InstrumentTrack& t : p) {
+        CHECK(t.hasSample());
+        CHECK(t.getActiveStepCount() == 0);
+    }
+    CHECK(p.getTrack(0).getWavFilePath() == kKick);
+
+    // 找不到音檔：仍然有 4 條音軌，只是沒有音色
+    Pattern missing = Pattern::makeDefault("Missing", "no/such/folder");
+    CHECK(missing.getTrackCount() == 4);
+    for (const InstrumentTrack& t : missing) CHECK(!t.hasSample());
+}
+
+void testDuplicate() {
+    Pattern a = Pattern::makeDefault("A", kSamples);
+    a.getTrack(0).setStepActive(0, true);
+    a.getTrack(0).getStep(0).setVelocity(60);
+    a.getTrack(1).setStepActive(12, true);
+    a.getTrack(2).setVolume(25.f);
+    a.addTrack("Empty");   // 沒有音色的音軌也要複製
+
+    Pattern b = a.duplicate("B");
+    CHECK(b.getName() == "B");
+    CHECK(names(b) == names(a));
+    for (int i = 0; i < a.getTrackCount(); ++i) {
+        const InstrumentTrack& ta = a.getTrack(i);
+        const InstrumentTrack& tb = b.getTrack(i);
+        CHECK(tb.hasSample() == ta.hasSample());
+        CHECK(tb.getWavFilePath() == ta.getWavFilePath());
+        CHECK(tb.getVolume() == ta.getVolume());
+        for (int s = 0; s < Pattern::kStepCount; ++s) {
+            CHECK(tb.isStepActive(s) == ta.isStepActive(s));
+            CHECK(tb.getStep(s).getVelocity() == ta.getStep(s).getVelocity());
+        }
+    }
+    CHECK(b.getTrack(0).getStep(0).getVelocity() == 60);
+
+    // 兩份互不影響
+    b.getTrack(0).toggleStep(0);
+    b.getTrack(2).setVolume(90.f);
+    b.removeTrack(4);
+    CHECK(a.getTrack(0).isStepActive(0));
+    CHECK(a.getTrack(2).getVolume() == 25.f);
+    CHECK(a.getTrackCount() == 5);
+
+    CHECK(b.playStep(12) == 1);   // 複製出來的音色可以播
+    a.stopAll();
+    b.stopAll();
+}
+
+// Project 之後很可能用 std::vector<Pattern> 存多個 Pattern：
+// vector 擴充時會搬移 Pattern，裡面的音軌音色必須仍然可用
+void testPatternsInVector() {
+    std::vector<Pattern> patterns;
+    for (int i = 0; i < 10; ++i) {
+        patterns.push_back(Pattern::makeDefault("P" + std::to_string(i + 1), kSamples));
+        patterns.back().getTrack(i % 4).setStepActive(i, true);
+    }
+    int played = 0;
+    for (int i = 0; i < 10; ++i) {
+        played += patterns[i].playStep(i);
+    }
+    CHECK(played == 10);
+
+    patterns.erase(patterns.begin() + 2);
+    CHECK(patterns.size() == 9);
+    CHECK(patterns[2].getName() == "P4");
+    CHECK(patterns[2].playStep(3) == 1);
+    for (Pattern& p : patterns) p.stopAll();
+}
+
+}  // namespace
+
+int main() {
+    const std::vector<std::pair<const char*, std::function<void()>>> tests = {
+        {"Pattern basics", testBasics},
+        {"Pattern addTrack", testAddTrack},
+        {"Pattern removeTrack", testRemoveTrack},
+        {"Pattern moveTrack", testMoveTrack},
+        {"Pattern moveTrack keeps sample", testMoveKeepsSample},
+        {"Pattern playStep", testPlayStep},
+        {"Pattern clearAllSteps", testClearAllSteps},
+        {"Pattern makeDefault", testMakeDefault},
+        {"Pattern duplicate", testDuplicate},
+        {"Pattern in std::vector", testPatternsInVector},
+    };
+
+    for (const auto& [name, fn] : tests) {
+        const int before = failures;
+        try {
+            fn();
+        } catch (const std::exception& e) {
+            ++failures;
+            std::cerr << "  EXCEPTION " << e.what() << "\n";
+        }
+        std::cout << (failures == before ? "[ OK ] " : "[FAIL] ") << name << "\n";
+    }
+    std::cout << "\n" << checks << " checks, " << failures << " failure(s)\n";
+    return failures == 0 ? 0 : 1;
+}

@@ -29,7 +29,7 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-狀態列選目標 `track_tests` 執行，或：
+狀態列選目標 `track_tests` 或 `pattern_tests` 執行，或：
 
 ```bat
 ctest --test-dir build -C Debug --output-on-failure
@@ -40,8 +40,10 @@ ctest --test-dir build -C Debug --output-on-failure
 ```
 src/core/
 ├─ Step.h/.cpp             [A] 單一步進：ON/OFF + 力度 (0~127)
-└─ InstrumentTrack.h/.cpp  [A] 單一樂器音軌：名稱、.wav、音量、16 個 Step、發聲
+├─ InstrumentTrack.h/.cpp  [A] 單一樂器音軌：名稱、.wav、音量、16 個 Step、發聲
+└─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
+tests/pattern_tests.cpp    [B] Pattern 單元測試
 assets/samples/            預設音色 kick / snare / hihat / clap
 ```
 
@@ -49,7 +51,7 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 
 | 組員 A 徐偉瀞 | 組員 B 邱禹峰 |
 |---|---|
-| ✅ `Step`、`InstrumentTrack` | `Pattern`（管理多條 InstrumentTrack） |
+| ✅ `Step`、`InstrumentTrack` | ✅ `Pattern`（管理多條 InstrumentTrack） |
 | 新增 / 刪除音軌（加進 B 的 Pattern） | `Project`、播放引擎（BPM 計時） |
 | 單一 Pattern 編輯畫面 | 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
 | 匯入 .wav（Windows 檔案總管） | `Exporter` / `JsonExporter` 存檔讀檔 |
@@ -99,3 +101,58 @@ for (InstrumentTrack& t : tracks) {
 - `std::vector` 新增元素後，之前拿到的 `InstrumentTrack&` 可能失效，請用 index 重新取得。
 - 步進 index 超出 0~15 會丟 `std::out_of_range`，方便抓出播放引擎算錯步數的 bug。
 - 音色檔路徑是相對於執行檔的位置；`assets/` 會在建置後自動複製到執行檔旁邊。
+
+## Pattern 使用說明（給組員 A 做新增 / 刪除音軌、編輯畫面用）
+
+```cpp
+#include "core/Pattern.h"
+
+// 建立預設鼓組：Kick / Snare / Hi-Hat / Clap（步進全空）
+Pattern pattern = Pattern::makeDefault("Pattern 1");
+
+// 新增音軌（匯入 .wav 時）：
+InstrumentTrack& t = pattern.addTrack("My Sound");   // 名稱留空會自動叫 "Track N"
+if (!t.loadWavFile(path)) {
+    pattern.removeTrack(pattern.getTrackCount() - 1);  // 載入失敗就把剛加的刪掉
+}
+
+// 刪除 / 調換順序
+pattern.removeTrack(2);
+pattern.moveTrack(0, 3);   // 第 1 條移到第 4 個位置
+
+// 編輯畫面：用 index 走過每條音軌
+for (int i = 0; i < pattern.getTrackCount(); ++i) {
+    InstrumentTrack& track = pattern.getTrack(i);
+    // ... 畫 track 的 16 格 ...
+}
+// 或直接 range-for
+for (InstrumentTrack& track : pattern) { /* ... */ }
+
+// 播放引擎每走一步：
+int sounded = pattern.playStep(currentStep);   // 回傳這一步有幾條音軌真的發聲
+```
+
+### 完整介面
+
+| 函式 | 說明 |
+|---|---|
+| `Pattern(name)` | 建立空的 Pattern（預設名稱 "Pattern 1"） |
+| `getName()` / `setName(name)` | 名稱 |
+| `InstrumentTrack& addTrack(name = "")` | 在最後新增一條空音軌並回傳它 |
+| `removeTrack(i)` | 刪除第 `i` 條，後面的往前補 |
+| `moveTrack(from, to)` | 把第 `from` 條移到第 `to` 個位置 |
+| `getTrackCount()` / `getTrack(i)` | 音軌數量 / 取得第 `i` 條 |
+| `begin()` / `end()` | 讓 `for (InstrumentTrack& t : pattern)` 可以用 |
+| `int playStep(step)` | 每條音軌播放第 `step` 步（0~15），回傳發聲的音軌數 |
+| `stopAll()` | 所有音軌停止發聲 |
+| `clearAllSteps()` | 所有步進設為 OFF（音色、音量保留） |
+| `Pattern duplicate(newName) const` | 複製出一份內容一樣的新 Pattern（兩份互不影響） |
+| `static makeDefault(name, samplesDir)` | 預設四軌鼓組；`samplesDir` 預設 `"assets/samples"` |
+| `Pattern::kStepCount` | 常數 16 |
+
+### 注意事項
+
+- **Pattern 也是 move-only**（因為裡面的 InstrumentTrack 不能複製）。放進 `std::vector<Pattern>` 沒問題；要複製一份請用 `duplicate()`。
+- `addTrack()` 回傳的 `InstrumentTrack&` 只在下一次 `addTrack` / `removeTrack` / `moveTrack` 之前有效，之後請用 `getTrack(i)` 重新取得。
+- 音軌 index 或步數超出範圍會丟 `std::out_of_range`。
+- `makeDefault` 找不到音檔時不會出錯，只是那條音軌沒有音色（`hasSample()` 為 false）。
