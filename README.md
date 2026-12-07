@@ -2,11 +2,11 @@
 
 AOOP 期末專題 — 113511166 徐偉瀞（組員 A）、112511121 邱禹峰（組員 B）
 
-C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0
+C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0 · nlohmann/json 3.12.0
 
 ## 建置與執行（Windows + VS Code）
 
-第三方函式庫由 CMake 在第一次設定時自動下載，**不需要手動安裝 SFML / ImGui**。
+第三方函式庫由 CMake 在第一次設定時自動下載，**不需要手動安裝 SFML / ImGui / JSON 函式庫**。
 
 需要：Visual Studio 2022 或 Build Tools 2022（勾選「使用 C++ 的桌面開發」）、VS Code 的 **CMake Tools** 擴充。
 
@@ -32,7 +32,7 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 4 個測試程式：`track_tests`、`pattern_tests`、`project_tests`、`playback_tests`。
+共有 5 個測試程式：`track_tests`、`pattern_tests`、`project_tests`、`playback_tests`、`exporter_tests`。
 Build 完之後在 VS Code 終端機（PowerShell）直接執行，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
@@ -40,6 +40,7 @@ Build 完之後在 VS Code 終端機（PowerShell）直接執行，每個最後�
 .\build\bin\Debug\pattern_tests.exe
 .\build\bin\Debug\project_tests.exe
 .\build\bin\Debug\playback_tests.exe
+.\build\bin\Debug\exporter_tests.exe
 ```
 
 如果電腦有另外安裝 CMake（終端機打得出 `ctest`），也可以一次跑全部：
@@ -68,12 +69,17 @@ src/gui/                   （只用 ImGui，不碰 SFML）
 ├─ TopBar.h/.cpp           [B] 頂部控制列：播放 / 停止、BPM、模式、播放位置
 ├─ PatternListPanel.h/.cpp [B] 所有 Pattern：列表、新增、複製、刪除、排序、改名
 └─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面（目前是 B 先放的暫時版，A 直接改寫）
+src/export/
+├─ Exporter.h/.cpp         [B] 抽象類別：「把 Project 寫成某種檔案格式」的共同介面
+└─ JsonExporter.h/.cpp     [B] 繼承 Exporter：存成 .json，也能讀回來
 src/platform/
-└─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
+├─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
+└─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗（A 匯入 .wav 也可以用）
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
 tests/pattern_tests.cpp    [B] Pattern 單元測試
 tests/project_tests.cpp    [B] Project 單元測試
 tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
+tests/exporter_tests.cpp   [B] Exporter / JsonExporter 單元測試
 assets/samples/            預設音色 kick / snare / hihat / clap
 ```
 
@@ -84,12 +90,13 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 | ✅ `Step`、`InstrumentTrack` | ✅ `Pattern`（管理多條 InstrumentTrack） |
 | 新增 / 刪除音軌（加進 B 的 Pattern） | ✅ `Project`、播放引擎（BPM 計時） |
 | 單一 Pattern 編輯畫面（改寫 `src/gui/PatternEditorPanel.cpp`，見下方「給組員 A」） | ✅ 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
-| 匯入 .wav（Windows 檔案總管） | `Exporter` / `JsonExporter` 存檔讀檔 |
+| 匯入 .wav（Windows 檔案總管，可以用 `src/platform/FileDialog.h`） | ✅ `Exporter` / `JsonExporter` 存檔讀檔 |
 
 ## 主程式畫面（DrumMachine）
 
 ```
-┌ [Play]  BPM [==|====] 120   (•) Loop pattern ( ) Play all   ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯  Pattern 1  1/16 ┐
+┌ File ────────────────────────────────────────────────────────────────────────────────────────┐
+├ [Play]  BPM [==|====] 120   (•) Loop pattern ( ) Play all   ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯  Pattern 1  1/16 ┤
 ├ Patterns ────────────────┬ Pattern editor ──────────────────────────────────────────────────────┤
 │ [New] [Copy] [Delete]    │ Pattern 1                                                             │
 │ [Move up] [Move down]    │          1   2   3   4    5   6   7   8    9 ...                     │
@@ -104,6 +111,10 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 
 | 操作 | 說明 |
 |---|---|
+| **File → New project**（Ctrl+N） | 開新專案（會先確認，因為沒存的東西會不見） |
+| **File → Open...**（Ctrl+O） | 開啟 `.json` 專案檔 |
+| **File → Save**（Ctrl+S） | 存檔；還沒存過的話會先問要存在哪裡 |
+| **File → Save as...**（Ctrl+Shift+S） | 另存新檔 |
 | **Play / Stop**、鍵盤 **空白鍵** | 播放 / 停止（在輸入框打字時空白鍵不會觸發） |
 | **BPM** 滑桿 | 拖曳改速度 40~300；**Ctrl + 點一下**可以直接輸入數字 |
 | **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
@@ -134,7 +145,7 @@ void draw(const ImVec2& pos, const ImVec2& size, Pattern& pattern, int highlight
 
 - 可以自由新增 `PatternEditorPanel` 的成員函式、成員變數（例如音量滑桿、試聽按鈕、「新增音軌」按鈕）。
 - 新增 / 刪除音軌：`pattern.addTrack(name)`、`pattern.removeTrack(i)`；匯入音色：`track.loadWavFile(utf8Path)`（說明見下方 Pattern / InstrumentTrack 段落）。
-- Windows 開檔視窗（`GetOpenFileNameW`）可以放在 `src/platform/`，CMake 已經連結好 `comdlg32`。
+- Windows 開檔視窗已經寫好了：`platform::showOpenDialog(owner, {"WAV audio", "wav"})`（`src/platform/FileDialog.h`），回傳 UTF-8 路徑，直接交給 `track.loadWavFile()`。
 - 顏色、格子大小可以用 `src/gui/Theme.h` 的常數，畫面風格會一致。
 - 畫面程式只用 ImGui，不需要 include SFML。
 
@@ -319,3 +330,64 @@ while (window.isOpen()) {
 - 播放中改 BPM、切換模式、切換選取都會從下一格開始生效，不用重新播放。
 - 程式卡住很久（例如拖動視窗）時，引擎會直接跳到正確的格子，只播最後一格，不會一口氣補播一堆聲音。
 - 計時精準度取決於畫面更新率：60 FPS 時每格最多差約 16 毫秒，鼓機使用上聽不太出來。
+
+## 存檔 / 讀檔（Exporter / JsonExporter）
+
+```
+          Exporter（抽象類別）
+            · formatName() / fileExtension() / write()   ← 純虛擬函式，子類別一定要實作
+            · saveToFile()                                ← 開檔 → 呼叫 write() → 檢查錯誤（每種格式都一樣）
+              △
+              │ 繼承
+          JsonExporter
+            · write()          存成 JSON
+            · read() / loadFromFile()   從 JSON 讀回 Project（只有 JSON 能完整讀回來）
+```
+
+- **多型**：存檔的程式只需要拿著 `const Exporter&`，呼叫 `saveToFile()` 時會自動用到實際子類別的 `write()`。之後要加新格式（例如匯出 MIDI），只要再寫一個繼承 `Exporter` 的類別。
+- **Template Method 設計模式**：`saveToFile()` 不是 virtual，「開檔、檢查寫入成功」的流程寫在基底類別；只有「內容怎麼寫」交給子類別。
+- 失敗時丟出 `ProjectFileError`（繼承 `std::runtime_error`），`what()` 是可以直接顯示給使用者看的英文訊息。
+
+```cpp
+#include "export/JsonExporter.h"
+
+JsonExporter json;
+json.saveToFile(project, "D:/beats/my beat.json");          // 存檔（路徑是 UTF-8，中文可）
+
+std::vector<std::string> missing;                            // 找不到的音檔會放在這裡
+Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDir(), &missing);
+```
+
+### 檔案格式（.json，第 1 版）
+
+```json
+{
+  "app": "16-step-drum-machine",
+  "version": 1,
+  "bpm": 120,
+  "currentPattern": 0,
+  "patterns": [
+    {
+      "name": "Pattern 1",
+      "tracks": [
+        { "name": "Kick", "volume": 80.0, "builtinSample": "kick.wav",
+          "steps": "x...x...x...x...",
+          "velocity": [127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127] },
+        { "name": "My sound", "volume": 70.0, "sampleFile": "D:/sounds/my.wav",
+          "steps": "....x.......x...",
+          "velocity": [127, 127, 127, 127, 100, 127, 127, 127, 127, 127, 127, 127, 90, 127, 127, 127] }
+      ]
+    }
+  ]
+}
+```
+
+| 欄位 | 說明 |
+|---|---|
+| `builtinSample` | 內建音色（`assets/samples/` 裡的檔案），只記檔名，**換電腦開也找得到** |
+| `sampleFile` | 自己匯入的音色，記完整路徑；沒有音色的音軌兩個都不寫 |
+| `steps` | 16 個字，`x` = 打開、`.` = 關閉，用文字編輯器打開也看得懂 |
+| `velocity` | 每一格的力度 0~127 |
+
+- 找不到音檔**不算錯誤**：那條音軌沒有聲音，程式會跳出視窗列出找不到哪些檔案。（注意：這時再存檔，找不到的音檔路徑不會被保留。）
+- 數值超出範圍（例如手動改成 `"bpm": 999`）會自動修正；格式不對、檔案壞掉會顯示錯誤訊息，不會當掉。

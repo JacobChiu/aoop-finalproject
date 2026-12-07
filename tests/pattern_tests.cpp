@@ -1,6 +1,8 @@
 // Pattern 單元測試（組員 B）。執行：ctest 或直接跑 pattern_tests
 #include "core/Pattern.h"
 
+#include <SFML/System/Err.hpp>
+
 #include <functional>
 #include <iostream>
 #include <stdexcept>
@@ -36,6 +38,21 @@ bool throws(F&& f) {
 const std::string kAssets  = DRUM_ASSETS_DIR;
 const std::string kSamples = kAssets + "/samples";
 const std::string kKick    = kSamples + "/kick.wav";
+
+// 測試故意讀不存在的音檔時，SFML 會印出錯誤訊息；在這個物件存在的期間先關掉
+class QuietSfmlErrors {
+public:
+    QuietSfmlErrors() : previous(sf::err().rdbuf(nullptr)) {}
+    ~QuietSfmlErrors() {
+        sf::err().rdbuf(previous);
+        sf::err().clear();
+    }
+    QuietSfmlErrors(const QuietSfmlErrors&)            = delete;
+    QuietSfmlErrors& operator=(const QuietSfmlErrors&) = delete;
+
+private:
+    std::streambuf* previous;
+};
 
 // 依序列出所有音軌名稱，方便檢查順序
 std::vector<std::string> names(const Pattern& p) {
@@ -176,6 +193,7 @@ void testMakeDefault() {
     CHECK(p.getTrack(0).getWavFilePath() == kKick);
 
     // 找不到音檔：仍然有 4 條音軌，只是沒有音色
+    const QuietSfmlErrors quiet;
     Pattern missing = Pattern::makeDefault("Missing", "no/such/folder");
     CHECK(missing.getTrackCount() == 4);
     for (const InstrumentTrack& t : missing) CHECK(!t.hasSample());

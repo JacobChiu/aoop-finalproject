@@ -31,6 +31,15 @@ FetchContent_Declare(SFML
     SYSTEM)
 FetchContent_MakeAvailable(SFML)
 
+# nlohmann/json：存檔 / 讀檔用的 JSON 函式庫（只有標頭檔）
+FetchContent_Declare(json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.12.0
+    GIT_SHALLOW ON
+    EXCLUDE_FROM_ALL
+    SYSTEM)
+FetchContent_MakeAvailable(json)
+
 if(DRUM_BUILD_APP)
     # ImGui-SFML v3.0 官方測試搭配的是 Dear ImGui v1.91.1
     FetchContent_Declare(imgui
@@ -75,7 +84,7 @@ file(GLOB_RECURSE DRUM_CORE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/export/*.cpp)
 add_library(drum_core STATIC ${DRUM_CORE_SOURCES})
 target_include_directories(drum_core PUBLIC src)
-target_link_libraries(drum_core PUBLIC SFML::Audio)
+target_link_libraries(drum_core PUBLIC SFML::Audio PRIVATE nlohmann_json::nlohmann_json)
 drum_set_warnings(drum_core)
 
 # ---------------------------------------------------------------------------

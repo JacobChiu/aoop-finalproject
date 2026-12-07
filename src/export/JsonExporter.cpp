@@ -1,0 +1,174 @@
+#include "export/JsonExporter.h"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <utility>
+
+using json   = nlohmann::json;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr const char* kAppId = "16-step-drum-machine";
+
+// 如果 file 在 folder 裡面，回傳相對路徑（用 / 分隔），否則回傳空的
+std::optional<std::string> relativeInside(const std::string& file, const std::string& folder) {
+    if (file.empty() || folder.empty()) {
+        return std::nullopt;
+    }
+    const fs::path relative =
+        fs::u8path(file).lexically_normal().lexically_relative(fs::u8path(folder).lexically_normal());
+    if (relative.empty() || relative.is_absolute() || relative.begin()->u8string() == "..") {
+        return std::nullopt;
+    }
+    return relative.generic_u8string();
+}
+
+json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
+    json out;
+    out["name"]   = track.getTrackName();
+    out["volume"] = track.getVolume();
+    if (track.hasSample()) {
+        if (const auto builtin = relativeInside(track.getWavFilePath(), samplesDir)) {
+            out["builtinSample"] = *builtin;
+        } else {
+            out["sampleFile"] = fs::u8path(track.getWavFilePath()).generic_u8string();
+        }
+    }
+    std::string      steps;
+    std::vector<int> velocity;
+    for (int i = 0; i < Pattern::kStepCount; ++i) {
+        const Step& step = track.getStep(i);
+        steps += step.getIsActive() ? 'x' : '.';
+        velocity.push_back(step.getVelocity());
+    }
+    out["steps"]    = steps;
+    out["velocity"] = velocity;
+    return out;
+}
+
+void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesDir,
+                   std::vector<std::string>* missingSamples) {
+    if (!in.is_object()) {
+        throw ProjectFileError("A track in the file is not valid.");
+    }
+    InstrumentTrack& track = pattern.addTrack(in.value("name", std::string()));
+    track.setVolume(in.value("volume", InstrumentTrack::kDefaultVolume));
+
+    std::string samplePath;
+    if (in.contains("builtinSample")) {
+        // 跟 Pattern::makeDefault 用一樣的組法（資料夾 + "/" + 檔名），同一個音檔的路徑字串才會一致。
+        // （不用 path 的 / 運算子：它在 Windows 會插入 '\'，變成 "samples\kick.wav" 和 "samples/kick.wav" 兩種寫法）
+        samplePath = samplesDir + "/" + in.at("builtinSample").get<std::string>();
+    } else if (in.contains("sampleFile")) {
+        samplePath = in.at("sampleFile").get<std::string>();
+    }
+    if (!samplePath.empty() && !track.loadWavFile(samplePath) && missingSamples != nullptr) {
+        missingSamples->push_back(samplePath);
+    }
+
+    const std::string steps = in.value("steps", std::string());
+    for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(steps.size()); ++i) {
+        track.setStepActive(i, steps[i] == 'x' || steps[i] == 'X');
+    }
+    if (in.contains("velocity")) {
+        const json& velocity = in.at("velocity");
+        if (!velocity.is_array()) {
+            throw ProjectFileError("Track \"" + track.getTrackName() + "\" has invalid velocity data.");
+        }
+        for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(velocity.size()); ++i) {
+            track.getStep(i).setVelocity(velocity.at(i).get<int>());   // 超出 0~127 會被夾住
+        }
+    }
+}
+
+}  // namespace
+
+// ---- Exporter 介面 ----------------------------------------------------------
+
+std::string JsonExporter::formatName() const { return "Drum machine project (JSON)"; }
+
+std::string JsonExporter::fileExtension() const { return "json"; }
+
+void JsonExporter::write(const Project& project, std::ostream& out) const {
+    json root;
+    root["app"]            = kAppId;
+    root["version"]        = kFormatVersion;
+    root["bpm"]            = project.getBpm();
+    root["currentPattern"] = project.getCurrentPatternIndex();
+    root["patterns"]       = json::array();
+    for (const Pattern& pattern : project) {
+        json jsonPattern;
+        jsonPattern["name"]   = pattern.getName();
+        jsonPattern["tracks"] = json::array();
+        for (const InstrumentTrack& track : pattern) {
+            jsonPattern["tracks"].push_back(trackToJson(track, project.getSamplesDir()));
+        }
+        root["patterns"].push_back(std::move(jsonPattern));
+    }
+    // replace：萬一名稱裡有不合法的 UTF-8，換成 � 而不是讓整個存檔失敗
+    out << root.dump(2, ' ', false, json::error_handler_t::replace) << '\n';
+    if (!out) {
+        throw ProjectFileError("Writing the project failed.");
+    }
+}
+
+// ---- 讀檔 -------------------------------------------------------------------
+
+Project JsonExporter::read(std::istream& in, const std::string& samplesDir,
+                           std::vector<std::string>* missingSamples) const {
+    json root;
+    try {
+        root = json::parse(in);
+    } catch (const json::parse_error&) {
+        throw ProjectFileError("This file is not valid JSON, so it cannot be opened as a project.");
+    }
+
+    try {
+        if (!root.is_object() || root.value("app", std::string()) != kAppId) {
+            throw ProjectFileError("This JSON file is not a drum machine project.");
+        }
+        const int version = root.value("version", 0);
+        if (version < 1 || version > kFormatVersion) {
+            throw ProjectFileError("Project file version " + std::to_string(version) +
+                                   " is not supported by this program.");
+        }
+        const json& patterns = root.at("patterns");
+        if (!patterns.is_array() || patterns.empty()) {
+            throw ProjectFileError("The project file contains no patterns.");
+        }
+
+        Project project(samplesDir);   // 建構時會有一個預設的 Pattern 1，讀完後刪掉
+        for (const json& jsonPattern : patterns) {
+            if (!jsonPattern.is_object()) {
+                throw ProjectFileError("A pattern in the file is not valid.");
+            }
+            Pattern pattern(jsonPattern.value("name", std::string("Pattern")));
+            for (const json& jsonTrack : jsonPattern.value("tracks", json::array())) {
+                trackFromJson(jsonTrack, pattern, samplesDir, missingSamples);
+            }
+            project.addPattern(std::move(pattern));
+        }
+        project.removePattern(0);   // 拿掉建構時的預設 Pattern
+
+        project.setBpm(root.value("bpm", Project::kDefaultBpm));
+        const int current = root.value("currentPattern", 0);
+        project.selectPattern(current >= 0 && current < project.getPatternCount() ? current : 0);
+        return project;
+    } catch (const json::exception&) {
+        // 欄位型別不對（例如 bpm 是文字）等等
+        throw ProjectFileError("The project file is damaged or was edited incorrectly.");
+    }
+}
+
+Project JsonExporter::loadFromFile(const std::string& utf8Path, const std::string& samplesDir,
+                                   std::vector<std::string>* missingSamples) const {
+    std::ifstream in(fs::u8path(utf8Path), std::ios::binary);
+    if (!in) {
+        throw ProjectFileError("Cannot open \"" + utf8Path + "\".");
+    }
+    return read(in, samplesDir, missingSamples);
+}
