@@ -1,0 +1,95 @@
+#include "gui/TopBar.h"
+
+#include "gui/Theme.h"
+
+namespace {
+
+constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+                                         ImGuiWindowFlags_NoScrollbar |
+                                         ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+}  // namespace
+
+void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, PlaybackEngine& engine) {
+    ImGui::SetNextWindowPos(pos);
+    ImGui::SetNextWindowSize(size);
+    ImGui::Begin("##TopBar", nullptr, kFixedPanel);
+
+    // 讓這一列的元件垂直置中
+    const float rowHeight = ImGui::GetFrameHeight();
+    ImGui::SetCursorPosY((size.y - rowHeight) * 0.5f);
+
+    // ---- 播放 / 停止 ----------------------------------------------------------
+    const bool playing = engine.isPlaying();
+    theme::pushButtonColors(playing ? theme::kStopButton : theme::kPlayButton);
+    if (ImGui::Button(playing ? "Stop" : "Play", ImVec2(90.f, 0.f))) {
+        engine.togglePlay();
+    }
+    ImGui::PopStyleColor(3);
+    ImGui::SetItemTooltip("Space");
+
+    // ---- BPM -----------------------------------------------------------------
+    ImGui::SameLine(0.f, 24.f);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("BPM");
+    ImGui::SameLine();
+    int bpm = project.getBpm();
+    ImGui::SetNextItemWidth(200.f);
+    if (ImGui::SliderInt("##bpm", &bpm, Project::kMinBpm, Project::kMaxBpm)) {
+        project.setBpm(bpm);
+    }
+    ImGui::SetItemTooltip("Drag to change tempo, Ctrl+click to type a value");
+
+    // ---- 播放模式 ---------------------------------------------------------------
+    ImGui::SameLine(0.f, 24.f);
+    const PlaybackEngine::Mode mode = engine.getMode();
+    if (ImGui::RadioButton("Loop pattern", mode == PlaybackEngine::Mode::LoopPattern)) {
+        engine.setMode(PlaybackEngine::Mode::LoopPattern);
+    }
+    ImGui::SetItemTooltip("Repeat the selected pattern");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Play all", mode == PlaybackEngine::Mode::PlayAll)) {
+        engine.setMode(PlaybackEngine::Mode::PlayAll);
+    }
+    ImGui::SetItemTooltip("Play every pattern in list order, then start again");
+
+    // ---- 目前位置 ---------------------------------------------------------------
+    ImGui::SameLine(0.f, 28.f);
+    drawStepLights(engine);
+
+    ImGui::SameLine(0.f, 14.f);
+    ImGui::AlignTextToFramePadding();
+    if (playing) {
+        const Pattern& now = project.getPattern(engine.getPlayingPatternIndex());
+        ImGui::Text("%s  %2d/16", now.getName().c_str(), engine.getCurrentStep() + 1);
+    } else {
+        ImGui::TextColored(theme::kMutedText, "Stopped");
+    }
+
+    ImGui::End();
+}
+
+// 16 個小燈：播放中那一格亮橘色；每拍第一格稍微亮一點，方便看拍子
+void TopBar::drawStepLights(const PlaybackEngine& engine) {
+    constexpr float kLight    = 12.f;
+    constexpr float kGap      = 3.f;
+    constexpr float kGroupGap = 7.f;
+
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float  top    = origin.y + (ImGui::GetFrameHeight() - kLight) * 0.5f;
+    ImDrawList*  draw   = ImGui::GetWindowDrawList();
+
+    float x = origin.x;
+    for (int step = 0; step < Pattern::kStepCount; ++step) {
+        if (step > 0 && step % 4 == 0) {
+            x += kGroupGap;
+        }
+        const bool lit = engine.isPlaying() && engine.getCurrentStep() == step;
+        const ImVec4& color = lit ? theme::kAccent : (step % 4 == 0 ? theme::kStepOffBeat : theme::kStepOff);
+        draw->AddRectFilled(ImVec2(x, top), ImVec2(x + kLight, top + kLight),
+                            ImGui::GetColorU32(color), 2.f);
+        x += kLight + kGap;
+    }
+    ImGui::Dummy(ImVec2(x - origin.x, ImGui::GetFrameHeight()));
+}

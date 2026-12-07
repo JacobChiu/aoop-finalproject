@@ -92,6 +92,10 @@ void PlaybackEngine::triggerCurrentStep() {
 
 int PlaybackEngine::getCurrentStep() const { return currentStep; }
 
-int PlaybackEngine::getPlayingPatternIndex() const { return playingPattern; }
+int PlaybackEngine::getPlayingPatternIndex() const {
+    // 播放中有 Pattern 被刪掉時，在走到下一格之前也要回傳有效的 index，
+    // 不然 GUI 用它去 project.getPattern() 會丟出 out_of_range
+    return std::min(playingPattern, project->getPatternCount() - 1);
+}
 
 int PlaybackEngine::getLastSoundedTrackCount() const { return lastSoundedCount; }

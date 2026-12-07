@@ -49,7 +49,7 @@ public:
 
     // ---- 給 GUI 顯示用 -------------------------------------------------------
     int getCurrentStep() const;            // 目前（剛播出）的是第幾格，0~15
-    int getPlayingPatternIndex() const;    // 正在播哪一個 Pattern（播放中才有意義）
+    int getPlayingPatternIndex() const;    // 正在播哪一個 Pattern（播放中才有意義；保證是有效的 index）
     int getLastSoundedTrackCount() const;  // 最近一格有幾條音軌發聲
 
     // 某個 BPM 下一格的秒數 = 60 / BPM / 4

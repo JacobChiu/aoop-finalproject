@@ -240,6 +240,9 @@ void testPlayAllWhenPatternRemoved() {
 
     // 播放中把正在播的（最後一個）刪掉，下一格不能出錯
     CHECK(project.removePattern(2));
+    // 還沒走到下一格時，GUI 拿到的 index 也必須有效（拿去 getPattern 不能丟例外）
+    CHECK(engine.getPlayingPatternIndex() < project.getPatternCount());
+    CHECK(project.getPattern(engine.getPlayingPatternIndex()).getTrackCount() == 4);
     engine.update(kStep120);
     CHECK(engine.getPlayingPatternIndex() == 0);
     CHECK(engine.getCurrentStep() == 1);

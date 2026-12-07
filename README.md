@@ -13,7 +13,10 @@ C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0
 1. VS Code 開啟 repo 資料夾。
 2. `Ctrl+Shift+P` → **CMake: Select a Kit** → 選 **Visual Studio … 2022 Release - amd64**。
 3. 等 CMake 跑完（第一次要下載，約 1~3 分鐘）。
-4. 狀態列按 **Build**。
+4. 狀態列 **Build** 旁邊的建置目標選 **`all`**（才會把主程式和所有測試一起編），再按 **Build**。
+5. 執行主程式：終端機輸入 `.\build\bin\Debug\DrumMachine.exe`，或狀態列的執行目標選 `DrumMachine` 再按 ▶。
+
+> 剛 pull 到新的 `.cpp` 檔（尤其是第一次出現 `src/main.cpp`）時，先 `Ctrl+Shift+P` → **CMake: Configure** 再 Build。
 
 ### 新增檔案不用改 CMakeLists.txt
 
@@ -56,6 +59,17 @@ src/core/
 ├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
 └─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部」兩種模式
+src/main.cpp               [B] 程式進入點：建立 App 並執行
+src/app/
+└─ App.h/.cpp              [B] SFML 視窗 + 主迴圈：事件（空白鍵播放）、呼叫播放引擎、畫畫面
+src/gui/                   （只用 ImGui，不碰 SFML）
+├─ Theme.h/.cpp            [B] 共用顏色、尺寸、字型
+├─ MainScreen.h/.cpp       [B] 主畫面版面：上方控制列 + 左邊 Pattern 列表 + 右邊編輯區
+├─ TopBar.h/.cpp           [B] 頂部控制列：播放 / 停止、BPM、模式、播放位置
+├─ PatternListPanel.h/.cpp [B] 所有 Pattern：列表、新增、複製、刪除、排序、改名
+└─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面（目前是 B 先放的暫時版，A 直接改寫）
+src/platform/
+└─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
 tests/pattern_tests.cpp    [B] Pattern 單元測試
 tests/project_tests.cpp    [B] Project 單元測試
@@ -69,8 +83,60 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 |---|---|
 | ✅ `Step`、`InstrumentTrack` | ✅ `Pattern`（管理多條 InstrumentTrack） |
 | 新增 / 刪除音軌（加進 B 的 Pattern） | ✅ `Project`、播放引擎（BPM 計時） |
-| 單一 Pattern 編輯畫面 | 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
+| 單一 Pattern 編輯畫面（改寫 `src/gui/PatternEditorPanel.cpp`，見下方「給組員 A」） | ✅ 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
 | 匯入 .wav（Windows 檔案總管） | `Exporter` / `JsonExporter` 存檔讀檔 |
+
+## 主程式畫面（DrumMachine）
+
+```
+┌ [Play]  BPM [==|====] 120   (•) Loop pattern ( ) Play all   ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯  Pattern 1  1/16 ┐
+├ Patterns ────────────────┬ Pattern editor ──────────────────────────────────────────────────────┤
+│ [New] [Copy] [Delete]    │ Pattern 1                                                             │
+│ [Move up] [Move down]    │          1   2   3   4    5   6   7   8    9 ...                     │
+│ ▶ Pattern 1              │ Kick    ■   □   □   □    □   □   □   □    ■ ...                     │
+│   Chorus                 │ Snare   □   □   □   □    ■   □   □   □    □ ...                     │
+│                          │ ...                                                                   │
+│ ─ Selected pattern ───── │                                                                       │
+│ [Pattern 1          ]    │                                                                       │
+│ 4 tracks, 12 steps on    │                                                                       │
+└──────────────────────────┴───────────────────────────────────────────────────────────────────────┘
+```
+
+| 操作 | 說明 |
+|---|---|
+| **Play / Stop**、鍵盤 **空白鍵** | 播放 / 停止（在輸入框打字時空白鍵不會觸發） |
+| **BPM** 滑桿 | 拖曳改速度 40~300；**Ctrl + 點一下**可以直接輸入數字 |
+| **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
+| **Play all** | 從列表第一個 Pattern 開始依序播放，播完回到第一個（列表順序 = 播放順序） |
+| 右上 16 個小燈 | 正在播第幾格；旁邊顯示正在播的 Pattern 名稱 |
+| **New** | 新增一個預設鼓組（Kick / Snare / Hi-Hat / Clap）的 Pattern |
+| **Copy** | 複製選取的 Pattern（格子、音色、音量都一樣），放在它下面 |
+| **Delete** | 刪除選取的 Pattern（會先跳出確認視窗）；只剩一個時不能刪 |
+| **Move up / Move down** | 調整順序（影響 Play all 的播放順序） |
+| 列表中的 ▶ | 正在播放的 Pattern |
+| Selected pattern 輸入框 | 改名；清空的話會自動變成 "Untitled" |
+| 編輯區的格子 | 點一下開 / 關；白框 = 正在播放的那一格 |
+
+- 介面文字是英文：ImGui 內建字型沒有中文字，中文會顯示成「?」。之後如果要中文介面，可以在 `src/gui/Theme.cpp` 的 `loadFonts()` 載入中文字型（例如 `C:/Windows/Fonts/msjh.ttc`，並使用 `GetGlyphRangesChineseFull()`）。
+- 畫面更新率設在 120 FPS（`src/app/App.cpp`），播放引擎計時誤差每格最多約 8 毫秒。
+
+## 給組員 A：接上單一 Pattern 編輯畫面
+
+目前 `src/gui/PatternEditorPanel.cpp` 是 B 先放的**暫時版本**：只有「每條音軌 16 格、點一下開 / 關」，讓播放功能可以先測試。正式的編輯畫面請直接改寫這個檔案：
+
+```cpp
+// src/gui/PatternEditorPanel.h —— 這個函式的參數請保持不變，其他地方就都不用改
+void draw(const ImVec2& pos, const ImVec2& size, Pattern& pattern, int highlightStep);
+//        └ 視窗位置、大小（MainScreen 算好傳進來）
+//                                              └ 目前選取的 Pattern
+//                                                                └ 正在播的格子 0~15；-1 = 這個 Pattern 沒在播
+```
+
+- 可以自由新增 `PatternEditorPanel` 的成員函式、成員變數（例如音量滑桿、試聽按鈕、「新增音軌」按鈕）。
+- 新增 / 刪除音軌：`pattern.addTrack(name)`、`pattern.removeTrack(i)`；匯入音色：`track.loadWavFile(utf8Path)`（說明見下方 Pattern / InstrumentTrack 段落）。
+- Windows 開檔視窗（`GetOpenFileNameW`）可以放在 `src/platform/`，CMake 已經連結好 `comdlg32`。
+- 顏色、格子大小可以用 `src/gui/Theme.h` 的常數，畫面風格會一致。
+- 畫面程式只用 ImGui，不需要 include SFML。
 
 ## InstrumentTrack 使用說明（給組員 B 實作 Pattern 用）
 
@@ -246,7 +312,7 @@ while (window.isOpen()) {
 | `setMode(mode)` / `getMode()` | `Mode::LoopPattern`：循環目前選取的 Pattern（播放中切換選取會跟著換）<br>`Mode::PlayAll`：從第 1 個 Pattern 開始依序播放全部，播完回到第 1 個 |
 | `int update(seconds)` | 主迴圈每個畫面呼叫；回傳這次走了幾格 |
 | `getCurrentStep()` | 目前播到第幾格（0~15），給 GUI 亮燈用 |
-| `getPlayingPatternIndex()` | 正在播哪一個 Pattern |
+| `getPlayingPatternIndex()` | 正在播哪一個 Pattern（一定是有效的 index，就算播放中有 Pattern 被刪掉） |
 | `getLastSoundedTrackCount()` | 最近一格有幾條音軌發聲 |
 | `static stepDurationSeconds(bpm)` | 某個 BPM 下一格的秒數 |
 

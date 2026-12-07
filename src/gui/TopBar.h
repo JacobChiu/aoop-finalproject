@@ -1,0 +1,25 @@
+#pragma once
+
+#include "core/PlaybackEngine.h"
+#include "core/Project.h"
+
+#include <imgui.h>
+
+// =============================================================================
+// TopBar —— 頂部控制列（負責人：組員 B 邱禹峰）
+//
+// ┌──────────────────────────────────────────────────────────────────────────┐
+// │ [ Play ]  BPM [====|=====] 120   (•) Loop pattern ( ) Play all   ▮▯▯▯ ... │
+// └──────────────────────────────────────────────────────────────────────────┘
+//  * Play / Stop：開始 / 停止播放（鍵盤空白鍵也可以）
+//  * BPM：速度 40~300（Ctrl + 點一下可以直接輸入數字）
+//  * 模式：循環目前的 Pattern / 依序播放全部 Pattern
+//  * 右邊 16 個小燈：正在播第幾格，以及正在播哪個 Pattern
+// =============================================================================
+class TopBar {
+public:
+    void draw(const ImVec2& pos, const ImVec2& size, Project& project, PlaybackEngine& engine);
+
+private:
+    static void drawStepLights(const PlaybackEngine& engine);
+};
