@@ -6,6 +6,7 @@
 #include <cfloat>
 #include <cstdio>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -39,6 +40,8 @@ std::string fileNameOf(const std::string& path) {
     return pos == std::string::npos ? path : path.substr(pos + 1);
 }
 
+constexpr const char* kDeletePopupId = "Delete track?";
+
 }  // namespace
 
 // =============================================================================
@@ -50,8 +53,23 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("Pattern editor", nullptr, kFixedPanel);
 
-    drawHeader(pattern);
-    drawTrackTable(pattern, highlightStep);
+    // 這個 Pattern 正在播放 → 鎖住會改變音軌結構的操作
+    const bool locked = highlightStep >= 0;
+    if (statusPattern != &pattern) {   // 換了 Pattern，舊訊息不再相關
+        statusText.clear();
+        statusPattern = &pattern;
+    }
+
+    drawHeader(pattern, locked);
+    drawTrackTable(pattern, highlightStep, locked);
+    drawFooter(pattern, locked);
+
+    // 對話框跟按鈕在同一個視窗裡開啟 / 繪製，ID 範圍才會一致
+    if (requestDeletePopup) {
+        ImGui::OpenPopup(kDeletePopupId);
+        requestDeletePopup = false;
+    }
+    drawDeletePopup(pattern, locked);
 
     ImGui::End();
 }
@@ -59,30 +77,34 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
 // =============================================================================
 // 標題列
 // =============================================================================
-void PatternEditorPanel::drawHeader(const Pattern& pattern) {
+void PatternEditorPanel::drawHeader(const Pattern& pattern, bool locked) {
     ImGui::TextUnformatted(pattern.getName().c_str());
     ImGui::SameLine();
     ImGui::TextColored(theme::kMutedText, "  %d tracks  -  left-click a square: on / off,  right-click: velocity",
                        pattern.getTrackCount());
+    if (locked) {
+        ImGui::TextColored(theme::kAccent,
+                           "Playing: adding, deleting and moving tracks is locked. Steps and volume stay live.");
+    }
     ImGui::Spacing();
 }
 
 // =============================================================================
 // 音軌表格
 // =============================================================================
-void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep) {
+void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep, bool locked) {
     if (pattern.getTrackCount() == 0) {
-        ImGui::TextColored(theme::kMutedText, "This pattern has no tracks.");
+        ImGui::TextColored(theme::kMutedText, "This pattern has no tracks yet. Add one below.");
         return;
     }
 
     const ImGuiTableFlags flags = ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg |
                                   ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollX |
                                   ImGuiTableFlags_ScrollY;
-    const float footer = 0.f;
+    const float footer = ImGui::GetFrameHeightWithSpacing() * 2.f + ImGui::GetTextLineHeightWithSpacing();
     const ImVec2 tableSize(0.f, std::max(ImGui::GetContentRegionAvail().y - footer, 120.f));
 
-    const int columns = 4;
+    const int columns = 5;
     if (!ImGui::BeginTable("tracks", columns, flags, tableSize)) {
         return;
     }
@@ -91,12 +113,21 @@ void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep) {
     ImGui::TableSetupColumn("Sound", ImGuiTableColumnFlags_WidthFixed, kSoundColWidth);
     ImGui::TableSetupColumn("Volume", ImGuiTableColumnFlags_WidthFixed, kVolumeColWidth);
     ImGui::TableSetupColumn("Steps", ImGuiTableColumnFlags_WidthFixed, stepsColumnWidth());
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
     drawStepNumberRow();
 
     for (int i = 0; i < pattern.getTrackCount(); ++i) {
-        drawTrackRow(pattern, i, highlightStep);
+        drawTrackRow(pattern, i, highlightStep, locked);
     }
     ImGui::EndTable();
+
+    // 上移 / 下移在整張表畫完後才執行
+    if (pendingMoveFrom >= 0) {
+        if (!locked) {
+            pattern.moveTrack(pendingMoveFrom, pendingMoveTo);
+        }
+        pendingMoveFrom = pendingMoveTo = -1;
+    }
 }
 
 // 標題列：一般欄位顯示名稱，「Steps」欄改成 1~16 的編號，對齊下面的格子
@@ -124,7 +155,7 @@ void PatternEditorPanel::drawStepNumberRow() {
     }
 }
 
-void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlightStep) {
+void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlightStep, bool locked) {
     InstrumentTrack& track = pattern.getTrack(index);
     ImGui::PushID(index);
     ImGui::TableNextRow(ImGuiTableRowFlags_None, theme::kStepButtonSize + 4.f);
@@ -167,6 +198,30 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
     // ---- 16 格步進 -----------------------------------------------------------
     ImGui::TableSetColumnIndex(3);
     drawStepCells(track, highlightStep);
+
+    // ---- 操作 ----------------------------------------------------------------
+    ImGui::TableSetColumnIndex(4);
+    ImGui::BeginDisabled(locked);
+    ImGui::BeginDisabled(index == 0);
+    if (ImGui::ArrowButton("##up", ImGuiDir_Up)) {
+        pendingMoveFrom = index;
+        pendingMoveTo   = index - 1;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(index == pattern.getTrackCount() - 1);
+    if (ImGui::ArrowButton("##down", ImGuiDir_Down)) {
+        pendingMoveFrom = index;
+        pendingMoveTo   = index + 1;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Delete")) {
+        pendingDelete        = index;
+        pendingDeletePattern = &pattern;
+        requestDeletePopup   = true;
+    }
+    ImGui::EndDisabled();
 
     ImGui::PopID();
 }
@@ -220,4 +275,78 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
         }
         ImGui::PopID();
     }
+}
+
+// =============================================================================
+// 表格下方：新增音軌、清除步進、狀態訊息
+// =============================================================================
+void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
+    ImGui::BeginDisabled(locked);
+    ImGui::SetNextItemWidth(170.f);
+    const bool enter = ImGui::InputTextWithHint("##newTrack", "New track name", newTrackName.data(),
+                                                newTrackName.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::SameLine();
+    if (ImGui::Button("+ Add track") || enter) {
+        const InstrumentTrack& added = pattern.addTrack(newTrackName.data());   // 空白會自動叫 Track N
+        setStatus("Added \"" + added.getTrackName() + "\".", false);
+        newTrackName[0] = '\0';
+    }
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(pattern.getTrackCount() == 0);
+    if (ImGui::Button("Clear all steps")) {
+        pattern.clearAllSteps();
+        setStatus("Cleared every step in \"" + pattern.getName() + "\".", false);
+    }
+    ImGui::EndDisabled();
+
+    if (!statusText.empty()) {
+        ImGui::TextColored(statusIsError ? theme::kStopButton : theme::kMutedText, "%s", statusText.c_str());
+    }
+}
+
+void PatternEditorPanel::setStatus(std::string text, bool isError) {
+    statusText    = std::move(text);
+    statusIsError = isError;
+}
+
+// =============================================================================
+// 刪除確認視窗（防呆）
+// =============================================================================
+void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(kDeletePopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+
+    const bool valid = pendingDeletePattern == &pattern && pendingDelete >= 0 &&
+                       pendingDelete < pattern.getTrackCount();
+    if (locked || !valid) {   // 開始播放了，或音軌已經不在：直接取消
+        pendingDelete = -1;
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+
+    const std::string name = pattern.getTrack(pendingDelete).getTrackName();
+    ImGui::Text("Delete track \"%s\"?", name.c_str());
+    ImGui::TextColored(theme::kMutedText, "Its sound, volume and all 16 steps will be removed.");
+    ImGui::Spacing();
+
+    theme::pushButtonColors(theme::kStopButton);
+    const bool confirmed = ImGui::Button("Delete", ImVec2(110.f, 0.f));
+    ImGui::PopStyleColor(3);
+    if (confirmed) {
+        pattern.removeTrack(pendingDelete);
+        setStatus("Deleted \"" + name + "\".", false);
+        pendingDelete = -1;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        pendingDelete = -1;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
