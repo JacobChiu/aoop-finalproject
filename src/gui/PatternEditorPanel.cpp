@@ -29,6 +29,10 @@ float stepOffset(int step) {
 
 float stepsColumnWidth() { return stepOffset(Pattern::kStepCount - 1) + theme::kStepButtonSize; }
 
+ImVec4 lerp(const ImVec4& a, const ImVec4& b, float t) {
+    return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
+}
+
 // 只取檔名（路徑分隔符號 / 和反斜線都處理）
 std::string fileNameOf(const std::string& path) {
     const auto pos = path.find_last_of("/\\");
@@ -58,7 +62,8 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
 void PatternEditorPanel::drawHeader(const Pattern& pattern) {
     ImGui::TextUnformatted(pattern.getName().c_str());
     ImGui::SameLine();
-    ImGui::TextColored(theme::kMutedText, "  %d tracks  -  left-click a square: on / off", pattern.getTrackCount());
+    ImGui::TextColored(theme::kMutedText, "  %d tracks  -  left-click a square: on / off,  right-click: velocity",
+                       pattern.getTrackCount());
     ImGui::Spacing();
 }
 
@@ -180,7 +185,9 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
         Step&      cell = track.getStep(step);
         const bool on   = cell.getIsActive();
         const ImVec4 off = (step % 4 == 0) ? theme::kStepOffBeat : theme::kStepOff;
-        const ImVec4 color = on ? theme::kAccent : off;
+        // 打開的格子：力度越大越亮
+        const float  strength = static_cast<float>(cell.getVelocity()) / static_cast<float>(Step::kMaxVelocity);
+        const ImVec4 color    = on ? lerp(theme::kStepOffBeat, theme::kAccent, 0.35f + 0.65f * strength) : off;
         ImGui::PushStyleColor(ImGuiCol_Button, color);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? theme::kAccentHover : theme::kStepHover);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::kAccentHover);
@@ -192,6 +199,24 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
         if (step == highlightStep) {   // 正在播放的位置：白色外框
             drawList->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
                               ImGui::GetColorU32(theme::kPlayhead), 4.f, 0, 2.f);
+        }
+
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Step %d  %s  velocity %d", step + 1, on ? "on" : "off", cell.getVelocity());
+        }
+        // 右鍵：調整這一步的力度
+        if (ImGui::BeginPopupContextItem("velocity")) {
+            ImGui::Text("%s - step %d", track.getTrackName().c_str(), step + 1);
+            int velocity = cell.getVelocity();
+            ImGui::SetNextItemWidth(180.f);
+            if (ImGui::SliderInt("Velocity", &velocity, Step::kMinVelocity, Step::kMaxVelocity)) {
+                cell.setVelocity(velocity);
+                cell.setActive(true);   // 調了力度就代表要這一步發聲
+            }
+            if (ImGui::Button(cell.getIsActive() ? "Turn off" : "Turn on")) {
+                cell.toggle();
+            }
+            ImGui::EndPopup();
         }
         ImGui::PopID();
     }
