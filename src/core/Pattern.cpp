@@ -119,6 +119,13 @@ Pattern Pattern::duplicate(std::string newName) const {
             dst.setStepActive(i, s.getIsActive());
             dst.getStep(i).setVelocity(s.getVelocity());
         }
+        // 旋律音軌（組員 A）：種類、音高範圍、音符也要一起複製
+        dst.setKind(src.getKind());
+        dst.setOctave(src.getOctave());
+        dst.setRootNote(src.getRootNote());
+        for (const Note& note : src.getNotes()) {
+            dst.addNote(note.step, note.row, note.length, note.velocity);
+        }
     }
     return copy;
 }

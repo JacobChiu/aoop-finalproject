@@ -1,8 +1,12 @@
 // 旋律音軌 / piano roll 資料的單元測試（組員 A）。執行：ctest 或直接跑 melody_tests
 #include "core/InstrumentTrack.h"
+#include "core/Pattern.h"
+#include "core/Project.h"
+#include "export/JsonExporter.h"
 
 #include <functional>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -227,6 +231,73 @@ void testBuiltInSamples() {
     CHECK(guitar.getSampleDuration() > 2.5f);
 }
 
+// ---- 跟組員 B 的功能一起：複製 Pattern、存檔 / 讀檔 ---------------------------
+void fillMelody(InstrumentTrack& t) {
+    t.setKind(TrackKind::Melody);
+    t.setOctave(2);
+    t.setRootNote(48);
+    t.addNote(0, 0, 4, 90);
+    t.addNote(4, 7, 2);
+    t.addNote(4, 12, 8, 40);
+}
+
+bool sameMelody(const InstrumentTrack& a, const InstrumentTrack& b) {
+    if (a.getKind() != b.getKind() || a.getOctave() != b.getOctave() || a.getRootNote() != b.getRootNote() ||
+        a.getNotes().size() != b.getNotes().size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < a.getNotes().size(); ++i) {
+        const Note& x = a.getNotes()[i];
+        const Note& y = b.getNotes()[i];
+        if (x.step != y.step || x.row != y.row || x.length != y.length || x.velocity != y.velocity) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void testDuplicateKeepsMelody() {
+    Pattern p("P");
+    p.addTrack("Kick");
+    fillMelody(p.addTrack("Bass"));
+    const Pattern copy = p.duplicate("P copy");
+    CHECK(copy.getTrackCount() == 2);
+    CHECK(!copy.getTrack(0).isMelody());
+    CHECK(sameMelody(copy.getTrack(1), p.getTrack(1)));
+}
+
+void testSaveLoadKeepsMelody() {
+    Project project(kSamples);
+    Pattern& pattern = project.getCurrentPattern();
+    InstrumentTrack& bass = pattern.addTrack("Bass");
+    fillMelody(bass);
+    CHECK(bass.loadWavFile(kSamples + "/bass.wav"));
+    const int bassIndex = pattern.getTrackCount() - 1;
+
+    JsonExporter exporter;
+    std::stringstream file;
+    exporter.write(project, file);
+    std::vector<std::string> missing;
+    const Project loaded = exporter.read(file, kSamples, &missing);
+    CHECK(missing.empty());
+
+    const InstrumentTrack& back = loaded.getCurrentPattern().getTrack(bassIndex);
+    CHECK(back.getTrackName() == "Bass");
+    CHECK(back.hasSample());
+    CHECK(sameMelody(back, bass));
+    CHECK(!loaded.getCurrentPattern().getTrack(0).isMelody());   // 鼓音軌還是鼓
+
+    // 沒有 "kind" 的舊存檔 → 鼓音軌；音符資料壞掉 → ProjectFileError
+    std::stringstream oldFile(R"({"app":"16-step-drum-machine","version":1,"bpm":120,"currentPattern":0,
+        "patterns":[{"name":"P","tracks":[{"name":"Kick","volume":80,"steps":"x...............","velocity":[]}]}]})");
+    const Project old = exporter.read(oldFile, kSamples);
+    CHECK(!old.getCurrentPattern().getTrack(0).isMelody());
+
+    std::stringstream broken(R"({"app":"16-step-drum-machine","version":1,"bpm":120,"currentPattern":0,
+        "patterns":[{"name":"P","tracks":[{"name":"Bad","kind":"melody","notes":[{"step":3,"row":99}]}]}]})");
+    CHECK(throws<ProjectFileError>([&] { (void)exporter.read(broken, kSamples); }));
+}
+
 }  // namespace
 
 int main() {
@@ -239,6 +310,8 @@ int main() {
         {"Melody playback and note length", testMelodyPlayback},
         {"Voice limit and reload", testVoiceLimitAndReload},
         {"Built-in bass and guitar", testBuiltInSamples},
+        {"Pattern copy keeps melody", testDuplicateKeepsMelody},
+        {"Save / load keeps melody", testSaveLoadKeepsMelody},
     };
 
     for (const auto& [name, fn] : tests) {

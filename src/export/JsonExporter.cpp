@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 using json   = nlohmann::json;
@@ -47,6 +48,21 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
     }
     out["steps"]    = steps;
     out["velocity"] = velocity;
+
+    // 旋律音軌（組員 A）。鼓音軌不寫這些欄位，舊的存檔也能照常讀取。
+    if (track.isMelody()) {
+        out["kind"]     = "melody";
+        out["octave"]   = track.getOctave();
+        out["rootNote"] = track.getRootNote();
+        json notes      = json::array();
+        for (const Note& note : track.getNotes()) {
+            notes.push_back({{"step", note.step},
+                             {"row", note.row},
+                             {"length", note.length},
+                             {"velocity", note.velocity}});
+        }
+        out["notes"] = std::move(notes);
+    }
     return out;
 }
 
@@ -81,6 +97,25 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
         }
         for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(velocity.size()); ++i) {
             track.getStep(i).setVelocity(velocity.at(i).get<int>());   // 超出 0~127 會被夾住
+        }
+    }
+
+    // 旋律音軌（組員 A）。沒有 "kind" 的舊存檔一律當作鼓音軌。
+    if (in.value("kind", std::string("drum")) == "melody") {
+        track.setKind(TrackKind::Melody);
+        track.setOctave(in.value("octave", InstrumentTrack::kDefaultOctave));
+        track.setRootNote(in.value("rootNote", InstrumentTrack::kDefaultRootNote));
+        const json notes = in.value("notes", json::array());
+        if (!notes.is_array()) {
+            throw ProjectFileError("Track \"" + track.getTrackName() + "\" has invalid note data.");
+        }
+        for (const json& note : notes) {
+            try {
+                track.addNote(note.at("step").get<int>(), note.at("row").get<int>(),
+                              note.value("length", 1), note.value("velocity", Step::kDefaultVelocity));
+            } catch (const std::exception&) {   // 欄位缺少、型別不對，或格子 / 音高超出範圍
+                throw ProjectFileError("Track \"" + track.getTrackName() + "\" has an invalid note.");
+            }
         }
     }
 }
