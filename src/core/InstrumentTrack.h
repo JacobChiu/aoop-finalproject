@@ -5,6 +5,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <vector>
 
 // 只做前置宣告：SFML 的音訊物件完全封裝在 InstrumentTrack.cpp 裡，
 // 使用這個標頭的人（Pattern、GUI、Exporter）不需要 include SFML。
@@ -13,11 +14,28 @@ class SoundBuffer;
 class Sound;
 }  // namespace sf
 
+// 音軌的種類：鼓（16 格開 / 關）或旋律（piano roll 上的音符）
+enum class TrackKind { Drum, Melody };
+
+// 旋律音軌上的一個音符
+struct Note {
+    int step     = 0;                        // 從第幾格開始 (0~15)
+    int row      = 0;                        // 第幾個半音 (0~23)，0 = 這條音軌最低的 C
+    int length   = 1;                        // 長度幾格 (1~16)，不會超過第 16 格
+    int velocity = Step::kDefaultVelocity;   // 力度 0~127
+};
+
 // =============================================================================
 // InstrumentTrack —— 單一樂器音軌（負責人：組員 A 徐偉瀞）
 //
 // 封裝：軌道名稱、.wav 路徑、音量 (0~100)、16 個 Step，以及 SFML 的
 // SoundBuffer / Sound。外部只要呼叫 playStep(i) 就會依照目前音量發聲。
+//
+// 兩種音軌（getKind()）：
+//  * Drum：  16 個 Step 開 / 關，跟原本一樣
+//  * Melody：兩個八度 (24 個半音) × 16 格的音符，可以拉長。只要一個「單音」取樣，
+//            其他音高用變調播放（setPitch）做出來；取樣本身是什麼音高由 rootNote 決定。
+//            播放引擎的用法完全一樣：每一格呼叫 playStep(step)。
 //
 // 注意：
 //  * 這個類別「只能移動、不能複製」(move-only)，因為 sf::Sound 綁定在
@@ -33,6 +51,12 @@ public:
     static constexpr float kMaxVolume     = 100.f;
     static constexpr float kDefaultVolume = 80.f;
 
+    static constexpr int kNoteRows        = 24;   // 兩個八度
+    static constexpr int kMinOctave       = 1;    // 最低那個 C 的八度：C1 ~ C6
+    static constexpr int kMaxOctave       = 6;
+    static constexpr int kDefaultOctave   = 3;    // C3 ~ B4
+    static constexpr int kDefaultRootNote = 60;   // 取樣的音高，MIDI 60 = C4
+
     explicit InstrumentTrack(std::string name = "Track");
     ~InstrumentTrack();
 
@@ -44,6 +68,11 @@ public:
     // ---- 名稱 ---------------------------------------------------------------
     const std::string& getTrackName() const;
     void               setTrackName(std::string name);
+
+    // ---- 種類 ---------------------------------------------------------------
+    TrackKind getKind() const;
+    void      setKind(TrackKind kind);   // 換種類時會先停止所有聲音
+    bool      isMelody() const;
 
     // ---- 音色 ---------------------------------------------------------------
     // 載入音檔（.wav；SFML 也支援 .ogg/.flac）。
@@ -63,8 +92,33 @@ public:
     bool        isStepActive(int index) const;
     Step&       getStep(int index);
     const Step& getStep(int index) const;
-    int         getActiveStepCount() const;
-    void        clearSteps();
+    int         getActiveStepCount() const;   // 鼓：打開的格數；旋律：音符數
+    void        clearSteps();                 // 鼓：關掉所有格子；旋律：清除所有音符
+
+    // ---- 旋律：音高範圍 -----------------------------------------------------
+    // piano roll 顯示的範圍是 C{octave} ~ B{octave+1}，換八度會整條音軌一起移調。
+    int  getOctave() const;
+    void setOctave(int octave);            // 夾在 kMinOctave ~ kMaxOctave
+    int  getLowestNote() const;            // 最低那個 C 的 MIDI 編號
+    int  rowToMidi(int row) const;         // 第 row 列對應的 MIDI 編號
+    // 取樣本身的音高（例如錄的是吉他彈 C4 就設 60）。播放時用它算要升降幾個半音。
+    int  getRootNote() const;
+    void setRootNote(int midiNote);        // 夾在 0 ~ 127
+    // MIDI 編號 → "C4"、"F#3"
+    static std::string noteName(int midiNote);
+
+    // ---- 旋律：音符 ---------------------------------------------------------
+    const std::vector<Note>& getNotes() const;
+    // 找出「蓋住」(step, row) 這一格的音符，回傳它在 getNotes() 的 index；沒有回傳 -1
+    int  findNoteAt(int step, int row) const;
+    // 新增音符，回傳它的 index。同一列被它蓋到的舊音符會先刪掉。
+    int  addNote(int step, int row, int length = 1, int velocity = Step::kDefaultVelocity);
+    // 刪除蓋住 (step, row) 的音符；沒有音符回傳 false
+    bool removeNoteAt(int step, int row);
+    // 改長度：至少 1 格，不會超過第 16 格，也不會蓋到同一列的下一個音符
+    void setNoteLength(int noteIndex, int length);
+    void setNoteVelocity(int noteIndex, int velocity);
+    void clearNotes();
 
     // ---- 發聲 ---------------------------------------------------------------
     // 若第 index 步為 ON 且已載入音色，就以「音量 × 力度」播放一次。
@@ -76,12 +130,18 @@ public:
 
 private:
     static void checkIndex(int index);
+    static void checkRow(int row);
+    void        checkNoteIndex(int noteIndex) const;
     void        trigger(int velocity);
 
     std::string                       trackName;
     std::string                       wavFilePath;
     float                             volume = kDefaultVolume;
     std::array<Step, kStepCount>      steps{};
+    TrackKind                         kind     = TrackKind::Drum;
+    int                               octave   = kDefaultOctave;
+    int                               rootNote = kDefaultRootNote;
+    std::vector<Note>                 notes;
     std::unique_ptr<sf::SoundBuffer>  soundBuffer;
     std::unique_ptr<sf::Sound>        sound;
 };

@@ -23,6 +23,10 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         wavFilePath = std::move(other.wavFilePath);
         volume      = other.volume;
         steps       = other.steps;
+        kind        = other.kind;
+        octave      = other.octave;
+        rootNote    = other.rootNote;
+        notes       = std::move(other.notes);
         soundBuffer = std::move(other.soundBuffer);
         sound       = std::move(other.sound);
     }
@@ -34,6 +38,19 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
 const std::string& InstrumentTrack::getTrackName() const { return trackName; }
 
 void InstrumentTrack::setTrackName(std::string name) { trackName = std::move(name); }
+
+// ---- 種類 -------------------------------------------------------------------
+
+TrackKind InstrumentTrack::getKind() const { return kind; }
+
+void InstrumentTrack::setKind(TrackKind newKind) {
+    if (newKind != kind) {
+        stop();
+        kind = newKind;
+    }
+}
+
+bool InstrumentTrack::isMelody() const { return kind == TrackKind::Melody; }
 
 // ---- 音色 -------------------------------------------------------------------
 
@@ -108,6 +125,9 @@ const Step& InstrumentTrack::getStep(int index) const {
 }
 
 int InstrumentTrack::getActiveStepCount() const {
+    if (kind == TrackKind::Melody) {
+        return static_cast<int>(notes.size());
+    }
     return static_cast<int>(std::count_if(steps.begin(), steps.end(),
                                           [](const Step& s) { return s.getIsActive(); }));
 }
@@ -116,7 +136,108 @@ void InstrumentTrack::clearSteps() {
     for (Step& s : steps) {
         s.setActive(false);
     }
+    notes.clear();
 }
+
+// ---- 旋律：音高範圍 ---------------------------------------------------------
+
+int InstrumentTrack::getOctave() const { return octave; }
+
+void InstrumentTrack::setOctave(int newOctave) { octave = std::clamp(newOctave, kMinOctave, kMaxOctave); }
+
+int InstrumentTrack::getLowestNote() const { return 12 * (octave + 1); }   // MIDI：C4 = 60
+
+int InstrumentTrack::rowToMidi(int row) const {
+    checkRow(row);
+    return getLowestNote() + row;
+}
+
+int InstrumentTrack::getRootNote() const { return rootNote; }
+
+void InstrumentTrack::setRootNote(int midiNote) { rootNote = std::clamp(midiNote, 0, 127); }
+
+std::string InstrumentTrack::noteName(int midiNote) {
+    static constexpr const char* kNames[12] = {"C",  "C#", "D",  "D#", "E",  "F",
+                                               "F#", "G",  "G#", "A",  "A#", "B"};
+    const int note = ((midiNote % 12) + 12) % 12;
+    const int oct  = (midiNote - note) / 12 - 1;
+    return std::string(kNames[note]) + std::to_string(oct);
+}
+
+// ---- 旋律：音符 -------------------------------------------------------------
+
+void InstrumentTrack::checkRow(int row) {
+    if (row < 0 || row >= kNoteRows) {
+        throw std::out_of_range("InstrumentTrack: note row " + std::to_string(row) +
+                                " is out of range [0, " + std::to_string(kNoteRows - 1) + "]");
+    }
+}
+
+void InstrumentTrack::checkNoteIndex(int noteIndex) const {
+    if (noteIndex < 0 || noteIndex >= static_cast<int>(notes.size())) {
+        throw std::out_of_range("InstrumentTrack: note index " + std::to_string(noteIndex) +
+                                " is out of range");
+    }
+}
+
+const std::vector<Note>& InstrumentTrack::getNotes() const { return notes; }
+
+int InstrumentTrack::findNoteAt(int step, int row) const {
+    checkIndex(step);
+    checkRow(row);
+    for (int i = 0; i < static_cast<int>(notes.size()); ++i) {
+        const Note& n = notes[i];
+        if (n.row == row && step >= n.step && step < n.step + n.length) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int InstrumentTrack::addNote(int step, int row, int length, int velocity) {
+    checkIndex(step);
+    checkRow(row);
+    length = std::clamp(length, 1, kStepCount - step);
+
+    // 同一列被新音符蓋到的舊音符先刪掉，避免兩個音符重疊
+    notes.erase(std::remove_if(notes.begin(), notes.end(),
+                               [&](const Note& n) {
+                                   return n.row == row && n.step < step + length &&
+                                          step < n.step + n.length;
+                               }),
+                notes.end());
+
+    notes.push_back(Note{step, row, length, std::clamp(velocity, Step::kMinVelocity, Step::kMaxVelocity)});
+    return static_cast<int>(notes.size()) - 1;
+}
+
+bool InstrumentTrack::removeNoteAt(int step, int row) {
+    const int index = findNoteAt(step, row);
+    if (index < 0) {
+        return false;
+    }
+    notes.erase(notes.begin() + index);
+    return true;
+}
+
+void InstrumentTrack::setNoteLength(int noteIndex, int length) {
+    checkNoteIndex(noteIndex);
+    Note& note   = notes[noteIndex];
+    int   maxLen = kStepCount - note.step;
+    for (const Note& other : notes) {   // 不能蓋到同一列後面的音符
+        if (&other != &note && other.row == note.row && other.step > note.step) {
+            maxLen = std::min(maxLen, other.step - note.step);
+        }
+    }
+    note.length = std::clamp(length, 1, maxLen);
+}
+
+void InstrumentTrack::setNoteVelocity(int noteIndex, int velocity) {
+    checkNoteIndex(noteIndex);
+    notes[noteIndex].velocity = std::clamp(velocity, Step::kMinVelocity, Step::kMaxVelocity);
+}
+
+void InstrumentTrack::clearNotes() { notes.clear(); }
 
 // ---- 發聲 -------------------------------------------------------------------
 
@@ -132,6 +253,9 @@ void InstrumentTrack::trigger(int velocity) {
 
 bool InstrumentTrack::playStep(int index) {
     checkIndex(index);
+    if (kind == TrackKind::Melody) {
+        return false;   // 旋律的發聲在下一步加入
+    }
     const Step& step = steps[index];
     if (!step.getIsActive() || !sound) {
         return false;
