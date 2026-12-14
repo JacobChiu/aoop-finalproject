@@ -11,8 +11,8 @@
 // PatternEditorPanel —— 單一 Pattern 編輯畫面（負責人：組員 A 徐偉瀞）
 //
 // 每條音軌一列：
-//   名稱（可直接改） | 音色檔名 | 音量 | 16 格步進
-//   上移 / 下移 / 刪除音軌；下方可以新增空白音軌、清除所有步進
+//   名稱（可直接改） | 音色（Load 匯入 .wav） | 音量 | 16 格步進 | 試聽 / 上移 / 下移 / 刪除
+// 下方：新增空白音軌、從 .wav 新增音軌、清除所有步進
 //
 // 操作：
 //   * 左鍵點格子：開 / 關
@@ -37,6 +37,13 @@ private:
     void drawFooter(Pattern& pattern, bool locked);
     void drawDeletePopup(Pattern& pattern, bool locked);
     void setStatus(std::string text, bool isError);
+    void requestWavFor(int target);   // target = 音軌 index，或 kNewTrackTarget
+    void applyPendingLoad(Pattern& pattern, bool locked);
+    void drawPathPopup(Pattern& pattern, bool locked);
+    void loadInto(InstrumentTrack& track, const std::string& path);
+    void addTrackFromFile(Pattern& pattern, const std::string& path);
+
+    static constexpr int kNewTrackTarget = -2;   // 「從 .wav 新增音軌」
 
     std::array<char, 64> newTrackName{};
 
@@ -48,6 +55,15 @@ private:
     // 上移 / 下移：畫完整張表格之後才執行，避免一邊走訪一邊改變順序
     int pendingMoveFrom = -1;
     int pendingMoveTo   = -1;
+
+    // Windows 檔案視窗選好的檔案：等表格畫完才載入
+    int         pendingLoadTarget = -1;
+    std::string pendingLoadPath;
+
+    // 沒有 Windows 檔案視窗時（非 Windows 平台）改用輸入路徑的小視窗
+    int                    pathTarget       = -1;
+    bool                   requestPathPopup = false;
+    std::array<char, 1024> pathBuffer{};
 
     // 編輯區最下面的狀態訊息（例如「已刪除 Kick」、「載入失敗」）
     std::string    statusText;

@@ -1,6 +1,7 @@
 #include "gui/PatternEditorPanel.h"
 
 #include "gui/Theme.h"
+#include "platform/WavPicker.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -40,7 +41,15 @@ std::string fileNameOf(const std::string& path) {
     return pos == std::string::npos ? path : path.substr(pos + 1);
 }
 
+// 檔名去掉副檔名，當作新音軌的名稱
+std::string stemOf(const std::string& path) {
+    std::string name = fileNameOf(path);
+    const auto  dot  = name.find_last_of('.');
+    return dot == std::string::npos || dot == 0 ? name : name.substr(0, dot);
+}
+
 constexpr const char* kDeletePopupId = "Delete track?";
+constexpr const char* kPathPopupId   = "Load .wav from path";
 
 }  // namespace
 
@@ -70,6 +79,12 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
         requestDeletePopup = false;
     }
     drawDeletePopup(pattern, locked);
+    applyPendingLoad(pattern, locked);
+    if (requestPathPopup) {
+        ImGui::OpenPopup(kPathPopupId);
+        requestPathPopup = false;
+    }
+    drawPathPopup(pattern, locked);
 
     ImGui::End();
 }
@@ -84,7 +99,7 @@ void PatternEditorPanel::drawHeader(const Pattern& pattern, bool locked) {
                        pattern.getTrackCount());
     if (locked) {
         ImGui::TextColored(theme::kAccent,
-                           "Playing: adding, deleting and moving tracks is locked. Steps and volume stay live.");
+                           "Playing: adding, deleting, moving and loading tracks is locked. Steps and volume stay live.");
     }
     ImGui::Spacing();
 }
@@ -173,6 +188,15 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
 
     // ---- 音色 ----------------------------------------------------------------
     ImGui::TableSetColumnIndex(1);
+    ImGui::BeginDisabled(locked);
+    if (ImGui::Button("Load")) {
+        requestWavFor(index);
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("Choose a .wav file for this track");
+    }
+    ImGui::SameLine();
     if (track.hasSample()) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(fileNameOf(track.getWavFilePath()).c_str());
@@ -201,6 +225,12 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
 
     // ---- 操作 ----------------------------------------------------------------
     ImGui::TableSetColumnIndex(4);
+    ImGui::BeginDisabled(!track.hasSample());   // 試聽不改資料，播放中也可以按
+    if (ImGui::Button("Preview")) {
+        track.preview();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
     ImGui::BeginDisabled(locked);
     ImGui::BeginDisabled(index == 0);
     if (ImGui::ArrowButton("##up", ImGuiDir_Up)) {
@@ -288,8 +318,12 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
     ImGui::SameLine();
     if (ImGui::Button("+ Add track") || enter) {
         const InstrumentTrack& added = pattern.addTrack(newTrackName.data());   // 空白會自動叫 Track N
-        setStatus("Added \"" + added.getTrackName() + "\".", false);
+        setStatus("Added \"" + added.getTrackName() + "\". Click Load to give it a sound.", false);
         newTrackName[0] = '\0';
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("+ Add track from .wav...")) {
+        requestWavFor(kNewTrackTarget);
     }
     ImGui::EndDisabled();
 
@@ -346,6 +380,99 @@ void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
     ImGui::SameLine();
     if (ImGui::Button("Cancel", ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         pendingDelete = -1;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+// =============================================================================
+// 匯入 .wav
+// =============================================================================
+void PatternEditorPanel::requestWavFor(int target) {
+    if (!platform::wavPickerAvailable()) {   // 非 Windows：改用輸入路徑的小視窗
+        pathTarget       = target;
+        pathBuffer[0]    = '\0';
+        requestPathPopup = true;
+        return;
+    }
+    // 叫出 Windows 檔案總管；這段期間畫面會暫停，選完才繼續
+    if (auto path = platform::pickWavFile()) {
+        // 先記下來，等整張表格畫完再載入（新增音軌會改變 vector，不能在走訪途中做）
+        pendingLoadTarget = target;
+        pendingLoadPath   = std::move(*path);
+    }
+}
+
+void PatternEditorPanel::applyPendingLoad(Pattern& pattern, bool locked) {
+    if (pendingLoadTarget == -1) {
+        return;
+    }
+    const int         target = pendingLoadTarget;
+    const std::string path   = std::move(pendingLoadPath);
+    pendingLoadTarget = -1;
+    pendingLoadPath.clear();
+    if (locked) {
+        return;
+    }
+    if (target == kNewTrackTarget) {
+        addTrackFromFile(pattern, path);
+    } else if (target >= 0 && target < pattern.getTrackCount()) {
+        loadInto(pattern.getTrack(target), path);
+    }
+}
+
+void PatternEditorPanel::loadInto(InstrumentTrack& track, const std::string& path) {
+    if (track.loadWavFile(path)) {
+        setStatus("Loaded \"" + fileNameOf(path) + "\" into \"" + track.getTrackName() + "\".", false);
+        track.preview();   // 換好音色馬上聽一次
+    } else {
+        setStatus("Could not load \"" + fileNameOf(path) + "\". Is it a valid .wav file?", true);
+    }
+}
+
+void PatternEditorPanel::addTrackFromFile(Pattern& pattern, const std::string& path) {
+    InstrumentTrack& track = pattern.addTrack(stemOf(path));
+    if (track.loadWavFile(path)) {
+        setStatus("Added \"" + track.getTrackName() + "\" from \"" + fileNameOf(path) + "\".", false);
+        track.preview();
+    } else {
+        pattern.removeTrack(pattern.getTrackCount() - 1);   // 載入失敗：把剛加的空音軌刪掉
+        setStatus("Could not load \"" + fileNameOf(path) + "\". Is it a valid .wav file?", true);
+    }
+}
+
+// 非 Windows 平台沒有檔案視窗：用這個小視窗輸入 .wav 的路徑
+void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(kPathPopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    const bool valid = pathTarget == kNewTrackTarget || (pathTarget >= 0 && pathTarget < pattern.getTrackCount());
+    if (locked || !valid) {
+        pathTarget = -1;
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    ImGui::TextUnformatted("Path to a .wav file:");
+    ImGui::SetNextItemWidth(420.f);
+    const bool enter = ImGui::InputText("##path", pathBuffer.data(), pathBuffer.size(),
+                                        ImGuiInputTextFlags_EnterReturnsTrue);
+    if (ImGui::Button("Load", ImVec2(110.f, 0.f)) || enter) {
+        const std::string path = pathBuffer.data();
+        if (pathTarget == kNewTrackTarget) {
+            addTrackFromFile(pattern, path);
+        } else {
+            loadInto(pattern.getTrack(pathTarget), path);
+        }
+        pathTarget    = -1;
+        pathBuffer[0] = '\0';
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        pathTarget    = -1;
+        pathBuffer[0] = '\0';
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
