@@ -32,11 +32,12 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 5 個測試程式：`track_tests`、`pattern_tests`、`project_tests`、`playback_tests`、`exporter_tests`。
+共有 6 個測試程式：`track_tests`、`melody_tests`、`pattern_tests`、`project_tests`、`playback_tests`、`exporter_tests`。
 Build 完之後在 VS Code 終端機（PowerShell）直接執行，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
 .\build\bin\Debug\track_tests.exe
+.\build\bin\Debug\melody_tests.exe
 .\build\bin\Debug\pattern_tests.exe
 .\build\bin\Debug\project_tests.exe
 .\build\bin\Debug\playback_tests.exe
@@ -77,11 +78,12 @@ src/platform/
 ├─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗
 └─ WavPicker.h/.cpp        [A] 匯入 .wav 用的檔案視窗（包裝 FileDialog，自動找主視窗當父視窗）
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
+tests/melody_tests.cpp     [A] 旋律音軌單元測試（音符、發聲、複製、存檔）
 tests/pattern_tests.cpp    [B] Pattern 單元測試
 tests/project_tests.cpp    [B] Project 單元測試
 tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
 tests/exporter_tests.cpp   [B] Exporter / JsonExporter 單元測試
-assets/samples/            預設音色 kick / snare / hihat / clap
+assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 ```
 
 ### 分工
@@ -92,6 +94,7 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 | ✅ 新增 / 刪除 / 移動音軌（編輯畫面，使用 B 的 `Pattern` 介面） | ✅ `Project`、播放引擎（BPM 計時） |
 | ✅ 單一 Pattern 編輯畫面（`src/gui/PatternEditorPanel`，見下方「Pattern 編輯畫面」） | ✅ 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
 | ✅ 匯入 .wav（Windows 檔案總管，`src/platform/WavPicker`） | ✅ `Exporter` / `JsonExporter` 存檔讀檔 |
+| ✅ 旋律音軌 + piano roll（擴充 `InstrumentTrack`，見下方「旋律音軌與 piano roll」） | |
 
 ## 主程式畫面（DrumMachine）
 
@@ -140,7 +143,8 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 Track     Sound               Volume    1   2   3   4    5 ...  16
 [Kick  ]  [Load] kick.wav     [Vol 80]  ■   □   □   □    □ ...  □   [Preview] ▲ ▼ [Delete]
 [Snare ]  [Load] snare.wav    [Vol 80]  □   □   □   □    ■ ...  □   [Preview] ▲ ▼ [Delete]
-[New track name] [+ Add track] [+ Add track from .wav...] [Clear all steps]
+[Bass  ]  [Load] bass.wav C3     [Vol 80]  ▬▬▬    ▬     ▬▬▬▬ ...      [Notes] [Preview] ▲ ▼ [Delete]
+[New track name] [+ Add track] [+ Add track from .wav...] [+ Add melody track] [Clear all steps]
 ```
 
 | 操作 | 說明 |
@@ -155,11 +159,46 @@ Track     Sound               Volume    1   2   3   4    5 ...  16
 | **Delete** | 刪除音軌，會先跳出確認視窗 |
 | **+ Add track** | 新增空白音軌（名稱空白會自動叫 "Track N"），之後按 Load 選音色 |
 | **+ Add track from .wav...** | 選一個 .wav 直接新增一條音軌，名稱 = 檔名；載入失敗不會留下空音軌 |
-| **Clear all steps** | 這個 Pattern 的所有格子全部關掉（音色、音量保留） |
+| **+ Add melody track** | 新增旋律音軌：內建 Bass / Guitar、匯入一個單音 .wav，或先建空的 |
+| **Notes**（或點音符縮圖） | 旋律音軌才有：打開 piano roll 視窗編輯音符 |
+| **Clear all steps** | 這個 Pattern 的所有格子 / 音符全部清掉（音色、音量保留） |
 
 **播放中鎖定（防呆）：** 正在播放的 Pattern 裡，新增 / 刪除 / 移動音軌、Load 換音色都會變成灰色不能按，避免播放到一半音軌消失。步進、力度、音量、試聽仍然可以即時調整。停止播放後就能再編輯。
 
 `draw(pos, size, pattern, highlightStep)` 的參數跟 MainScreen 約定好，沒有改變。
+
+## 旋律音軌與 piano roll（組員 A）
+
+除了鼓，還可以加入貝斯、吉他等**旋律樂器**。旋律音軌在編輯區的 Steps 欄顯示音符縮圖（越高的音畫得越上面），按 **Notes** 打開 piano roll：
+
+```
+Piano roll - Bass                                         [x]
+Range [C2 - B3]   Sample pitch [C3]   [Clear notes]
+       | 1   2   3   4 | 5   6   7   8 | 9 ...         16
+  B3   |               |               |
+  ...  |               |               |
+  C3   | ▬▬▬▬▬▬▬       |     ▬▬▬       |
+  ...  |               |               |
+  C2   |               | ▬▬            |
+```
+
+| 操作 | 說明 |
+|---|---|
+| 左鍵點空格 | 放一個 1 格長的音符，並試聽那個音 |
+| 按住往右拖 | 把音符拉長（最長到第 16 格，不會蓋到同一列的下一個音） |
+| 點在音符上往右 / 左拖 | 改變那個音符的長度 |
+| **右鍵**點音符 | 刪除 |
+| 點左邊琴鍵 | 試聽那個音高 |
+| **Range** | 兩個八度的範圍往上 / 往下移（整條音軌一起移調） |
+| **Sample pitch** | 匯入的 .wav 本身是什麼音。錄的是吉他彈 A3 就設 A3，程式才能算對其他音高 |
+| **Clear notes** | 清除這條音軌的所有音符 |
+
+- 同一格可以放好幾個音（和弦），一條音軌最多同時響 8 個音。
+- 播放中也可以編輯音符，會即時聽到。
+- 內建音色：**Bass**（取樣 C3，範圍 C2~B3）、**Guitar**（取樣 C4，範圍 C3~B4）。
+- **自己的旋律音色**：錄 / 找一個「只有一個音」的 .wav（例如吉他彈一個 C4，2~3 秒），用「+ Add melody track → From a single-note .wav...」匯入，再到 piano roll 設定 Sample pitch。
+- 原理：其他音高用變調播放（`sf::Sound::setPitch`，升一個半音 = 速度 × 2^(1/12)）做出來，所以離取樣音高越遠，音色變化越大、聲音也越短。兩個八度內效果都還可以。
+- 已知限制：播放中切換到別的 Pattern 時，正在響的長音會自然響完（最多約 3 秒），不會馬上停。
 
 ## InstrumentTrack 使用說明（給組員 B 實作 Pattern 用）
 
@@ -196,6 +235,12 @@ for (InstrumentTrack& t : tracks) {
 | `bool playStep(i)` | 播放第 `i` 步；回傳是否真的發聲（音量 = 音量 × 力度） |
 | `preview()` / `stop()` | 不看步進直接試聽 / 停止 |
 | `InstrumentTrack::kStepCount` | 常數 16 |
+| `getKind()` / `setKind(TrackKind::Drum / Melody)` / `isMelody()` | 鼓或旋律音軌（預設是鼓）；旋律音軌一樣用 `playStep(i)` 播放 |
+| `getNotes()` / `addNote(step, row, length, velocity)` / `removeNoteAt(step, row)` / `findNoteAt(step, row)` | 旋律音符；`row` 0~23 = 兩個八度的半音 |
+| `setNoteLength(i, len)` / `setNoteVelocity(i, v)` / `clearNotes()` | 改音符長度 / 力度、清除音符 |
+| `getOctave()` / `setOctave(1~6)` / `rowToMidi(row)` | 範圍：C{octave} ~ B{octave+1} |
+| `getRootNote()` / `setRootNote(midi)` / `noteName(midi)` | 取樣本身的音高（MIDI，60 = C4）、MIDI 轉 "C4" |
+| `previewNote(row)` / `getSoundingNoteCount()` | 試聽某個音高 / 還在響的音符數 |
 
 ### 注意事項
 
@@ -387,7 +432,12 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
           "velocity": [127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127] },
         { "name": "My sound", "volume": 70.0, "sampleFile": "D:/sounds/my.wav",
           "steps": "....x.......x...",
-          "velocity": [127, 127, 127, 127, 100, 127, 127, 127, 127, 127, 127, 127, 90, 127, 127, 127] }
+          "velocity": [127, 127, 127, 127, 100, 127, 127, 127, 127, 127, 127, 127, 90, 127, 127, 127] },
+        { "name": "Bass", "volume": 80.0, "builtinSample": "bass.wav",
+          "steps": "................", "velocity": [127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127],
+          "kind": "melody", "octave": 2, "rootNote": 48,
+          "notes": [ { "step": 0, "row": 12, "length": 3, "velocity": 127 },
+                     { "step": 4, "row": 7,  "length": 2, "velocity": 100 } ] }
       ]
     }
   ]
@@ -400,6 +450,9 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
 | `sampleFile` | 自己匯入的音色，記完整路徑；沒有音色的音軌兩個都不寫 |
 | `steps` | 16 個字，`x` = 打開、`.` = 關閉，用文字編輯器打開也看得懂 |
 | `velocity` | 每一格的力度 0~127 |
+| `kind` | 只有旋律音軌才寫 `"melody"`；沒有這個欄位 = 鼓音軌（舊的存檔照樣能開） |
+| `octave` / `rootNote` | 旋律音軌的範圍（C{octave} 起兩個八度）和取樣音高（MIDI 編號） |
+| `notes` | 旋律音符：`step` 第幾格 0~15、`row` 第幾個半音 0~23、`length` 幾格、`velocity` 力度 |
 
 - 找不到音檔**不算錯誤**：那條音軌沒有聲音，程式會跳出視窗列出找不到哪些檔案。（注意：這時再存檔，找不到的音檔路徑不會被保留。）
 - 數值超出範圍（例如手動改成 `"bpm": 999`）會自動修正；格式不對、檔案壞掉會顯示錯誤訊息，不會當掉。
