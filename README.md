@@ -68,13 +68,14 @@ src/gui/                   （只用 ImGui，不碰 SFML）
 ├─ MainScreen.h/.cpp       [B] 主畫面版面：上方控制列 + 左邊 Pattern 列表 + 右邊編輯區
 ├─ TopBar.h/.cpp           [B] 頂部控制列：播放 / 停止、BPM、模式、播放位置
 ├─ PatternListPanel.h/.cpp [B] 所有 Pattern：列表、新增、複製、刪除、排序、改名
-└─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面（目前是 B 先放的暫時版，A 直接改寫）
+└─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面：改名、匯入 .wav、音量、16 格 + 力度、新增 / 刪除 / 移動音軌
 src/export/
 ├─ Exporter.h/.cpp         [B] 抽象類別：「把 Project 寫成某種檔案格式」的共同介面
 └─ JsonExporter.h/.cpp     [B] 繼承 Exporter：存成 .json，也能讀回來
 src/platform/
 ├─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
-└─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗（A 匯入 .wav 也可以用）
+├─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗
+└─ WavPicker.h/.cpp        [A] 匯入 .wav 用的檔案視窗（包裝 FileDialog，自動找主視窗當父視窗）
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
 tests/pattern_tests.cpp    [B] Pattern 單元測試
 tests/project_tests.cpp    [B] Project 單元測試
@@ -88,9 +89,9 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 | 組員 A 徐偉瀞 | 組員 B 邱禹峰 |
 |---|---|
 | ✅ `Step`、`InstrumentTrack` | ✅ `Pattern`（管理多條 InstrumentTrack） |
-| 新增 / 刪除音軌（加進 B 的 Pattern） | ✅ `Project`、播放引擎（BPM 計時） |
-| 單一 Pattern 編輯畫面（改寫 `src/gui/PatternEditorPanel.cpp`，見下方「給組員 A」） | ✅ 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
-| 匯入 .wav（Windows 檔案總管，可以用 `src/platform/FileDialog.h`） | ✅ `Exporter` / `JsonExporter` 存檔讀檔 |
+| ✅ 新增 / 刪除 / 移動音軌（編輯畫面，使用 B 的 `Pattern` 介面） | ✅ `Project`、播放引擎（BPM 計時） |
+| ✅ 單一 Pattern 編輯畫面（`src/gui/PatternEditorPanel`，見下方「Pattern 編輯畫面」） | ✅ 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
+| ✅ 匯入 .wav（Windows 檔案總管，`src/platform/WavPicker`） | ✅ `Exporter` / `JsonExporter` 存檔讀檔 |
 
 ## 主程式畫面（DrumMachine）
 
@@ -126,28 +127,39 @@ assets/samples/            預設音色 kick / snare / hihat / clap
 | **Move up / Move down** | 調整順序（影響 Play all 的播放順序） |
 | 列表中的 ▶ | 正在播放的 Pattern |
 | Selected pattern 輸入框 | 改名；清空的話會自動變成 "Untitled" |
-| 編輯區的格子 | 點一下開 / 關；白框 = 正在播放的那一格 |
+| 編輯區 | 見下方「Pattern 編輯畫面」 |
 
 - 介面文字是英文：ImGui 內建字型沒有中文字，中文會顯示成「?」。之後如果要中文介面，可以在 `src/gui/Theme.cpp` 的 `loadFonts()` 載入中文字型（例如 `C:/Windows/Fonts/msjh.ttc`，並使用 `GetGlyphRangesChineseFull()`）。
 - 畫面更新率設在 120 FPS（`src/app/App.cpp`），播放引擎計時誤差每格最多約 8 毫秒。
 
-## 給組員 A：接上單一 Pattern 編輯畫面
+## Pattern 編輯畫面（PatternEditorPanel，組員 A）
 
-目前 `src/gui/PatternEditorPanel.cpp` 是 B 先放的**暫時版本**：只有「每條音軌 16 格、點一下開 / 關」，讓播放功能可以先測試。正式的編輯畫面請直接改寫這個檔案：
+右邊編輯區顯示「目前選取的 Pattern」，每條音軌一列：
 
-```cpp
-// src/gui/PatternEditorPanel.h —— 這個函式的參數請保持不變，其他地方就都不用改
-void draw(const ImVec2& pos, const ImVec2& size, Pattern& pattern, int highlightStep);
-//        └ 視窗位置、大小（MainScreen 算好傳進來）
-//                                              └ 目前選取的 Pattern
-//                                                                └ 正在播的格子 0~15；-1 = 這個 Pattern 沒在播
+```
+Track     Sound               Volume    1   2   3   4    5 ...  16
+[Kick  ]  [Load] kick.wav     [Vol 80]  ■   □   □   □    □ ...  □   [Preview] ▲ ▼ [Delete]
+[Snare ]  [Load] snare.wav    [Vol 80]  □   □   □   □    ■ ...  □   [Preview] ▲ ▼ [Delete]
+[New track name] [+ Add track] [+ Add track from .wav...] [Clear all steps]
 ```
 
-- 可以自由新增 `PatternEditorPanel` 的成員函式、成員變數（例如音量滑桿、試聽按鈕、「新增音軌」按鈕）。
-- 新增 / 刪除音軌：`pattern.addTrack(name)`、`pattern.removeTrack(i)`；匯入音色：`track.loadWavFile(utf8Path)`（說明見下方 Pattern / InstrumentTrack 段落）。
-- Windows 開檔視窗已經寫好了：`platform::showOpenDialog(owner, {"WAV audio", "wav"})`（`src/platform/FileDialog.h`），回傳 UTF-8 路徑，直接交給 `track.loadWavFile()`。
-- 顏色、格子大小可以用 `src/gui/Theme.h` 的常數，畫面風格會一致。
-- 畫面程式只用 ImGui，不需要 include SFML。
+| 操作 | 說明 |
+|---|---|
+| 左鍵點格子 | 開 / 關這一步；白框 = 正在播放的那一格 |
+| **右鍵**點格子 | 調整這一步的力度 (velocity 0~127)；打開的格子力度越大顏色越亮 |
+| 名稱欄 | 直接打字改音軌名稱 |
+| **Load** | 叫出 Windows 檔案總管選 .wav，換成這條音軌的音色（載入後自動試聽一次；失敗時舊音色保留） |
+| Volume | 拖曳調整音量 0~100；**Ctrl + 點一下**可以直接輸入數字 |
+| **Preview** | 試聽這條音軌的音色（播放中也可以按） |
+| ▲ / ▼ | 把音軌往上 / 往下移 |
+| **Delete** | 刪除音軌，會先跳出確認視窗 |
+| **+ Add track** | 新增空白音軌（名稱空白會自動叫 "Track N"），之後按 Load 選音色 |
+| **+ Add track from .wav...** | 選一個 .wav 直接新增一條音軌，名稱 = 檔名；載入失敗不會留下空音軌 |
+| **Clear all steps** | 這個 Pattern 的所有格子全部關掉（音色、音量保留） |
+
+**播放中鎖定（防呆）：** 正在播放的 Pattern 裡，新增 / 刪除 / 移動音軌、Load 換音色都會變成灰色不能按，避免播放到一半音軌消失。步進、力度、音量、試聽仍然可以即時調整。停止播放後就能再編輯。
+
+`draw(pos, size, pattern, highlightStep)` 的參數跟 MainScreen 約定好，沒有改變。
 
 ## InstrumentTrack 使用說明（給組員 B 實作 Pattern 用）
 
