@@ -16,6 +16,8 @@
 //
 // 旋律音軌（貝斯、吉他…）：Steps 欄顯示音符縮圖，Sound 欄顯示取樣的音高。
 // 下方的「+ Add melody track」可以選內建音色，或匯入一個單音 .wav。
+// 按旋律音軌的 Notes（或點音符縮圖）會打開 piano roll 視窗：
+//   兩個八度 × 16 格；左鍵點空格放音符、往右拖拉長、右鍵刪除；點左邊琴鍵試聽
 //
 // 操作：
 //   * 左鍵點格子：開 / 關
@@ -48,6 +50,9 @@ private:
     void drawMelodyStrip(const Pattern& pattern, InstrumentTrack& track, int index, int highlightStep);
     void drawAddMelodyMenu(Pattern& pattern);
     void addMelodyPreset(Pattern& pattern, const char* name, const char* file, int rootNote, int octave);
+    void openPianoRoll(const Pattern& pattern, int index);
+    void drawPianoRoll(Pattern& pattern, int highlightStep);
+    void drawPianoRollGrid(InstrumentTrack& track, int highlightStep);
 
     static constexpr int kNewTrackTarget = -2;   // 「從 .wav 新增音軌」
     static constexpr int kNewMelodyTarget = -3;  // 「從單音 .wav 新增旋律音軌」
@@ -76,4 +81,10 @@ private:
     std::string    statusText;
     bool           statusIsError = false;
     const Pattern* statusPattern = nullptr;   // 換到別的 Pattern 時清掉訊息
+
+    // piano roll 視窗：編輯哪一個 Pattern 的第幾條音軌（-1 = 沒有打開）
+    int            pianoRollTrack   = -1;
+    const Pattern* pianoRollPattern = nullptr;
+    bool           pianoRollAppear  = false;   // 剛打開：把視窗放到畫面中間
+    int            dragNote         = -1;      // 正在拖曳拉長的音符 index
 };
