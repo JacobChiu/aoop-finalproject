@@ -56,6 +56,7 @@ public:
     static constexpr int kMaxOctave       = 6;
     static constexpr int kDefaultOctave   = 3;    // C3 ~ B4
     static constexpr int kDefaultRootNote = 60;   // 取樣的音高，MIDI 60 = C4
+    static constexpr int kMaxVoices       = 8;    // 一條旋律音軌最多同時響幾個音（和弦）
 
     explicit InstrumentTrack(std::string name = "Track");
     ~InstrumentTrack();
@@ -123,16 +124,29 @@ public:
     // ---- 發聲 ---------------------------------------------------------------
     // 若第 index 步為 ON 且已載入音色，就以「音量 × 力度」播放一次。
     // 回傳是否真的有發聲（給播放引擎 / GUI 做視覺回饋用）。
+    // 旋律音軌：開始播放從這一格開始的音符，並停止長度已經到了的音符。
+    // 播放引擎每一格都會呼叫，所以音符長度不需要播放引擎另外處理。
     bool playStep(int index);
     // 不看步進狀態，直接試聽音色（GUI 的「試聽」按鈕用）。
     void preview();
+    void previewNote(int row);   // 旋律：試聽第 row 列的音高（piano roll 點琴鍵用）
     void stop();
+    int  getSoundingNoteCount() const;   // 旋律：長度還沒到、還在響的音符數（測試 / 畫面用）
 
 private:
     static void checkIndex(int index);
     static void checkRow(int row);
     void        checkNoteIndex(int noteIndex) const;
     void        trigger(int velocity);
+    bool        playMelodyStep(int step);
+    void        startVoice(int midiNote, int lengthInSteps, int velocity);
+    void        stopVoices();
+
+    // 旋律用的發聲器：每個音符佔一個，記錄還要響幾格
+    struct Voice {
+        std::unique_ptr<sf::Sound> sound;
+        int                        stepsLeft = 0;
+    };
 
     std::string                       trackName;
     std::string                       wavFilePath;
@@ -144,4 +158,6 @@ private:
     std::vector<Note>                 notes;
     std::unique_ptr<sf::SoundBuffer>  soundBuffer;
     std::unique_ptr<sf::Sound>        sound;
+    std::vector<Voice>                voices;            // 宣告在 soundBuffer 之後：先釋放
+    int                               lastStep = -1;     // 上一次 playStep 的格子，-1 = 剛開始
 };

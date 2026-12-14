@@ -4,6 +4,7 @@
 #include <SFML/Audio/SoundBuffer.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
@@ -18,6 +19,7 @@ InstrumentTrack::InstrumentTrack(InstrumentTrack&& other) noexcept = default;
 InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
     if (this != &other) {
         // 先放掉自己的 sound，再換 buffer，避免 sound 短暫指向已釋放的 buffer
+        voices.clear();
         sound.reset();
         trackName   = std::move(other.trackName);
         wavFilePath = std::move(other.wavFilePath);
@@ -29,6 +31,8 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         notes       = std::move(other.notes);
         soundBuffer = std::move(other.soundBuffer);
         sound       = std::move(other.sound);
+        voices      = std::move(other.voices);
+        lastStep    = other.lastStep;
     }
     return *this;
 }
@@ -69,6 +73,7 @@ bool InstrumentTrack::loadWavFile(const std::string& utf8Path) {
     if (sound) {
         sound->stop();
     }
+    voices.clear();                      // 旋律的發聲器也引用舊 buffer，一樣要先釋放
     sound.reset();                       // 舊 sound 必須在舊 buffer 之前釋放
     soundBuffer = std::move(newBuffer);
     sound       = std::make_unique<sf::Sound>(*soundBuffer);
@@ -254,7 +259,7 @@ void InstrumentTrack::trigger(int velocity) {
 bool InstrumentTrack::playStep(int index) {
     checkIndex(index);
     if (kind == TrackKind::Melody) {
-        return false;   // 旋律的發聲在下一步加入
+        return playMelodyStep(index);
     }
     const Step& step = steps[index];
     if (!step.getIsActive() || !sound) {
@@ -264,10 +269,99 @@ bool InstrumentTrack::playStep(int index) {
     return true;
 }
 
-void InstrumentTrack::preview() { trigger(Step::kDefaultVelocity); }
+void InstrumentTrack::preview() {
+    if (kind == TrackKind::Melody) {
+        previewNote(12);   // 範圍正中間的 C
+    } else {
+        trigger(Step::kDefaultVelocity);
+    }
+}
+
+void InstrumentTrack::previewNote(int row) {
+    checkRow(row);
+    if (soundBuffer) {
+        startVoice(rowToMidi(row), 0, Step::kDefaultVelocity);   // 長度 0 = 讓它自然響完
+    }
+}
 
 void InstrumentTrack::stop() {
     if (sound) {
         sound->stop();
     }
+    stopVoices();
+}
+
+// ---- 旋律發聲 ---------------------------------------------------------------
+
+bool InstrumentTrack::playMelodyStep(int step) {
+    // 1) 正在響的音符往前走了幾格；長度到了就停掉
+    //    （播放引擎落後時可能一次跳好幾格，所以用「跟上一次差幾格」來算）
+    const int advanced = (lastStep < 0) ? 0 : (step - lastStep + kStepCount) % kStepCount;
+    lastStep           = step;
+    for (Voice& voice : voices) {
+        if (voice.stepsLeft > 0) {
+            voice.stepsLeft -= advanced;
+            if (voice.stepsLeft <= 0) {
+                voice.stepsLeft = 0;
+                voice.sound->stop();
+            }
+        }
+    }
+
+    // 2) 開始播放從這一格開始的音符
+    if (!soundBuffer) {
+        return false;
+    }
+    bool started = false;
+    for (const Note& note : notes) {
+        if (note.step == step) {
+            startVoice(rowToMidi(note.row), note.length, note.velocity);
+            started = true;
+        }
+    }
+    return started;
+}
+
+void InstrumentTrack::startVoice(int midiNote, int lengthInSteps, int velocity) {
+    if (voices.empty()) {   // 第一次用到才建立發聲器
+        voices.resize(kMaxVoices);
+        for (Voice& voice : voices) {
+            voice.sound = std::make_unique<sf::Sound>(*soundBuffer);
+        }
+    }
+
+    // 找一個空的發聲器；全部都在響的話，搶「最快要結束」的那個
+    Voice* target = nullptr;
+    for (Voice& voice : voices) {
+        if (voice.stepsLeft == 0 && voice.sound->getStatus() != sf::SoundSource::Status::Playing) {
+            target = &voice;
+            break;
+        }
+    }
+    if (target == nullptr) {
+        target = &*std::min_element(voices.begin(), voices.end(),
+                                    [](const Voice& a, const Voice& b) { return a.stepsLeft < b.stepsLeft; });
+    }
+
+    // 升 1 個半音 = 播放速度 × 2^(1/12)
+    const float pitch = std::pow(2.f, static_cast<float>(midiNote - rootNote) / 12.f);
+    const float gain  = volume * static_cast<float>(velocity) / static_cast<float>(Step::kMaxVelocity);
+    target->sound->stop();
+    target->sound->setPitch(pitch);
+    target->sound->setVolume(gain);
+    target->sound->play();
+    target->stepsLeft = lengthInSteps;
+}
+
+int InstrumentTrack::getSoundingNoteCount() const {
+    return static_cast<int>(std::count_if(voices.begin(), voices.end(),
+                                          [](const Voice& v) { return v.stepsLeft > 0; }));
+}
+
+void InstrumentTrack::stopVoices() {
+    for (Voice& voice : voices) {
+        voice.sound->stop();
+        voice.stepsLeft = 0;
+    }
+    lastStep = -1;
 }

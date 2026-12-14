@@ -149,6 +149,74 @@ void testMoveKeepsMelody() {
     CHECK(other.isMelody() && other.getNotes().size() == 1);
 }
 
+// ---- 發聲 -------------------------------------------------------------------
+void testMelodyPlayback() {
+    InstrumentTrack t = makeMelody();
+    t.addNote(0, 12, 2);                         // 第 0~1 格
+    CHECK(!t.playStep(0));                       // 沒有音色：不發聲、不會當掉
+    t.preview();
+    t.previewNote(3);
+
+    CHECK(t.loadWavFile(kKick));                 // 任何音檔都能當旋律音色
+    CHECK(t.playStep(0));                        // 有音符開始 → true
+    CHECK(t.getSoundingNoteCount() == 1);
+    CHECK(!t.playStep(1));                       // 沒有新音符開始
+    CHECK(t.getSoundingNoteCount() == 1);        // 長度 2，第 1 格還在響
+    t.playStep(2);
+    CHECK(t.getSoundingNoteCount() == 0);        // 長度到了，停掉
+
+    // 播放引擎落後、一次跳好幾格：一樣要停
+    t.clearNotes();
+    t.addNote(0, 0, 3);
+    t.stop();
+    t.playStep(0);
+    CHECK(t.getSoundingNoteCount() == 1);
+    t.playStep(5);
+    CHECK(t.getSoundingNoteCount() == 0);
+
+    // 跨過第 16 格回到第 1 格
+    t.clearNotes();
+    t.addNote(14, 0, 2);
+    t.stop();
+    t.playStep(14);
+    t.playStep(15);
+    CHECK(t.getSoundingNoteCount() == 1);
+    t.playStep(0);
+    CHECK(t.getSoundingNoteCount() == 0);
+
+    // 和弦：同一格三個音
+    t.clearNotes();
+    t.stop();
+    t.addNote(0, 0, 4);
+    t.addNote(0, 4, 4);
+    t.addNote(0, 7, 4);
+    CHECK(t.playStep(0));
+    CHECK(t.getSoundingNoteCount() == 3);
+    t.stop();
+    CHECK(t.getSoundingNoteCount() == 0);
+}
+
+void testVoiceLimitAndReload() {
+    InstrumentTrack t = makeMelody();
+    CHECK(t.loadWavFile(kKick));
+    for (int row = 0; row < 12; ++row) {         // 12 個音同時開始，超過 8 個發聲器
+        t.addNote(0, row, 8);
+    }
+    CHECK(t.playStep(0));
+    CHECK(t.getSoundingNoteCount() == InstrumentTrack::kMaxVoices);
+
+    CHECK(t.loadWavFile(kKick));                 // 換音色時發聲器會重建，不能指向舊 buffer
+    CHECK(t.getSoundingNoteCount() == 0);
+    CHECK(t.playStep(0));
+
+    t.setKind(TrackKind::Drum);                  // 換回鼓：聲音停掉，改看 Step
+    CHECK(t.getSoundingNoteCount() == 0);
+    CHECK(!t.playStep(0));
+    t.setStepActive(0, true);
+    CHECK(t.playStep(0));
+    t.stop();
+}
+
 }  // namespace
 
 int main() {
@@ -158,6 +226,8 @@ int main() {
         {"Add / find / remove notes", testAddFindRemove},
         {"Overlap and note length", testOverlapAndLength},
         {"Move keeps melody data", testMoveKeepsMelody},
+        {"Melody playback and note length", testMelodyPlayback},
+        {"Voice limit and reload", testVoiceLimitAndReload},
     };
 
     for (const auto& [name, fn] : tests) {
