@@ -35,6 +35,7 @@ bool throws(F&& f) {
 
 const std::string kSamples = std::string(DRUM_ASSETS_DIR) + "/samples";
 const std::string kKick    = kSamples + "/kick.wav";
+const std::string kGuitar  = kSamples + "/guitar.wav";
 
 InstrumentTrack makeMelody(const std::string& name = "Lead") {
     InstrumentTrack t(name);
@@ -217,6 +218,15 @@ void testVoiceLimitAndReload() {
     t.stop();
 }
 
+void testBuiltInSamples() {
+    InstrumentTrack bass = makeMelody("Bass");
+    CHECK(bass.loadWavFile(kSamples + "/bass.wav"));
+    CHECK(bass.getSampleDuration() > 2.5f);      // 夠長，長音才撐得住
+    InstrumentTrack guitar = makeMelody("Guitar");
+    CHECK(guitar.loadWavFile(kGuitar));
+    CHECK(guitar.getSampleDuration() > 2.5f);
+}
+
 }  // namespace
 
 int main() {
@@ -228,6 +238,7 @@ int main() {
         {"Move keeps melody data", testMoveKeepsMelody},
         {"Melody playback and note length", testMelodyPlayback},
         {"Voice limit and reload", testVoiceLimitAndReload},
+        {"Built-in bass and guitar", testBuiltInSamples},
     };
 
     for (const auto& [name, fn] : tests) {
