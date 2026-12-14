@@ -14,6 +14,9 @@
 //   名稱（可直接改） | 音色（Load 匯入 .wav） | 音量 | 16 格步進 | 試聽 / 上移 / 下移 / 刪除
 // 下方：新增空白音軌、從 .wav 新增音軌、清除所有步進
 //
+// 旋律音軌（貝斯、吉他…）：Steps 欄顯示音符縮圖，Sound 欄顯示取樣的音高。
+// 下方的「+ Add melody track」可以選內建音色，或匯入一個單音 .wav。
+//
 // 操作：
 //   * 左鍵點格子：開 / 關
 //   * 右鍵點格子：調整這一步的力度 (velocity, 0~127)，顏色越亮力度越大
@@ -41,9 +44,13 @@ private:
     void applyPendingLoad(Pattern& pattern, bool locked);
     void drawPathPopup(Pattern& pattern, bool locked);
     void loadInto(InstrumentTrack& track, const std::string& path);
-    void addTrackFromFile(Pattern& pattern, const std::string& path);
+    void addTrackFromFile(Pattern& pattern, const std::string& path, bool melody);
+    void drawMelodyStrip(const Pattern& pattern, InstrumentTrack& track, int index, int highlightStep);
+    void drawAddMelodyMenu(Pattern& pattern);
+    void addMelodyPreset(Pattern& pattern, const char* name, const char* file, int rootNote, int octave);
 
     static constexpr int kNewTrackTarget = -2;   // 「從 .wav 新增音軌」
+    static constexpr int kNewMelodyTarget = -3;  // 「從單音 .wav 新增旋律音軌」
 
     std::array<char, 64> newTrackName{};
 

@@ -1,6 +1,7 @@
 #include "gui/PatternEditorPanel.h"
 
 #include "gui/Theme.h"
+#include "platform/Paths.h"
 #include "platform/WavPicker.h"
 
 #include <algorithm>
@@ -50,6 +51,7 @@ std::string stemOf(const std::string& path) {
 
 constexpr const char* kDeletePopupId = "Delete track?";
 constexpr const char* kPathPopupId   = "Load .wav from path";
+constexpr const char* kAddMelodyMenu = "addMelodyMenu";
 
 }  // namespace
 
@@ -201,7 +203,16 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(fileNameOf(track.getWavFilePath()).c_str());
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s\n%.2f s", track.getWavFilePath().c_str(), track.getSampleDuration());
+            if (track.isMelody()) {
+                ImGui::SetTooltip("%s\n%.2f s\nRecorded pitch: %s", track.getWavFilePath().c_str(),
+                                  track.getSampleDuration(), InstrumentTrack::noteName(track.getRootNote()).c_str());
+            } else {
+                ImGui::SetTooltip("%s\n%.2f s", track.getWavFilePath().c_str(), track.getSampleDuration());
+            }
+        }
+        if (track.isMelody()) {   // 旋律音軌：順便顯示取樣是什麼音
+            ImGui::SameLine(0.f, 4.f);
+            ImGui::TextColored(theme::kMutedText, "%s", InstrumentTrack::noteName(track.getRootNote()).c_str());
         }
     } else {
         ImGui::AlignTextToFramePadding();
@@ -221,7 +232,11 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
 
     // ---- 16 格步進 -----------------------------------------------------------
     ImGui::TableSetColumnIndex(3);
-    drawStepCells(track, highlightStep);
+    if (track.isMelody()) {
+        drawMelodyStrip(pattern, track, index, highlightStep);
+    } else {
+        drawStepCells(track, highlightStep);
+    }
 
     // ---- 操作 ----------------------------------------------------------------
     ImGui::TableSetColumnIndex(4);
@@ -325,7 +340,12 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
     if (ImGui::Button("+ Add track from .wav...")) {
         requestWavFor(kNewTrackTarget);
     }
+    ImGui::SameLine();
+    if (ImGui::Button("+ Add melody track")) {
+        ImGui::OpenPopup(kAddMelodyMenu);
+    }
     ImGui::EndDisabled();
+    drawAddMelodyMenu(pattern);
 
     ImGui::SameLine();
     ImGui::BeginDisabled(pattern.getTrackCount() == 0);
@@ -415,7 +435,9 @@ void PatternEditorPanel::applyPendingLoad(Pattern& pattern, bool locked) {
         return;
     }
     if (target == kNewTrackTarget) {
-        addTrackFromFile(pattern, path);
+        addTrackFromFile(pattern, path, false);
+    } else if (target == kNewMelodyTarget) {
+        addTrackFromFile(pattern, path, true);
     } else if (target >= 0 && target < pattern.getTrackCount()) {
         loadInto(pattern.getTrack(target), path);
     }
@@ -430,10 +452,16 @@ void PatternEditorPanel::loadInto(InstrumentTrack& track, const std::string& pat
     }
 }
 
-void PatternEditorPanel::addTrackFromFile(Pattern& pattern, const std::string& path) {
+void PatternEditorPanel::addTrackFromFile(Pattern& pattern, const std::string& path, bool melody) {
     InstrumentTrack& track = pattern.addTrack(stemOf(path));
     if (track.loadWavFile(path)) {
-        setStatus("Added \"" + track.getTrackName() + "\" from \"" + fileNameOf(path) + "\".", false);
+        if (melody) {
+            track.setKind(TrackKind::Melody);   // 取樣音高預設 C4，不對的話在 piano roll 改
+            setStatus("Added melody track \"" + track.getTrackName() + "\". Its sample is treated as C4 - "
+                      "change \"Sample pitch\" in the piano roll if it is another note.", false);
+        } else {
+            setStatus("Added \"" + track.getTrackName() + "\" from \"" + fileNameOf(path) + "\".", false);
+        }
         track.preview();
     } else {
         pattern.removeTrack(pattern.getTrackCount() - 1);   // 載入失敗：把剛加的空音軌刪掉
@@ -447,7 +475,8 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
     if (!ImGui::BeginPopupModal(kPathPopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
-    const bool valid = pathTarget == kNewTrackTarget || (pathTarget >= 0 && pathTarget < pattern.getTrackCount());
+    const bool valid = pathTarget == kNewTrackTarget || pathTarget == kNewMelodyTarget ||
+                       (pathTarget >= 0 && pathTarget < pattern.getTrackCount());
     if (locked || !valid) {
         pathTarget = -1;
         ImGui::CloseCurrentPopup();
@@ -461,7 +490,9 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
     if (ImGui::Button("Load", ImVec2(110.f, 0.f)) || enter) {
         const std::string path = pathBuffer.data();
         if (pathTarget == kNewTrackTarget) {
-            addTrackFromFile(pattern, path);
+            addTrackFromFile(pattern, path, false);
+        } else if (pathTarget == kNewMelodyTarget) {
+            addTrackFromFile(pattern, path, true);
         } else {
             loadInto(pattern.getTrack(pathTarget), path);
         }
@@ -476,4 +507,91 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
+}
+
+// =============================================================================
+// 旋律音軌
+// =============================================================================
+
+// Steps 欄：16 格的縮圖，音符畫成橫條，越高的音畫得越上面
+void PatternEditorPanel::drawMelodyStrip(const Pattern& pattern, InstrumentTrack& track, int index,
+                                         int highlightStep) {
+    (void)pattern;
+    (void)index;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float  height = theme::kStepButtonSize;
+    const bool   clicked = ImGui::InvisibleButton("##notes", ImVec2(stepsColumnWidth(), height));
+    (void)clicked;
+    const bool   hovered = ImGui::IsItemHovered();
+    ImDrawList*  drawList = ImGui::GetWindowDrawList();
+
+    for (int step = 0; step < Pattern::kStepCount; ++step) {
+        const ImVec2 a(origin.x + stepOffset(step), origin.y);
+        const ImVec2 b(a.x + theme::kStepButtonSize, a.y + height);
+        const ImVec4 cell = (step % 4 == 0) ? theme::kStepOffBeat : theme::kStepOff;
+        drawList->AddRectFilled(a, b, ImGui::GetColorU32(hovered ? theme::kStepHover : cell), 4.f);
+    }
+
+    const float rowHeight = (height - 4.f) / static_cast<float>(InstrumentTrack::kNoteRows);
+    for (const Note& note : track.getNotes()) {
+        const float x0 = origin.x + stepOffset(note.step) + 1.f;
+        const float x1 = origin.x + stepOffset(note.step + note.length - 1) + theme::kStepButtonSize - 1.f;
+        const float y1 = origin.y + height - 2.f - static_cast<float>(note.row) * rowHeight;
+        const float strength = static_cast<float>(note.velocity) / static_cast<float>(Step::kMaxVelocity);
+        drawList->AddRectFilled(ImVec2(x0, y1 - std::max(rowHeight, 2.f)), ImVec2(x1, y1),
+                                ImGui::GetColorU32(lerp(theme::kStepOffBeat, theme::kAccent, 0.45f + 0.55f * strength)),
+                                1.f);
+    }
+
+    if (highlightStep >= 0) {   // 播放頭
+        const ImVec2 a(origin.x + stepOffset(highlightStep), origin.y);
+        drawList->AddRect(a, ImVec2(a.x + theme::kStepButtonSize, a.y + height),
+                          ImGui::GetColorU32(theme::kPlayhead), 4.f, 0, 2.f);
+    }
+
+    if (hovered) {
+        ImGui::SetTooltip("%d notes, %s - %s", static_cast<int>(track.getNotes().size()),
+                          InstrumentTrack::noteName(track.getLowestNote()).c_str(),
+                          InstrumentTrack::noteName(track.getLowestNote() + InstrumentTrack::kNoteRows - 1).c_str());
+    }
+}
+
+void PatternEditorPanel::drawAddMelodyMenu(Pattern& pattern) {
+    if (!ImGui::BeginPopup(kAddMelodyMenu)) {
+        return;
+    }
+    ImGui::TextColored(theme::kMutedText, "Built-in sounds");
+    if (ImGui::Selectable("Bass     (C2 - B3)")) {
+        addMelodyPreset(pattern, "Bass", "bass.wav", 48, 2);
+    }
+    if (ImGui::Selectable("Guitar   (C3 - B4)")) {
+        addMelodyPreset(pattern, "Guitar", "guitar.wav", 60, 3);
+    }
+    ImGui::Separator();
+    if (ImGui::Selectable("From a single-note .wav...")) {
+        requestWavFor(kNewMelodyTarget);
+    }
+    if (ImGui::Selectable("Empty (load a sound later)")) {
+        InstrumentTrack& track = pattern.addTrack("Melody");
+        track.setKind(TrackKind::Melody);
+        setStatus("Added an empty melody track. Click Load to give it a sound.", false);
+    }
+    ImGui::EndPopup();
+}
+
+// 內建音色：rootNote = 取樣錄的是哪個音；octave = piano roll 從哪個 C 開始
+void PatternEditorPanel::addMelodyPreset(Pattern& pattern, const char* name, const char* file, int rootNote,
+                                         int octave) {
+    InstrumentTrack& track = pattern.addTrack(name);
+    track.setKind(TrackKind::Melody);
+    track.setRootNote(rootNote);
+    track.setOctave(octave);
+    // 跟組員 B 的 Pattern::makeDefault 一樣用「資料夾 + "/" + 檔名」，存檔時才認得是內建音色
+    const std::string path = platform::samplesDirectory() + "/" + file;
+    if (track.loadWavFile(path)) {
+        setStatus(std::string("Added \"") + name + "\". Click its notes to open the piano roll.", false);
+        track.preview();
+    } else {
+        setStatus(std::string("Added \"") + name + "\", but the built-in sound " + file + " was not found.", true);
+    }
 }
