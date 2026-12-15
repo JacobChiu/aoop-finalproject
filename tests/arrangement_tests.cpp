@@ -1,8 +1,10 @@
 // 歌曲排序 (Arrangement) 單元測試（組員 A）。執行：ctest 或直接跑 arrangement_tests
 #include "core/Arrangement.h"
+#include "core/Project.h"
 
 #include <functional>
 #include <iostream>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -32,6 +34,8 @@ bool throws(F&& f) {
     }
     return false;
 }
+
+const std::string kSamples = std::string(DRUM_ASSETS_DIR) + "/samples";
 
 bool barsAre(const Arrangement& a, const std::vector<int>& expected) { return a.getBars() == expected; }
 
@@ -87,12 +91,92 @@ void testLimitsAndErrors() {
     CHECK(throws<std::out_of_range>([&] { b.moveBar(0, 1); }));
 }
 
+void testSyncHooks() {
+    Arrangement a;
+    for (int p : {0, 1, 2, 1, 3}) a.appendBar(p);   // A B C B D
+
+    a.onPatternRemoved(1);                           // 刪掉 B：用到 B 的小節一起刪，後面編號 -1
+    CHECK(barsAre(a, {0, 1, 2}));                    // A C D
+
+    a.onPatternInserted(1);                          // 在 1 插入（例如複製 A）
+    CHECK(barsAre(a, {0, 2, 3}));
+
+    a.onPatternMoved(0, 3);                          // 0 搬到 3：1~3 往前補
+    CHECK(barsAre(a, {3, 1, 2}));
+    a.onPatternMoved(3, 0);                          // 搬回來
+    CHECK(barsAre(a, {0, 2, 3}));
+    a.onPatternMoved(2, 2);
+    CHECK(barsAre(a, {0, 2, 3}));
+}
+
+// 對真正的 Project 做幾百次隨機操作，每次呼叫對應的同步函式，
+// 檢查歌曲裡每一小節「指到的 Pattern 名稱」都沒有跑掉。
+void testAgainstRealProject() {
+    std::mt19937 rng(20261215);
+    Project      project(kSamples);
+    for (int i = 0; i < 4; ++i) project.addPattern();   // Pattern 1 ~ 5
+
+    Arrangement              song;
+    std::vector<std::string> expected;                  // 每一小節應該是哪個名字
+    auto addBar = [&](int index) {
+        if (song.appendBar(index)) expected.push_back(project.getPattern(index).getName());
+    };
+    for (int i = 0; i < 12; ++i) addBar(static_cast<int>(rng() % project.getPatternCount()));
+
+    for (int step = 0; step < 600; ++step) {
+        const int count = project.getPatternCount();
+        const int a     = static_cast<int>(rng() % count);
+        const int b     = static_cast<int>(rng() % count);
+        switch (rng() % 5) {
+            case 0:   // 刪除
+                if (count > 1) {
+                    const std::string gone = project.getPattern(a).getName();
+                    CHECK(project.removePattern(a));
+                    song.onPatternRemoved(a);
+                    std::vector<std::string> kept;
+                    for (const std::string& n : expected) if (n != gone) kept.push_back(n);
+                    expected = kept;
+                }
+                break;
+            case 1:   // 移動
+                project.movePattern(a, b);
+                song.onPatternMoved(a, b);
+                break;
+            case 2:   // 複製（插在 a 的後面）
+                if (count < 12) {
+                    project.duplicatePattern(a);
+                    song.onPatternInserted(a + 1);
+                }
+                break;
+            case 3:   // 新增（加在最後，不影響編號）
+                if (count < 12) project.addPattern();
+                break;
+            default:  // 編曲本身加一小節
+                if (expected.size() < 40) addBar(a);
+                break;
+        }
+        // 檢查：小節數一樣，每一小節的名字都對得上
+        bool same = song.getBarCount() == static_cast<int>(expected.size());
+        for (int i = 0; same && i < song.getBarCount(); ++i) {
+            const int index = song.getPatternAt(i);
+            same = index >= 0 && index < project.getPatternCount() && project.getPattern(index).getName() == expected[i];
+        }
+        CHECK(same);
+        if (!same) {
+            std::cerr << "  mismatch after random step " << step << "\n";
+            break;
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"Editing bars", testEditing},
         {"Limits and errors", testLimitsAndErrors},
+        {"Sync hooks", testSyncHooks},
+        {"600 random steps against a real Project", testAgainstRealProject},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

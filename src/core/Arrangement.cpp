@@ -74,3 +74,37 @@ void Arrangement::moveBar(int from, int to) {
 }
 
 void Arrangement::clear() { bars.clear(); }
+
+// ---- 跟 Project 同步 --------------------------------------------------------
+
+void Arrangement::onPatternRemoved(int index) {
+    bars.erase(std::remove(bars.begin(), bars.end(), index), bars.end());
+    for (int& p : bars) {
+        if (p > index) {
+            --p;
+        }
+    }
+}
+
+void Arrangement::onPatternMoved(int from, int to) {
+    if (from == to) {
+        return;
+    }
+    for (int& p : bars) {
+        if (p == from) {
+            p = to;
+        } else if (from < to && p > from && p <= to) {
+            --p;   // 前面的被搬到後面，中間的往前補
+        } else if (to < from && p >= to && p < from) {
+            ++p;   // 後面的被搬到前面，中間的往後擠
+        }
+    }
+}
+
+void Arrangement::onPatternInserted(int index) {
+    for (int& p : bars) {
+        if (p >= index) {
+            ++p;
+        }
+    }
+}
