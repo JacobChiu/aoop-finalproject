@@ -1,5 +1,5 @@
 # 每次 push / 開 Pull Request，GitHub 都會開一台 Windows 電腦：
-# 用 Visual Studio 2022 編譯整個專案（含主程式），再跑全部單元測試。
+# 用 Visual Studio（MSVC，跟組員電腦上的編譯器同一家）編譯整個專案（含主程式），再跑全部單元測試。
 # 結果看 repo 上方的「Actions」分頁，或 README 最上面的徽章（綠色 = 通過）。
 name: Windows build & tests
 
@@ -21,10 +21,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Configure (Visual Studio 2022, x64)
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      # 不指定 Visual Studio 版本：用 GitHub 電腦上裝的最新版（我們電腦上是 2022，一樣是 MSVC）
+      - name: Configure (Visual Studio, x64)
+        run: cmake -S . -B build -A x64
 
       - name: Build everything (app + tests)
         run: cmake --build build --config Debug --parallel
