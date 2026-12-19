@@ -94,7 +94,9 @@ src/gui/                   （只用 ImGui，不碰 SFML）
 └─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面：改名、匯入 .wav、音量、16 格 + 力度、新增 / 刪除 / 移動音軌
 src/export/
 ├─ Exporter.h/.cpp         [B] 抽象類別：「把 Project 寫成某種檔案格式」的共同介面
-└─ JsonExporter.h/.cpp     [B] 繼承 Exporter：存成 .json，也能讀回來
+├─ JsonExporter.h/.cpp     [B] 繼承 Exporter：存成 .json，也能讀回來
+├─ MidiExporter.h/.cpp     [B] 繼承 Exporter：匯出標準 MIDI 檔（.mid）
+└─ WavExporter.h/.cpp      [B] 繼承 Exporter：離線混音成 .wav
 src/platform/
 ├─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
 ├─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗
@@ -110,6 +112,8 @@ tests/pads_tests.cpp       [B] DrumPads 單元測試（按鍵對應、錄音對�
 tests/history_tests.cpp    [B] UndoHistory 單元測試（含快照讀回來完全一樣）
 tests/lang_tests.cpp       [B] Lang 單元測試
 tests/tempo_tests.cpp      [B] Metronome / TapTempo / Swing 單元測試
+tests/midi_tests.cpp       [B] MidiExporter 單元測試（用小小的 MIDI 讀取器讀回來比對每個音符）
+tests/wav_tests.cpp        [B] WavExporter 單元測試（和原本的音檔一個取樣點一個取樣點比對）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 ```
@@ -506,6 +510,38 @@ while (window.isOpen()) {
 - 播放中改 BPM、切換模式、切換選取都會從下一格開始生效，不用重新播放。
 - 程式卡住很久（例如拖動視窗）時，引擎會直接跳到正確的格子，只播最後一格，不會一口氣補播一堆聲音。
 - 計時精準度取決於畫面更新率：60 FPS 時每格最多差約 16 毫秒，鼓機使用上聽不太出來。
+
+## 匯出 MIDI / 音檔（MidiExporter / WavExporter，組員 B）
+
+「檔案」選單 →「匯出 MIDI (.mid)...」或「匯出音檔 (.wav)...」。
+**有排歌曲就匯出整首歌，沒有就匯出目前選取的 Pattern 一小節。** 聽到什麼就匯出什麼：BPM、Swing、Mute / Solo 都算進去。
+
+| | MIDI（.mid） | 音檔（.wav） |
+|---|---|---|
+| 內容 | 音符（什麼時候、哪個音、多大力） | 混好的聲音 |
+| 用途 | 拖進 FL Studio、Ableton、GarageBand、MuseScore 繼續編輯、換音色 | 直接放給別人聽、上傳 |
+| 鼓 | 全部放在第 10 頻道（General MIDI 鼓組），依名稱對應：Kick 36、Snare 38、Clap 39、Hi-Hat 42、Open Hat 46… | 用每條音軌自己的音色 |
+| 旋律 | 每條旋律音軌各一軌、各一個頻道，音高照 piano roll；Bass、Guitar 會自動選對應的 GM 音色 | 用變調做出音高，音符多長就響多長 |
+| 機率格 | MIDI 沒有「機率」：機率不是 0% 的格子都匯出 | 照機率擲骰子，就像錄下一次現場播放 |
+
+- **WAV 是「離線混音」**：不是錄音，而是直接讀每個音色的取樣，照播放引擎的規則算好每一下在哪個取樣點、多大聲、變調多少，再加起來。所以不用等它播完，也不需要音效卡，同一首歌幾乎一瞬間就匯出好。
+- 同一條鼓音軌再打一下，前一下會被切掉（鼓機的 choke），和現場播放一樣。
+- 很多聲音疊在一起太大聲時，整首一起調小，不會削波破音。
+- 輸出格式：44.1 kHz、16-bit、立體聲；最後一下之後讓聲音自然響完（最多 2 秒）。
+
+### 三種 Exporter 的關係（多型）
+
+```
+             Exporter（抽象類別）
+   saveToFile()：開檔 → write() → 檢查錯誤     ← 共同流程寫在基底類別（Template Method）
+   write() = 0                                 ← 每種格式自己決定內容
+                    △
+       ┌────────────┼─────────────┐
+  JsonExporter  MidiExporter  WavExporter
+```
+
+`App::exportWith(const Exporter&, ...)` 只拿著 `Exporter&`：開「另存新檔」視窗、呼叫 `saveToFile()`、顯示結果。
+選單上的 MIDI 和 WAV 走的是同一段程式，新增一種格式只要再寫一個子類別。
 
 ## 存檔 / 讀檔（Exporter / JsonExporter）
 
