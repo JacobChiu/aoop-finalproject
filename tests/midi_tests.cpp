@@ -2,6 +2,7 @@
 //
 // 測試裡有一個很小的 MIDI 讀取器：把匯出的檔案讀回來，檢查每一個音符的
 // 頻道、音高、力度、開始與結束的 tick 是不是我們想要的。
+#include "core/Instruments.h"
 #include "core/Kit.h"
 #include "core/Project.h"
 #include "export/MidiExporter.h"
@@ -307,6 +308,27 @@ void testMelody() {
     CHECK(std::find(m.programs.begin(), m.programs.end(), 33) != m.programs.end());   // 頻道 0、Electric Bass
 }
 
+void testInstrumentProgram() {
+    Project  project(kSamples);
+    Pattern& p = project.getPattern(0);
+    // 內建樂器改了名字也照 instruments.json 的 GM 音色；自己的音檔照名字猜
+    const instruments::Instrument* rhodes = instruments::find(kSamples, "rhodes");
+    CHECK(rhodes != nullptr);
+    if (rhodes == nullptr) return;
+    const int keys = instruments::addTo(p, *rhodes, kSamples);
+    p.getTrack(keys).setTrackName("My chords");
+    p.getTrack(keys).addNote(0, 0, 4, 100);
+    InstrumentTrack& mine = p.addTrack("Lead synth");
+    mine.setKind(TrackKind::Melody);
+    mine.loadWavFile(kSamples + "/guitar.wav");
+    mine.relocateSample("/somewhere/else/my_lead.wav");   // 不是內建的音檔
+    mine.addNote(0, 0, 4, 100);
+    const ParsedMidi m = exportAndParse(project);
+    CHECK(m.ok);
+    CHECK(std::find(m.programs.begin(), m.programs.end(), 0 * 1000 + rhodes->gmProgram) != m.programs.end());
+    CHECK(std::find(m.programs.begin(), m.programs.end(), 1 * 1000 + 80) != m.programs.end());   // "lead" → Lead (square)
+}
+
 void testRatchet() {
     Project project(kSamples);
     project.getPattern(0).getTrack(0).setStepActive(4, true);
@@ -345,6 +367,7 @@ int main() {
         {"MIDI mute / solo / probability", testMuteSoloAndProbability},
         {"MIDI swing", testSwing},
         {"MIDI melody tracks", testMelody},
+        {"MIDI program from the built-in instrument", testInstrumentProgram},
         {"MIDI ratchet", testRatchet},
         {"MIDI save to file", testSaveToFile},
     };

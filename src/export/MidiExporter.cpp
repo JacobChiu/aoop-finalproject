@@ -1,5 +1,6 @@
 #include "export/MidiExporter.h"
 
+#include "core/Instruments.h"
 #include "core/Kit.h"
 #include "core/Pattern.h"
 #include "core/Project.h"
@@ -221,8 +222,11 @@ void MidiExporter::write(const Project& project, std::ostream& out) const {
                 melodyNames.push_back(name);
                 std::vector<Event>& events = melodies[name];
                 events.push_back(trackName(name));
+                // 內建樂器：用 instruments.json 寫的 GM 音色；自己的音檔才從名字猜
+                const instruments::Instrument* builtIn = instruments::findByTrack(track, project.getSamplesDir());
+                const int program = builtIn != nullptr ? builtIn->gmProgram : programFor(name);
                 events.push_back(Event{0, 0, {static_cast<std::uint8_t>(0xC0 | channel),
-                                              static_cast<std::uint8_t>(programFor(name))}});
+                                              static_cast<std::uint8_t>(std::clamp(program, 0, 127))}});
                 // 音量（CC 7）：程式裡的 0~100 換成 MIDI 的 0~127
                 const int volume = static_cast<int>(track.getVolume() / InstrumentTrack::kMaxVolume * 127.f + 0.5f);
                 events.push_back(Event{0, 0, {static_cast<std::uint8_t>(0xB0 | channel), 7,
