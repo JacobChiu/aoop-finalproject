@@ -95,9 +95,12 @@ void testRecordingQuantizes() {
     engine.update(0.09);                      // 第 5 格的後半（0.12 / 0.125）
     r = pads.hit(0, project, engine);
     CHECK(r.recordedStep == 5);               // 靠近下一格
-    CHECK(!r.soundedNow);                     // 等引擎準時播出
+    CHECK(r.soundedNow);                      // 敲下去就馬上響，不會等到下一格才出聲
     CHECK(kick.isStepActive(5));
-    engine.update(0.01);                      // 走到第 6 格：引擎播出剛錄的那一下
+    engine.update(0.01);                      // 走到第 6 格：剛才已經響過了，這次跳過（不會連響兩下）
+    CHECK(engine.getCurrentStep() == 5);
+    CHECK(engine.getLastSoundedTrackCount() == 0);
+    engine.update(16 * kStep120);             // 下一小節的第 6 格：照常響
     CHECK(engine.getCurrentStep() == 5);
     CHECK(engine.getLastSoundedTrackCount() == 1);
 
@@ -107,6 +110,59 @@ void testRecordingQuantizes() {
     CHECK(r.recordedStep == 0);               // 下一小節的第 1 格
     CHECK(project.getPattern(0).getTrack(2).isStepActive(0));
     engine.stop();
+}
+
+void testRecordingGrid() {
+    Project project(kSamples);
+    PlaybackEngine engine(project);
+    DrumPads pads;
+    CHECK(pads.getGridSteps() == 1);
+    pads.setGridSteps(3);                     // 不是 1 / 2 / 4：不理它
+    CHECK(pads.getGridSteps() == 1);
+    pads.setGridSteps(4);                     // 1/4 音符：只錄在拍子上（第 1、5、9、13 格）
+    CHECK(pads.getGridSteps() == 4);
+    pads.setRecording(true);
+    InstrumentTrack& kick = project.getPattern(0).getTrack(0);
+    engine.play();
+
+    engine.update(5 * kStep120 + 0.03);       // 第 6 格：比第 5 格晚一點 → 還是第 5 格
+    DrumPads::HitResult r = pads.hit(0, project, engine);
+    CHECK(r.recordedStep == 4 && r.soundedNow);
+    engine.update(kStep120 + 0.06);           // 第 7 格的一半（6.5）：比較接近第 9 格（index 8）
+    r = pads.hit(0, project, engine);
+    CHECK(r.recordedStep == 8 && r.soundedNow);
+    engine.update(kStep120);                  // 第 8 格：不是剛錄的那一格，照常
+    engine.update(kStep120);                  // 第 9 格：跳過一次
+    CHECK(engine.getCurrentStep() == 8);
+    CHECK(engine.getLastSoundedTrackCount() == 0);
+    CHECK(kick.isStepActive(4) && kick.isStepActive(8) && kick.getActiveStepCount() == 2);
+
+    pads.setGridSteps(2);                     // 1/8 音符：只錄在偶數格（第 1、3、5…格）
+    engine.update(5 * kStep120 + 0.0625 - 0.09);   // 13.5 → 對齊到 14（第 15 格）
+    CHECK(engine.getCurrentStep() == 13);
+    r = pads.hit(1, project, engine);
+    CHECK(r.recordedStep == 14);
+    engine.update(2 * kStep120 + 0.0075);     // 15.56 → 對齊到 16 = 下一小節的第 1 格
+    r = pads.hit(1, project, engine);
+    CHECK(r.recordedStep == 0);
+    engine.stop();
+}
+
+void testSkipExpires() {
+    Project project(kSamples);
+    Pattern& p = project.getPattern(0);
+    p.getTrack(0).setStepActive(3, true);
+    p.skipNextHit(0, 3, 1);                   // 應該下一格就播到第 4 格，結果沒有
+    CHECK(p.playStep(0) == 0);                // 走過一格：作廢
+    CHECK(p.playStep(3) == 1);                // 之後播到第 4 格照常響
+    p.skipNextHit(0, 3, 2);
+    CHECK(p.playStep(2) == 0);
+    CHECK(p.playStep(3) == 0);                // 在期限內播到：跳過
+    CHECK(p.playStep(3) == 1);                // 只跳過一次
+    p.skipNextHit(0, 3, 4);
+    p.stopAll();                              // 停止播放：作廢
+    CHECK(p.playStep(3) == 1);
+    p.stopAll();
 }
 
 void testRecordsIntoPlayingPattern() {
@@ -160,6 +216,8 @@ int main() {
         {"DrumPads hit while stopped", testHitWhileStopped},
         {"DrumPads hit while playing without Rec", testHitWhilePlayingWithoutRec},
         {"DrumPads recording quantizes to nearest step", testRecordingQuantizes},
+        {"DrumPads recording grid 1/16, 1/8, 1/4", testRecordingGrid},
+        {"Pattern pad skip expires", testSkipExpires},
         {"DrumPads records into the playing pattern", testRecordsIntoPlayingPattern},
         {"DrumPads flash fades", testFlashFades},
         {"PlaybackEngine step progress", testStepProgress},

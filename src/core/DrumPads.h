@@ -51,11 +51,19 @@ public:
     bool isRecording() const;
     void setRecording(bool on);
 
+    // 錄音的對齊解析度（像 MPC 的 Timing Correct、SP-404 的 Quantize GRID）：
+    // 1 = 1/16 音符（每一格）、2 = 1/8（每兩格）、4 = 1/4（每一拍）。
+    // 敲下去的時間對齊到最近的格線；格子比較粗時，比較不容易「敲早一點就錄到隔壁格」
+    static constexpr int kGridChoices[] = {1, 2, 4};
+    int  getGridSteps() const;
+    void setGridSteps(int steps);   // 不是 1 / 2 / 4 的值會被忽略
+
     // 畫面用的亮度（敲下去 = 1，之後慢慢變暗）；update() 每個畫面呼叫一次
     void  update(double deltaSeconds);
     float getFlash(int pad) const;
 
 private:
     bool                       recording = false;
+    int                        gridSteps = 1;
     std::array<float, kPadCount> flash{};
 };

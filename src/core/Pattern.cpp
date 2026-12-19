@@ -41,6 +41,7 @@ InstrumentTrack& Pattern::addTrack(std::string trackName) {
 
 void Pattern::removeTrack(int index) {
     firedAtStep.clear();   // 音軌的位置變了，上一格的 Ratchet 記錄不再對應
+    padSkips.clear();
     checkTrackIndex(index);
     tracks[index].stop();
     tracks.erase(tracks.begin() + index);
@@ -96,6 +97,10 @@ int Pattern::playStep(int step) {
             }
             continue;
         }
+        // 打擊墊剛錄進這一格、而且當下已經響過了：這次跳過
+        if (consumeSkip(i, step)) {
+            continue;
+        }
         // 機率格：鼓音軌這一格打開、但沒骰中，這一次就不發聲（旋律音軌照音符播，不用機率）
         if (!track.isMelody() && track.isStepActive(step) &&
             !rollChance(track.getStep(step).getProbability())) {
@@ -110,6 +115,33 @@ int Pattern::playStep(int step) {
         }
     }
     return sounded;
+}
+
+void Pattern::skipNextHit(int index, int step, int stepsAhead) {
+    checkTrackIndex(index);
+    checkStep(step);
+    if (static_cast<int>(padSkips.size()) < getTrackCount()) {
+        padSkips.resize(static_cast<std::size_t>(getTrackCount()));
+    }
+    padSkips[static_cast<std::size_t>(index)] = {step, std::max(stepsAhead, 1)};
+}
+
+bool Pattern::consumeSkip(int index, int step) {
+    if (index >= static_cast<int>(padSkips.size())) {
+        return false;
+    }
+    PadSkip& skip = padSkips[static_cast<std::size_t>(index)];
+    if (skip.step < 0) {
+        return false;
+    }
+    if (skip.step == step) {
+        skip = {};
+        return true;
+    }
+    if (--skip.stepsLeft <= 0) {
+        skip = {};   // 該播的時候沒播到：作廢，不要影響之後的小節
+    }
+    return false;
 }
 
 void Pattern::markFired(int index, int step) {
@@ -194,6 +226,7 @@ bool Pattern::rollChance(int percent) {
 }
 
 void Pattern::stopAll() {
+    padSkips.clear();
     for (InstrumentTrack& track : tracks) {
         track.stop();
     }

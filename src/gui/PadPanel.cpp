@@ -23,7 +23,7 @@ float PadPanel::preferredHeight() {
     const ImGuiStyle& style    = ImGui::GetStyle();
     const float       titleBar = ImGui::GetFontSize() + style.FramePadding.y * 2.f;
     const int         rows     = DrumPads::kPadCount / kColumns;
-    return titleBar + style.WindowPadding.y * 2.f + ImGui::GetFrameHeightWithSpacing() +
+    return titleBar + style.WindowPadding.y * 2.f + ImGui::GetFrameHeightWithSpacing() * 2.f +
            rows * kPadHeight + (rows - 1) * 6.f + 4.f;
 }
 
@@ -41,7 +41,20 @@ void PadPanel::draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Proje
     if (widgets::ledToggle(tr("Rec"), recording, theme::kStopButton, ImVec2(-1.f, 0.f))) {
         pads.setRecording(!recording);
     }
-    ImGui::SetItemTooltip("%s", tr("Ctrl+R. While playing, pad hits are written into the playing pattern,\non the nearest step."));
+    ImGui::SetItemTooltip("%s", tr("Ctrl+R. While playing, pad hits are written into the playing pattern,\non the nearest grid line. You hear the hit right away."));
+
+    // ---- 錄音對齊解析度（像 MPC 的 Timing Correct）：1/16、1/8、1/4 -------------------------
+    static const char* const kGridLabels[] = {"1/16", "1/8", "1/4"};
+    const char* const        tips[]        = {tr("Record grid: 1/16 note, every step"),
+                                              tr("Record grid: 1/8 note, every 2 steps"),
+                                              tr("Record grid: 1/4 note, on the beats only")};
+    int grid = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (DrumPads::kGridChoices[i] == pads.getGridSteps()) grid = i;
+    }
+    if (widgets::segmented("##grid", kGridLabels, 3, &grid, nullptr, tips)) {
+        pads.setGridSteps(DrumPads::kGridChoices[grid]);
+    }
 
     // ---- 4×4 打擊墊：每個墊子用它那條音軌的顏色（和編輯畫面一樣） -----------------------------
     const bool       playing = engine.isPlaying();

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace {
 
@@ -51,14 +52,19 @@ DrumPads::HitResult DrumPads::hit(int pad, Project& project, const PlaybackEngin
     flash[pad]              = 1.f;
 
     if (recording && playing) {
-        const bool closerToNext = engine.getStepProgress() >= 0.5;
-        result.recordedStep     = closerToNext ? (engine.getCurrentStep() + 1) % Pattern::kStepCount
-                                               : engine.getCurrentStep();
+        // 現在的位置（以格為單位，例如 4.7 = 第 5 格走了 70%）對齊到最近的格線
+        const int    current = engine.getCurrentStep();
+        const double here    = current + engine.getStepProgress();
+        const int    target  = static_cast<int>(std::lround(here / gridSteps)) * gridSteps;
+        result.recordedStep  = target % Pattern::kStepCount;
         track.setStepActive(result.recordedStep, true);
-        if (closerToNext) {
-            return result;   // 播放引擎馬上就會準時播出這一格，不要先響一次
+        if (target > current) {
+            // 錄進還沒播到的格子：聲音已經在敲的當下響了，引擎播到那一格時跳過一次
+            pattern.skipNextHit(result.track, result.recordedStep, target - current);
         }
     }
+    // 不管錄到哪一格，敲下去就馬上發聲：手感靠的是「聽到的聲音跟著手」，
+    // 錄進去的位置再交給對齊（MPC 等取樣機也是這樣做）
     track.preview();
     pattern.chokeOthers(result.track);   // 打擊墊也照 choke 規則：敲 closed hat 會切掉 open hat
     result.soundedNow = true;
@@ -66,6 +72,15 @@ DrumPads::HitResult DrumPads::hit(int pad, Project& project, const PlaybackEngin
 }
 
 bool DrumPads::isRecording() const { return recording; }
+int  DrumPads::getGridSteps() const { return gridSteps; }
+
+void DrumPads::setGridSteps(int steps) {
+    for (int choice : kGridChoices) {
+        if (choice == steps) {
+            gridSteps = steps;
+        }
+    }
+}
 
 void DrumPads::setRecording(bool on) { recording = on; }
 

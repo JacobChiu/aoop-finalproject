@@ -71,6 +71,11 @@ public:
     // 只有這一格剛才真的有響的音軌（機率骰中了）才會連打。回傳這次響了幾下
     int playRatchetHits(int step, double fromFraction, double toFraction);
 
+    // 打擊墊錄音（組員 B）：敲下去的那一刻已經先響了，錄進「還沒播到」的第 step 格。
+    // 播放引擎接下來 stepsAhead 格內播到這一格時，這條音軌跳過一次，才不會連響兩下。
+    // 過了 stepsAhead 格還沒播到（例如換了 Pattern）就作廢
+    void skipNextHit(int index, int step, int stepsAhead);
+
     // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
     static void setRandomSeed(unsigned int seed);
     void stopAll();
@@ -98,4 +103,10 @@ private:
     std::string                  name;
     std::vector<InstrumentTrack> tracks;
     std::vector<int>             firedAtStep;   // 每條音軌上一次在第幾格真的響了（Ratchet 用，-1 = 沒有）
+    struct PadSkip {
+        int step      = -1;   // 要跳過的格子；-1 = 沒有
+        int stepsLeft = 0;    // 再走幾格就作廢
+    };
+    std::vector<PadSkip>         padSkips;      // 每條音軌一個（打擊墊錄音用）
+    bool                         consumeSkip(int index, int step);
 };
