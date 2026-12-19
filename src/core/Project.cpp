@@ -155,6 +155,12 @@ std::vector<Pattern>::const_iterator Project::end() const { return patterns.end(
 
 // ---- 歌曲 -------------------------------------------------------------------
 
+void Project::updateVoices(double deltaSeconds) {
+    for (Pattern& pattern : patterns) {
+        pattern.updateVoices(deltaSeconds);
+    }
+}
+
 Arrangement& Project::getSong() { return song; }
 
 const Arrangement& Project::getSong() const { return song; }

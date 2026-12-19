@@ -32,6 +32,19 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
     json out;
     out["name"]   = track.getTrackName();
     out["volume"] = track.getVolume();
+    // 音色調整：和預設值一樣就不寫，舊的檔案也讀得回來
+    if (track.getTune() != 0) {
+        out["tune"] = track.getTune();
+    }
+    if (track.getDecay() != InstrumentTrack::kMaxDecay) {
+        out["decay"] = track.getDecay();
+    }
+    if (track.getPan() != 0) {
+        out["pan"] = track.getPan();
+    }
+    if (track.getChokeGroup() != 0) {
+        out["choke"] = track.getChokeGroup();
+    }
     if (track.isMuted()) {
         out["mute"] = true;   // 沒有靜音 / Solo 就不寫，檔案比較乾淨
     }
@@ -90,6 +103,10 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
     track.setVolume(in.value("volume", InstrumentTrack::kDefaultVolume));
     track.setMuted(in.value("mute", false));
     track.setSoloed(in.value("solo", false));
+    track.setTune(in.value("tune", 0));
+    track.setDecay(in.value("decay", InstrumentTrack::kMaxDecay));
+    track.setPan(in.value("pan", 0));
+    track.setChokeGroup(in.value("choke", 0));
 
     std::string samplePath;
     if (in.contains("builtinSample")) {

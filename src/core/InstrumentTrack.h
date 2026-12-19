@@ -94,6 +94,34 @@ public:
     bool isSoloed() const;
     void setSoloed(bool on);
 
+    // ---- 音色調整（組員 B 加的，TR-808 每軌的 TUNE / DECAY 旋鈕，加上 PAN）----------------
+    // tune：變調 -12 ~ +12 半音（旋律音軌是整條一起移調）
+    // decay：聲音最長響多久，取樣長度的 5% ~ 100%；100% = 原本的長度。後半段淡出，不會「喀」一聲
+    // pan：左右聲道 -100（全左）~ +100（全右）
+    // chokeGroup：0 = 沒有；1~3 = 同一組的音軌互相切斷（closed hat 切掉 open hat）
+    static constexpr int kMinTune = -12, kMaxTune = 12;
+    static constexpr int kMinDecay = 5, kMaxDecay = 100;
+    static constexpr int kMinPan = -100, kMaxPan = 100;
+    static constexpr int kChokeGroups = 3;
+    int  getTune() const;
+    void setTune(int semitones);   // 超出範圍會被夾住（以下同）
+    int  getDecay() const;
+    void setDecay(int percent);
+    int  getPan() const;
+    void setPan(int pan);
+    int  getChokeGroup() const;
+    void setChokeGroup(int group);
+    float tuneRatio() const;       // 2^(tune / 12)：播放速度要乘上的倍數
+
+    // 聲音響了 age 秒、最多響 limit 秒時的音量倍數（0~1）：前半段 1，後半段直線淡出到 0。
+    // 現場播放和 WAV 匯出都用這個函式，兩邊聽起來才會一樣
+    static float decayEnvelope(double age, double limit);
+    // 用 pitch 倍速播放時，這個音最多響幾秒（考慮 decay）；decay 100% 時是取樣本身的長度
+    double decayLimit(float pitch) const;
+
+    // 每一幀呼叫一次（播放引擎會呼叫）：照 decay 讓正在響的聲音淡出、到時間就停
+    void update(double deltaSeconds);
+
     // ---- 步進 ---------------------------------------------------------------
     void        toggleStep(int index);
     void        setStepActive(int index, bool state);
@@ -153,12 +181,22 @@ private:
     struct Voice {
         std::unique_ptr<sf::Sound> sound;
         int                        stepsLeft = 0;
+        double                     age       = 0.0;   // 響了幾秒（decay 用，組員 B 加的）
+        float                      gain      = 0.f;   // 開始時的音量
+        float                      pitch     = 1.f;
     };
 
     std::string                       trackName;
     std::string                       wavFilePath;
     float                             volume = kDefaultVolume;
     bool                              muted  = false;
+    int                               tune   = 0;      // 組員 B：音色調整
+    int                               decay  = kMaxDecay;
+    int                               pan    = 0;
+    int                               chokeGroup = 0;
+    double                            drumAge  = 0.0;  // 鼓的聲音響了幾秒
+    float                             drumGain = 0.f;
+    float                             drumPitch = 1.f;
     bool                              soloed = false;
     std::array<Step, kStepCount>      steps{};
     TrackKind                         kind     = TrackKind::Drum;

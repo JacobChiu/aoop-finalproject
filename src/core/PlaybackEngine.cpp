@@ -50,6 +50,9 @@ double PlaybackEngine::stepDurationSeconds(int bpm) {
 }
 
 int PlaybackEngine::update(double deltaSeconds) {
+    if (deltaSeconds > 0.0) {
+        project->updateVoices(deltaSeconds);   // decay 淡出：停止時（試聽、打擊墊）也要跑
+    }
     if (!playing || deltaSeconds <= 0.0) {
         return 0;
     }

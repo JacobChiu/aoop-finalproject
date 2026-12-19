@@ -64,6 +64,8 @@ public:
     // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
     static void setRandomSeed(unsigned int seed);
     void stopAll();
+    // 每一幀呼叫：讓每條音軌照自己的 decay 淡出（PlaybackEngine 會呼叫）
+    void updateVoices(double deltaSeconds);
 
     // ---- 其他 ---------------------------------------------------------------
     void clearAllSteps();   // 所有音軌的步進全部設為 OFF（音色、音量保留）

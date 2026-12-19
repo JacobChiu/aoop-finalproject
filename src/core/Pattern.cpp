@@ -105,6 +105,12 @@ int Pattern::playStep(int step) {
     return sounded;
 }
 
+void Pattern::updateVoices(double deltaSeconds) {
+    for (InstrumentTrack& track : tracks) {
+        track.update(deltaSeconds);
+    }
+}
+
 bool Pattern::isTrackAudible(int index) const {
     const InstrumentTrack& track = getTrack(index);
     // 有任何音軌按了 Solo：只播 Solo 的音軌；Mute 的音軌永遠不播
@@ -157,11 +163,12 @@ Pattern Pattern::duplicate(std::string newName) const {
         dst.setVolume(src.getVolume());
         dst.setMuted(src.isMuted());
         dst.setSoloed(src.isSoloed());
+        dst.setTune(src.getTune());
+        dst.setDecay(src.getDecay());
+        dst.setPan(src.getPan());
+        dst.setChokeGroup(src.getChokeGroup());
         for (int i = 0; i < kStepCount; ++i) {
-            const Step& s = src.getStep(i);
-            dst.setStepActive(i, s.getIsActive());
-            dst.getStep(i).setVelocity(s.getVelocity());
-            dst.getStep(i).setProbability(s.getProbability());
+            dst.getStep(i) = src.getStep(i);   // Step 可以直接複製：開關、力度、機率…全部一起
         }
         // 旋律音軌（組員 A）：種類、音高範圍、音符也要一起複製
         dst.setKind(src.getKind());

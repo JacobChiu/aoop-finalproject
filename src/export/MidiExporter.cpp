@@ -202,12 +202,16 @@ void MidiExporter::write(const Project& project, std::ostream& out) const {
                 const int volume = static_cast<int>(track.getVolume() / InstrumentTrack::kMaxVolume * 127.f + 0.5f);
                 events.push_back(Event{0, 0, {static_cast<std::uint8_t>(0xB0 | channel), 7,
                                               static_cast<std::uint8_t>(std::clamp(volume, 0, 127))}});
+                // Pan（CC 10）：-100~100 換成 0~127，64 = 中間
+                const int pan = 64 + track.getPan() * 63 / InstrumentTrack::kMaxPan;
+                events.push_back(Event{0, 0, {static_cast<std::uint8_t>(0xB0 | channel), 10,
+                                              static_cast<std::uint8_t>(std::clamp(pan, 0, 127))}});
             }
             std::vector<Event>& events  = melodies[name];
             const int           channel = melodyChannel(static_cast<int>(
                 std::find(melodyNames.begin(), melodyNames.end(), name) - melodyNames.begin()));
             for (const Note& n : track.getNotes()) {
-                addNote(events, channel, track.rowToMidi(n.row), n.velocity, at(bar, n.step),
+                addNote(events, channel, track.rowToMidi(n.row) + track.getTune(), n.velocity, at(bar, n.step),
                         at(bar, n.step + n.length));
             }
         }

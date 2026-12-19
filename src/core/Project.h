@@ -74,6 +74,9 @@ public:
     // ---- 歌曲（Song 模式用）--------------------------------------------------
     // 歌曲記的是 Pattern 的 index；刪除 / 移動 / 複製 Pattern 時，Project 會自動讓歌曲跟著更新。
     Arrangement&       getSong();
+
+    // 每一幀呼叫：所有 Pattern 的聲音照各自的 decay 淡出（PlaybackEngine 會呼叫）
+    void updateVoices(double deltaSeconds);
     const Arrangement& getSong() const;
 
     // ---- 其他 ---------------------------------------------------------------

@@ -21,7 +21,26 @@ struct Hit {
     float                  gain   = 1.f;
     float                  pitch  = 1.f;
     long                   choke  = -1;   // 同一個 choke 號碼：後一下切掉前一下（-1 = 不切）
+    double                 decay  = std::numeric_limits<double>::infinity();   // Decay：最多響幾秒（會淡出）
+    float                  left   = 1.f;  // Pan：左右聲道的音量
+    float                  right  = 1.f;
 };
+
+// 和現場播放（miniaudio 的 balance 模式）一樣：往右轉時左邊變小，往左轉時右邊變小
+void applyPan(Hit& hit, int pan) {
+    const float p = static_cast<float>(pan) / static_cast<float>(InstrumentTrack::kMaxPan);
+    hit.left  = p > 0.f ? 1.f - p : 1.f;
+    hit.right = p < 0.f ? 1.f + p : 1.f;
+}
+
+// 音軌的 Tune / Decay / Pan 套到這一下
+void applyTrackSound(Hit& hit, const InstrumentTrack& track) {
+    hit.pitch *= track.tuneRatio();
+    if (track.getDecay() < InstrumentTrack::kMaxDecay) {
+        hit.decay = track.decayLimit(hit.pitch);
+    }
+    applyPan(hit, track.getPan());
+}
 
 // 這個取樣用 pitch 播放，自然響完要幾秒
 double naturalLength(const Hit& hit) {
@@ -117,6 +136,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                         hit.start  = at(bar, s);
                         hit.gain   = volume * static_cast<float>(step.getVelocity()) / Step::kMaxVelocity;
                         hit.choke  = static_cast<long>(patternIndex) * 1000 + t;
+                        applyTrackSound(hit, track);
                         hits.push_back(hit);
                     }
                 }
@@ -129,6 +149,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 hit.end    = at(bar, note.step + note.length);   // 音符多長就響多長
                 hit.gain   = volume * static_cast<float>(note.velocity) / Step::kMaxVelocity;
                 hit.pitch  = std::pow(2.f, static_cast<float>(track.rowToMidi(note.row) - track.getRootNote()) / 12.f);
+                applyTrackSound(hit, track);
                 hits.push_back(hit);
             }
         }
@@ -150,7 +171,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
     // ---- 5. 總長度：歌曲結束後讓聲音響完，最多 kTailSeconds 秒 ----
     double length = songEnd;
     for (const Hit& hit : hits) {
-        length = std::max(length, std::min(hit.end, hit.start + naturalLength(hit)));
+        length = std::max(length, std::min(hit.end, hit.start + std::min(naturalLength(hit), hit.decay)));
     }
     length = std::min(length, songEnd + kTailSeconds);
     const auto frames = static_cast<std::size_t>(std::ceil(length * kSampleRate));
@@ -164,7 +185,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
         const std::size_t      srcFrames = static_cast<std::size_t>(buffer.getSampleCount()) / srcCh;
         const double           step      = static_cast<double>(buffer.getSampleRate()) / kSampleRate * hit.pitch;
         const auto             first     = static_cast<std::size_t>(std::llround(hit.start * kSampleRate));
-        const double           stopAt    = std::min(hit.end, length);
+        const double           stopAt    = std::min({hit.end, hit.start + hit.decay, length});
         const auto             last      = static_cast<std::size_t>(std::llround(stopAt * kSampleRate));
         double                 pos       = 0.0;
         for (std::size_t f = first; f < std::min(last, frames); ++f, pos += step) {
@@ -173,11 +194,16 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 break;   // 取樣播完了
             }
             const float frac = static_cast<float>(pos - static_cast<double>(i));
+            // Decay 的淡出：和現場播放用同一個 InstrumentTrack::decayEnvelope()
+            const float env = std::isinf(hit.decay)
+                                  ? 1.f
+                                  : InstrumentTrack::decayEnvelope(static_cast<double>(f - first) / kSampleRate, hit.decay);
             for (unsigned c = 0; c < kChannels; ++c) {
                 const unsigned    sc = std::min(c, srcCh - 1);   // 單聲道取樣：左右一樣
                 const float       a  = samples[i * srcCh + sc];
                 const float       b  = samples[(i + 1) * srcCh + sc];
-                mix[f * kChannels + c] += hit.gain * (a + (b - a) * frac);
+                const float       side = c == 0 ? hit.left : hit.right;
+                mix[f * kChannels + c] += hit.gain * env * side * (a + (b - a) * frac);
             }
         }
     }

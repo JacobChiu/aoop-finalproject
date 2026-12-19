@@ -26,6 +26,13 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         volume      = other.volume;
         muted       = other.muted;
         soloed      = other.soloed;
+        tune        = other.tune;
+        decay       = other.decay;
+        pan         = other.pan;
+        chokeGroup  = other.chokeGroup;
+        drumAge     = other.drumAge;
+        drumGain    = other.drumGain;
+        drumPitch   = other.drumPitch;
         steps       = other.steps;
         kind        = other.kind;
         octave      = other.octave;
@@ -37,6 +44,57 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         lastStep    = other.lastStep;
     }
     return *this;
+}
+
+// ---- 音色調整（組員 B 加的）-----------------------------------------------------
+
+int InstrumentTrack::getTune() const { return tune; }
+void InstrumentTrack::setTune(int semitones) { tune = std::clamp(semitones, kMinTune, kMaxTune); }
+int InstrumentTrack::getDecay() const { return decay; }
+void InstrumentTrack::setDecay(int percent) { decay = std::clamp(percent, kMinDecay, kMaxDecay); }
+int InstrumentTrack::getPan() const { return pan; }
+void InstrumentTrack::setPan(int value) { pan = std::clamp(value, kMinPan, kMaxPan); }
+int InstrumentTrack::getChokeGroup() const { return chokeGroup; }
+void InstrumentTrack::setChokeGroup(int group) { chokeGroup = std::clamp(group, 0, kChokeGroups); }
+float InstrumentTrack::tuneRatio() const { return std::pow(2.f, static_cast<float>(tune) / 12.f); }
+
+float InstrumentTrack::decayEnvelope(double age, double limit) {
+    if (limit <= 0.0 || age >= limit) {
+        return 0.f;
+    }
+    const double half = limit * 0.5;
+    return age <= half ? 1.f : static_cast<float>((limit - age) / half);
+}
+
+double InstrumentTrack::decayLimit(float pitch) const {
+    const double length = static_cast<double>(getSampleDuration()) / std::max(pitch, 0.01f);
+    return length * static_cast<double>(decay) / static_cast<double>(kMaxDecay);
+}
+
+void InstrumentTrack::update(double deltaSeconds) {
+    if (decay >= kMaxDecay || deltaSeconds <= 0.0) {
+        return;   // 100%：讓取樣自然響完，不用管
+    }
+    if (sound && sound->getStatus() == sf::SoundSource::Status::Playing) {
+        drumAge += deltaSeconds;
+        const float env = decayEnvelope(drumAge, decayLimit(drumPitch));
+        if (env <= 0.f) {
+            sound->stop();
+        } else {
+            sound->setVolume(drumGain * env);
+        }
+    }
+    for (Voice& voice : voices) {
+        if (voice.sound && voice.sound->getStatus() == sf::SoundSource::Status::Playing) {
+            voice.age += deltaSeconds;
+            const float env = decayEnvelope(voice.age, decayLimit(voice.pitch));
+            if (env <= 0.f) {
+                voice.sound->stop();
+            } else {
+                voice.sound->setVolume(voice.gain * env);
+            }
+        }
+    }
 }
 
 // ---- Mute / Solo（組員 B 加的）--------------------------------------------------
@@ -265,6 +323,12 @@ void InstrumentTrack::trigger(int velocity) {
     // 最終音量 = 軌道音量 (0~100) × 力度比例 (0~1)
     const float gain = volume * static_cast<float>(velocity) / static_cast<float>(Step::kMaxVelocity);
     sound->setVolume(gain);
+    // 組員 B：Tune / Pan / Decay
+    drumPitch = tuneRatio();
+    drumGain  = gain;
+    drumAge   = 0.0;
+    sound->setPitch(drumPitch);
+    sound->setPan(static_cast<float>(pan) / static_cast<float>(kMaxPan));
     sound->play();   // 若正在播放，SFML 會從頭重新播放（鼓機的 choke 行為）
 }
 
@@ -356,13 +420,18 @@ void InstrumentTrack::startVoice(int midiNote, int lengthInSteps, int velocity) 
     }
 
     // 升 1 個半音 = 播放速度 × 2^(1/12)
-    const float pitch = std::pow(2.f, static_cast<float>(midiNote - rootNote) / 12.f);
+    // （組員 B：再乘上 Tune，整條旋律一起移調）
+    const float pitch = std::pow(2.f, static_cast<float>(midiNote - rootNote) / 12.f) * tuneRatio();
     const float gain  = volume * static_cast<float>(velocity) / static_cast<float>(Step::kMaxVelocity);
     target->sound->stop();
     target->sound->setPitch(pitch);
     target->sound->setVolume(gain);
+    target->sound->setPan(static_cast<float>(pan) / static_cast<float>(kMaxPan));
     target->sound->play();
     target->stepsLeft = lengthInSteps;
+    target->age       = 0.0;
+    target->gain      = gain;
+    target->pitch     = pitch;
 }
 
 int InstrumentTrack::getSoundingNoteCount() const {
