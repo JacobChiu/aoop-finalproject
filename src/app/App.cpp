@@ -1,6 +1,8 @@
 #include "app/App.h"
 
 #include "core/Lang.h"
+#include "export/MidiExporter.h"
+#include "export/WavExporter.h"
 
 #include "gui/Theme.h"
 #include "platform/FileDialog.h"
@@ -12,6 +14,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <optional>
 #include <sstream>
@@ -28,6 +31,8 @@ constexpr unsigned int kFrameRate = 120;
 constexpr const char*  kAppTitle  = "16-Step Drum Machine";
 
 const platform::FileType kProjectFileType{"Drum machine project", "json"};
+const platform::FileType kMidiFileType{"MIDI file", "mid"};
+const platform::FileType kWavFileType{"WAV audio", "wav"};
 
 // 視窗大小：最多佔螢幕的 90% / 85%，小螢幕筆電也放得下
 sf::VideoMode windowMode() {
@@ -183,6 +188,8 @@ void App::handleAction(MainScreen::MenuAction action) {
             break;
         case MenuAction::Save:
         case MenuAction::SaveAs:
+        case MenuAction::ExportMidi:
+        case MenuAction::ExportWav:
         case MenuAction::Undo:
         case MenuAction::Redo:
             performAction(action);
@@ -230,6 +237,12 @@ void App::performAction(MainScreen::MenuAction action) {
             break;
         case MenuAction::SaveAs:
             saveProjectAs();
+            break;
+        case MenuAction::ExportMidi:
+            exportWith(MidiExporter(), kMidiFileType);
+            break;
+        case MenuAction::ExportWav:
+            exportWith(WavExporter(), kWavFileType);
             break;
         case MenuAction::Quit:
             window.close();
@@ -307,6 +320,30 @@ void App::saveProjectAs() {
         platform::showSaveDialog(window.getNativeHandle(), kProjectFileType, suggested);
     if (path) {
         saveProjectTo(*path);
+    }
+}
+
+void App::exportWith(const Exporter& format, const platform::FileType& type) {
+    if (!platform::fileDialogsAvailable()) {
+        screen.showMessage(tr("Not available"), tr("Open / save dialogs are only available on Windows."));
+        return;
+    }
+    // 建議的檔名：專案叫 my beat.json → my beat.mid
+    std::string suggested =
+        currentFile.empty() ? "my beat" : std::filesystem::u8path(currentFile).stem().u8string();
+    suggested += "." + format.fileExtension();
+    const std::optional<std::string> path = platform::showSaveDialog(window.getNativeHandle(), type, suggested);
+    if (!path) {
+        return;
+    }
+    try {
+        format.saveToFile(project, *path);
+        const int bars = static_cast<int>(Exporter::barsToExport(project).size());
+        char      text[512];
+        std::snprintf(text, sizeof(text), tr("Exported %d bar(s) to\n%s"), bars, path->c_str());
+        screen.showMessage(tr("Export finished"), text);
+    } catch (const ProjectFileError& e) {
+        screen.showMessage(tr("Could not export"), e.what());
     }
 }
 

@@ -5,6 +5,7 @@
 #include "core/Project.h"
 #include "core/UndoHistory.h"
 #include "export/JsonExporter.h"
+#include "platform/FileDialog.h"
 #include "gui/MainScreen.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -49,6 +50,8 @@ private:
     void saveProject();
     void saveProjectAs();
     void saveProjectTo(const std::string& path);
+    // 匯出 MIDI / WAV：拿著 Exporter&，不用知道是哪一種格式（多型）
+    void exportWith(const Exporter& format, const platform::FileType& type);
     void updateWindowTitle();
 
     // ---- 復原 / 重做 -----------------------------------------------------------

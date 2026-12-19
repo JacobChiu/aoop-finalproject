@@ -39,6 +39,8 @@ public:
         Open,
         Save,
         SaveAs,
+        ExportMidi,
+        ExportWav,
         Quit,
         Undo,
         Redo,

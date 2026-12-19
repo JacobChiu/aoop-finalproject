@@ -74,6 +74,16 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
                 action = MenuAction::SaveAs;
             }
             ImGui::Separator();
+            // 匯出：有排歌曲就匯出整首歌，沒有就是目前的 Pattern
+            if (ImGui::MenuItem(tr("Export MIDI (.mid)..."))) {
+                action = MenuAction::ExportMidi;
+            }
+            ImGui::SetItemTooltip("%s", tr("Notes for FL Studio, Ableton, GarageBand... (the song, or this pattern)"));
+            if (ImGui::MenuItem(tr("Export audio (.wav)..."))) {
+                action = MenuAction::ExportWav;
+            }
+            ImGui::SetItemTooltip("%s", tr("A mixed-down audio file (the song, or this pattern)"));
+            ImGui::Separator();
             if (ImGui::MenuItem(tr("Exit"))) {
                 action = MenuAction::Quit;
             }
