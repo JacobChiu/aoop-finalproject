@@ -40,7 +40,7 @@ private:
     void drawTrackTable(Pattern& pattern, int highlightStep, bool locked);
     void drawStepNumberRow();
     void drawTrackRow(Pattern& pattern, int index, int highlightStep, bool locked);
-    void drawStepCells(InstrumentTrack& track, int highlightStep);
+    void drawStepCells(InstrumentTrack& track, int index, int highlightStep);
     void drawFooter(Pattern& pattern, bool locked);
     void drawDeletePopup(Pattern& pattern, bool locked);
     void setStatus(std::string text, bool isError);

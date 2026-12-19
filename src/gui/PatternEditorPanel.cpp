@@ -4,6 +4,7 @@
 #include "core/Lang.h"
 
 #include "gui/Theme.h"
+#include "gui/Widgets.h"
 #include "platform/Paths.h"
 #include "platform/WavPicker.h"
 
@@ -22,9 +23,13 @@ constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoResize | ImGuiWindow
 // ---- 版面尺寸（格子大小沿用 Theme，跟組員 B 的畫面一致）----------------------
 constexpr float kStepGap        = 3.f;    // 格子之間
 constexpr float kBeatGap        = 10.f;   // 每 4 格（一拍）之間多空一點
-constexpr float kNameColWidth   = 150.f;   // 組員 B：110 → 150，放得下名稱 + M / S 按鈕
-constexpr float kSoundColWidth  = 150.f;
-constexpr float kVolumeColWidth = 100.f;
+// 組員 B（介面改版）：音色欄和音量欄合併成「旋鈕」欄，換音色、上移下移、刪除收進每列最右邊的「⋯」選單
+constexpr float kNameColWidth   = 190.f;   // 色條 + 試聽 + 名稱 + M / S
+constexpr float kKnobSlot       = 40.f;    // 每個旋鈕佔的寬度
+constexpr int   kKnobCount      = 1;       // VOL
+constexpr float kKnobsColWidth  = kKnobSlot * kKnobCount;
+constexpr float kMoreColWidth   = 28.f;
+constexpr float kRowHeight      = 36.f;
 
 // 第 step 格左邊相對於格子欄起點的距離
 float stepOffset(int step) {
@@ -59,7 +64,7 @@ constexpr const char* kAddMelodyMenu = "addMelodyMenu";
 // ---- piano roll 視窗的尺寸 ----------------------------------------------------
 constexpr float kKeyWidth   = 56.f;   // 左邊琴鍵
 constexpr float kCellWidth  = 34.f;
-constexpr float kRowHeight  = 20.f;
+constexpr float kRollRowHeight = 20.f;
 constexpr float kRollBeatGap = 4.f;   // 每一拍之間多空一點
 
 // 第 step 格左邊相對於 piano roll 左上角的距離（step = 16 → 整個寬度）
@@ -83,7 +88,7 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
                               int highlightStep) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin(tr("Pattern editor"), nullptr, kFixedPanel);
+    ImGui::Begin(tr("Pattern editor"), nullptr, kFixedPanel | widgets::kHeaderlessPanel);
 
     // 這個 Pattern 正在播放 → 鎖住會改變音軌結構的操作
     const bool locked = highlightStep >= 0;
@@ -116,16 +121,20 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
 // =============================================================================
 // 標題列
 // =============================================================================
+// 組員 B（介面改版）：和其他面板一樣用自訂的標題列——左邊「Pattern 編輯 · 名稱」，
+// 右邊是操作說明；播放中改成橘色的鎖定提示。內容和原本一樣，只是從兩行收進標題列
 void PatternEditorPanel::drawHeader(const Pattern& pattern, bool locked) {
-    ImGui::TextUnformatted(pattern.getName().c_str());
-    ImGui::SameLine();
-    ImGui::TextColored(theme::kMutedText, tr("  %d tracks  -  left-click a square: on / off,  right-click: velocity"),
-                       pattern.getTrackCount());
+    char title[160];
+    std::snprintf(title, sizeof(title), "%s  \xC2\xB7  %s", tr("Pattern editor"), pattern.getName().c_str());
+    char note[256];
     if (locked) {
-        ImGui::TextColored(theme::kAccent, "%s",
-                           tr("Playing: adding, deleting, moving and loading tracks is locked. Steps and volume stay live."));
+        std::snprintf(note, sizeof(note), "%s",
+                      tr("Playing: adding, deleting, moving and loading tracks is locked. Steps and volume stay live."));
+    } else {
+        std::snprintf(note, sizeof(note), tr("  %d tracks  -  left-click a square: on / off,  right-click: velocity"),
+                      pattern.getTrackCount());
     }
-    ImGui::Spacing();
+    widgets::panelHeader(title, theme::kAccent, note, locked ? theme::kAccent : ImVec4(0.f, 0.f, 0.f, 0.f));
 }
 
 // =============================================================================
@@ -138,21 +147,19 @@ void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep, boo
     }
 
     const ImGuiTableFlags flags = ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg |
-                                  ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollX |
-                                  ImGuiTableFlags_ScrollY;
+                                  ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY;
     const float footer = ImGui::GetFrameHeightWithSpacing() * 2.f + ImGui::GetTextLineHeightWithSpacing();
     const ImVec2 tableSize(0.f, std::max(ImGui::GetContentRegionAvail().y - footer, 120.f));
 
-    const int columns = 5;
+    const int columns = 4;
     if (!ImGui::BeginTable("tracks", columns, flags, tableSize)) {
         return;
     }
     ImGui::TableSetupScrollFreeze(1, 1);   // 捲動時第一欄（名稱）和標題列固定不動
     ImGui::TableSetupColumn(tr("Track"), ImGuiTableColumnFlags_WidthFixed, kNameColWidth);
-    ImGui::TableSetupColumn(tr("Sound"), ImGuiTableColumnFlags_WidthFixed, kSoundColWidth);
-    ImGui::TableSetupColumn(tr("Volume"), ImGuiTableColumnFlags_WidthFixed, kVolumeColWidth);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, kKnobsColWidth);
     ImGui::TableSetupColumn(tr("Steps"), ImGuiTableColumnFlags_WidthFixed, stepsColumnWidth());
-    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, kMoreColWidth);
     drawStepNumberRow();
 
     for (int i = 0; i < pattern.getTrackCount(); ++i) {
@@ -176,43 +183,79 @@ void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep, boo
     }
 }
 
-// 標題列：一般欄位顯示名稱，「Steps」欄改成 1~16 的編號，對齊下面的格子
+// 標題列（組員 B 改外觀）：旋鈕欄印上 VOL / PITCH / DECAY / PAN，
+// 格子欄是 1~16 的編號，下面一條 808 的四色色帶（紅、橘、黃、米白）標出四拍
 void PatternEditorPanel::drawStepNumberRow() {
-    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-    const int columns = ImGui::TableGetColumnCount();
-    for (int column = 0; column < columns; ++column) {
-        ImGui::TableSetColumnIndex(column);
-        if (column != 3) {
-            ImGui::TableHeader(ImGui::TableGetColumnName(column));
-            continue;
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers, ImGui::GetTextLineHeight() + 10.f);
+    ImDrawList* draw  = ImGui::GetWindowDrawList();
+    ImFont*     small = theme::smallFont();
+
+    ImGui::TableSetColumnIndex(0);
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Track"));
+
+    ImGui::TableSetColumnIndex(1);
+    {
+        static const char* const kLabels[kKnobCount] = {"VOL"};
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        for (int i = 0; i < kKnobCount; ++i) {
+            const float w = small->CalcTextSizeA(small->FontSize, FLT_MAX, 0.f, kLabels[i]).x;
+            draw->AddText(small, small->FontSize,
+                          ImVec2(origin.x + kKnobSlot * static_cast<float>(i) + (kKnobSlot - w) * 0.5f, origin.y + 3.f),
+                          theme::u32(theme::kMutedText), kLabels[i]);
         }
-        const float left = ImGui::GetCursorPosX();
-        for (int step = 0; step < Pattern::kStepCount; ++step) {
-            char label[4];
-            std::snprintf(label, sizeof(label), "%d", step + 1);
-            const float textWidth = ImGui::CalcTextSize(label).x;
-            if (step > 0) {
-                ImGui::SameLine();
-            }
-            ImGui::SetCursorPosX(left + stepOffset(step) + (theme::kStepButtonSize - textWidth) * 0.5f);
-            ImGui::TextColored(step % 4 == 0 ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : theme::kMutedText,
-                               "%s", label);
-        }
+        ImGui::Dummy(ImVec2(kKnobsColWidth, ImGui::GetTextLineHeight()));
     }
+
+    ImGui::TableSetColumnIndex(2);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    for (int step = 0; step < Pattern::kStepCount; ++step) {
+        char label[4];
+        std::snprintf(label, sizeof(label), "%d", step + 1);
+        const float  textWidth = ImGui::CalcTextSize(label).x;
+        const float  x         = origin.x + stepOffset(step);
+        const bool   downbeat  = step % 4 == 0;
+        draw->AddText(ImVec2(x + (theme::kStepButtonSize - textWidth) * 0.5f, origin.y),
+                      theme::u32(downbeat ? theme::kText : theme::kMutedText), label);
+        // 808 色帶：每格下面一小段，一組 4 格同一個顏色
+        const float y = origin.y + ImGui::GetTextLineHeight() + 3.f;
+        draw->AddRectFilled(ImVec2(x, y), ImVec2(x + theme::kStepButtonSize, y + 3.f),
+                            theme::u32(theme::beatGroupColor(step / 4)), 1.5f);
+    }
+    ImGui::Dummy(ImVec2(stepsColumnWidth(), ImGui::GetTextLineHeight() + 6.f));
 }
 
 void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlightStep, bool locked) {
     InstrumentTrack& track = pattern.getTrack(index);
+    const ImVec4     color = theme::trackColor(index);   // 組員 B（介面改版）：每條音軌一個顏色，打擊墊也用同一個
     ImGui::PushID(index);
-    ImGui::TableNextRow(ImGuiTableRowFlags_None, theme::kStepButtonSize + 4.f);
+    ImGui::TableNextRow(ImGuiTableRowFlags_None, kRowHeight);
+    auto centerIn = [](float height) {   // 讓這一格的元件在列高裡垂直置中
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.f, (kRowHeight - height) * 0.5f));
+    };
 
-    // ---- 名稱：直接在格子裡改 ------------------------------------------------
+    // ---- 名稱：色條、試聽、名稱（直接在格子裡改）、M / S ----------------------------
     ImGui::TableSetColumnIndex(0);
     {
+        const ImVec2 cell = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(cell.x - 4.f, cell.y + 3.f),
+                                                  ImVec2(cell.x - 1.f, cell.y + kRowHeight - 3.f),
+                                                  theme::u32(color), 1.5f);
+        const float frame = ImGui::GetFrameHeight();
+        centerIn(frame);
+        ImGui::BeginDisabled(!track.hasSample());   // 試聽不改資料，播放中也可以按
+        if (widgets::iconButton("##preview", widgets::Icon::Speaker, frame, color)) {
+            track.preview();
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", tr("Preview"));
+        }
+        ImGui::SameLine(0.f, 6.f);
+
         char nameBuffer[64];
         std::snprintf(nameBuffer, sizeof(nameBuffer), "%s", track.getTrackName().c_str());
         // 名稱右邊留兩個小按鈕的位置給 Mute / Solo
-        const float buttons = 2.f * (ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x);
+        const float buttons = 2.f * (frame + 4.f);
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - buttons);
         if (ImGui::InputText("##name", nameBuffer, sizeof(nameBuffer))) {
             track.setTrackName(nameBuffer);
@@ -226,136 +269,105 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
             }
         }
         // Mute / Solo（組員 B 加的）：播放中也可以按，現場一軌一軌疊上去
-        ImGui::SameLine();
+        ImGui::SameLine(0.f, 4.f);
         drawMuteSolo(track);
     }
 
-    // ---- 音色 ----------------------------------------------------------------
+    // ---- 旋鈕：音量（組員 B 改外觀：滑桿 → 旋鈕） ------------------------------------
     ImGui::TableSetColumnIndex(1);
-    ImGui::BeginDisabled(locked);
-    if (ImGui::Button(tr("Load"))) {
-        requestWavFor(index);
-    }
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("%s", tr("Choose a .wav file for this track"));
-    }
-    ImGui::SameLine();
-    if (track.hasSample()) {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(fileNameOf(track.getWavFilePath()).c_str());
-        if (ImGui::IsItemHovered()) {
-            if (track.isMelody()) {
-                ImGui::SetTooltip(tr("%s\n%.2f s\nRecorded pitch: %s"), track.getWavFilePath().c_str(),
-                                  track.getSampleDuration(), InstrumentTrack::noteName(track.getRootNote()).c_str());
-            } else {
-                ImGui::SetTooltip("%s\n%.2f s", track.getWavFilePath().c_str(), track.getSampleDuration());
-            }
-        }
-        if (track.isMelody()) {   // 旋律音軌：順便顯示取樣是什麼音
-            ImGui::SameLine(0.f, 4.f);
-            ImGui::TextColored(theme::kMutedText, "%s", InstrumentTrack::noteName(track.getRootNote()).c_str());
-        }
-    } else {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(theme::kMutedText, "%s", tr("(no sound)"));
-    }
-
-    // ---- 音量 ----------------------------------------------------------------
-    ImGui::TableSetColumnIndex(2);
     {
+        centerIn(theme::kKnobRadius * 2.f + 8.f);
+        const float  left = ImGui::GetCursorPosX();
+        const float  knob = theme::kKnobRadius * 2.f + 8.f;
+        ImGui::SetCursorPosX(left + (kKnobSlot - knob) * 0.5f);
         float volume = track.getVolume();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::SliderFloat("##volume", &volume, InstrumentTrack::kMinVolume,
-                               InstrumentTrack::kMaxVolume, tr("Vol %.0f"))) {
+        if (widgets::knob("##volume", &volume, InstrumentTrack::kMinVolume, InstrumentTrack::kMaxVolume,
+                          InstrumentTrack::kDefaultVolume, tr("Vol %.0f"), color)) {
             track.setVolume(volume);
         }
     }
 
     // ---- 16 格步進 -----------------------------------------------------------
-    ImGui::TableSetColumnIndex(3);
+    ImGui::TableSetColumnIndex(2);
+    centerIn(theme::kStepButtonSize);
     if (track.isMelody()) {
         drawMelodyStrip(pattern, track, index, highlightStep);
     } else {
-        drawStepCells(track, highlightStep);
+        drawStepCells(track, index, highlightStep);
     }
 
-    // ---- 操作 ----------------------------------------------------------------
-    ImGui::TableSetColumnIndex(4);
-    if (track.isMelody()) {
-        if (ImGui::Button(tr("Notes"))) {
+    // ---- ⋯ 選單：換音色、編輯音符、上移 / 下移、刪除（功能和原本的按鈕一樣） -----------------
+    ImGui::TableSetColumnIndex(3);
+    centerIn(ImGui::GetFrameHeight());
+    if (widgets::iconButton("##more", widgets::Icon::More, ImGui::GetFrameHeight(), theme::kMutedText)) {
+        ImGui::OpenPopup("trackMenu");
+    }
+    ImGui::SetItemTooltip("%s", tr("Sound, move, delete..."));
+    if (ImGui::BeginPopup("trackMenu")) {
+        // 最上面：目前的音色
+        if (track.hasSample()) {
+            ImGui::TextColored(theme::kMutedText, "%s  %.2f s", fileNameOf(track.getWavFilePath()).c_str(),
+                               track.getSampleDuration());
+            if (track.isMelody()) {
+                ImGui::SameLine();
+                ImGui::TextColored(theme::kMutedText, tr("Recorded pitch: %s"),
+                                   InstrumentTrack::noteName(track.getRootNote()).c_str());
+            }
+        } else {
+            ImGui::TextColored(theme::kMutedText, "%s", tr("(no sound)"));
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("Load .wav..."), nullptr, false, !locked)) {
+            requestWavFor(index);
+        }
+        if (track.isMelody() && ImGui::MenuItem(tr("Notes"))) {
             openPianoRoll(pattern, index);
         }
-        ImGui::SameLine();
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("Move up"), nullptr, false, !locked && index > 0)) {
+            pendingMoveFrom = index;
+            pendingMoveTo   = index - 1;
+        }
+        if (ImGui::MenuItem(tr("Move down"), nullptr, false, !locked && index < pattern.getTrackCount() - 1)) {
+            pendingMoveFrom = index;
+            pendingMoveTo   = index + 1;
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("Delete"), nullptr, false, !locked)) {
+            pendingDelete        = index;
+            pendingDeletePattern = &pattern;
+            requestDeletePopup   = true;
+        }
+        ImGui::EndPopup();
     }
-    ImGui::BeginDisabled(!track.hasSample());   // 試聽不改資料，播放中也可以按
-    if (ImGui::Button(tr("Preview"))) {
-        track.preview();
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(locked);
-    ImGui::BeginDisabled(index == 0);
-    if (ImGui::ArrowButton("##up", ImGuiDir_Up)) {
-        pendingMoveFrom = index;
-        pendingMoveTo   = index - 1;
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(index == pattern.getTrackCount() - 1);
-    if (ImGui::ArrowButton("##down", ImGuiDir_Down)) {
-        pendingMoveFrom = index;
-        pendingMoveTo   = index + 1;
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Delete"))) {
-        pendingDelete        = index;
-        pendingDeletePattern = &pattern;
-        requestDeletePopup   = true;
-    }
-    ImGui::EndDisabled();
 
     ImGui::PopID();
 }
 
-void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep) {
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
+void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int index, int highlightStep) {
     const float left     = ImGui::GetCursorPosX();
+    const float top      = ImGui::GetCursorPosY();
 
     for (int step = 0; step < Pattern::kStepCount; ++step) {
         if (step > 0) {
             ImGui::SameLine();
         }
-        ImGui::SetCursorPosX(left + stepOffset(step));
+        ImGui::SetCursorPos(ImVec2(left + stepOffset(step), top));
         ImGui::PushID(step);
 
         Step&      cell = track.getStep(step);
         const bool on   = cell.getIsActive();
-        const ImVec4 off = (step % 4 == 0) ? theme::kStepOffBeat : theme::kStepOff;
-        // 打開的格子：力度越大越亮
-        const float  strength = static_cast<float>(cell.getVelocity()) / static_cast<float>(Step::kMaxVelocity);
-        const ImVec4 color    = on ? lerp(theme::kStepOffBeat, theme::kAccent, 0.35f + 0.65f * strength) : off;
-        ImGui::PushStyleColor(ImGuiCol_Button, color);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? theme::kAccentHover : theme::kStepHover);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::kAccentHover);
-        if (ImGui::Button("##step", ImVec2(theme::kStepButtonSize, theme::kStepButtonSize))) {
+        // 組員 B（介面改版）：自己畫的格子——打開是音軌的顏色（力度越大越亮），
+        // 關著帶一點 808 的分組顏色，機率格右上角小三角形，播放位置白框
+        widgets::StepLook look;
+        look.color     = theme::trackColor(index);
+        look.on        = on;
+        look.strength  = static_cast<float>(cell.getVelocity()) / static_cast<float>(Step::kMaxVelocity);
+        look.beatGroup = step / 4;
+        look.playhead  = step == highlightStep;
+        look.chance    = cell.getProbability() < Step::kMaxProbability;
+        if (widgets::stepPad("##step", look, ImVec2(theme::kStepButtonSize, theme::kStepButtonSize))) {
             track.toggleStep(step);
-        }
-        ImGui::PopStyleColor(3);
-
-        if (on && cell.getProbability() < Step::kMaxProbability) {
-            // 機率格（組員 B 加的）：右上角小三角形，表示「不一定每次都響」
-            const ImVec2 max = ImGui::GetItemRectMax();
-            const ImVec2 min = ImGui::GetItemRectMin();
-            const float  t   = 9.f;
-            drawList->AddTriangleFilled(ImVec2(max.x - t, min.y), ImVec2(max.x, min.y), ImVec2(max.x, min.y + t),
-                                        ImGui::GetColorU32(ImVec4(1.f, 1.f, 1.f, 0.85f)));
-        }
-
-        if (step == highlightStep) {   // 正在播放的位置：白色外框
-            drawList->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
-                              ImGui::GetColorU32(theme::kPlayhead), 4.f, 0, 2.f);
         }
 
         if (ImGui::IsItemHovered()) {
@@ -378,7 +390,7 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
                 cell.setProbability(chance);
                 cell.setActive(true);
             }
-            if (ImGui::Button(cell.getIsActive() ? tr("Turn off") : tr("Turn on"))) {
+            if (widgets::button(cell.getIsActive() ? tr("Turn off") : tr("Turn on"))) {
                 cell.toggle();
             }
             ImGui::EndPopup();
@@ -396,17 +408,20 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
     const bool enter = ImGui::InputTextWithHint("##newTrack", tr("New track name"), newTrackName.data(),
                                                 newTrackName.size(), ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    if (ImGui::Button(tr("+ Add track")) || enter) {
+    if (widgets::button(widgets::withoutPlus(tr("+ Add track")), ImVec2(0.f, 0.f), widgets::ButtonKind::Normal,
+                        widgets::Icon::Plus) || enter) {
         const InstrumentTrack& added = pattern.addTrack(newTrackName.data());   // 空白會自動叫 Track N
         setStatus(tr("Added \"") + added.getTrackName() + tr("\". Click Load to give it a sound."), false);
         newTrackName[0] = '\0';
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("+ Add track from .wav..."))) {
+    if (widgets::button(widgets::withoutPlus(tr("+ Add track from .wav...")), ImVec2(0.f, 0.f),
+                        widgets::ButtonKind::Normal, widgets::Icon::Wave)) {
         requestWavFor(kNewTrackTarget);
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("+ Add melody track"))) {
+    if (widgets::button(widgets::withoutPlus(tr("+ Add melody track")), ImVec2(0.f, 0.f), widgets::ButtonKind::Normal,
+                        widgets::Icon::Note)) {
         ImGui::OpenPopup(kAddMelodyMenu);
     }
     ImGui::EndDisabled();
@@ -414,7 +429,7 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
 
     ImGui::SameLine();
     ImGui::BeginDisabled(pattern.getTrackCount() == 0);
-    if (ImGui::Button(tr("Clear all steps"))) {
+    if (widgets::button(tr("Clear all steps"), ImVec2(0.f, 0.f), widgets::ButtonKind::Danger, widgets::Icon::Trash)) {
         pattern.clearAllSteps();
         setStatus(tr("Cleared every step in \"") + pattern.getName() + tr("\"."), false);
     }
@@ -453,9 +468,7 @@ void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
     ImGui::TextColored(theme::kMutedText, "%s", tr("Its sound, volume and all 16 steps will be removed."));
     ImGui::Spacing();
 
-    theme::pushButtonColors(theme::kStopButton);
-    const bool confirmed = ImGui::Button(tr("Delete"), ImVec2(110.f, 0.f));
-    ImGui::PopStyleColor(3);
+    const bool confirmed = widgets::button(tr("Delete"), ImVec2(110.f, 0.f), widgets::ButtonKind::Danger, widgets::Icon::Trash);
     if (confirmed) {
         pattern.removeTrack(pendingDelete);
         if (pianoRollPattern == &pattern) {   // 刪掉的是 piano roll 正在編輯的音軌 → 關掉
@@ -470,7 +483,7 @@ void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("Cancel"), ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+    if (widgets::button(tr("Cancel"), ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         pendingDelete = -1;
         ImGui::CloseCurrentPopup();
     }
@@ -560,7 +573,7 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
     ImGui::SetNextItemWidth(420.f);
     const bool enter = ImGui::InputText("##path", pathBuffer.data(), pathBuffer.size(),
                                         ImGuiInputTextFlags_EnterReturnsTrue);
-    if (ImGui::Button(tr("Load"), ImVec2(110.f, 0.f)) || enter) {
+    if (widgets::button(tr("Load"), ImVec2(110.f, 0.f), widgets::ButtonKind::Primary) || enter) {
         const std::string path = pathBuffer.data();
         if (pathTarget == kNewTrackTarget) {
             addTrackFromFile(pattern, path, false);
@@ -574,7 +587,7 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("Cancel"), ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+    if (widgets::button(tr("Cancel"), ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         pathTarget    = -1;
         pathBuffer[0] = '\0';
         ImGui::CloseCurrentPopup();
@@ -598,8 +611,9 @@ void PatternEditorPanel::drawMelodyStrip(const Pattern& pattern, InstrumentTrack
     for (int step = 0; step < Pattern::kStepCount; ++step) {
         const ImVec2 a(origin.x + stepOffset(step), origin.y);
         const ImVec2 b(a.x + theme::kStepButtonSize, a.y + height);
-        const ImVec4 cell = (step % 4 == 0) ? theme::kStepOffBeat : theme::kStepOff;
-        drawList->AddRectFilled(a, b, ImGui::GetColorU32(hovered ? theme::kStepHover : cell), 4.f);
+        // 組員 B（介面改版）：底色和鼓的格子一樣，帶一點 808 的分組顏色
+        const ImVec4 cell = theme::mix(theme::kStepOff, theme::beatGroupColor(step / 4), 0.07f);
+        drawList->AddRectFilled(a, b, theme::u32(hovered ? theme::lighten(cell, 0.06f) : cell), 4.f);
     }
 
     const float rowHeight = (height - 4.f) / static_cast<float>(InstrumentTrack::kNoteRows);
@@ -609,7 +623,7 @@ void PatternEditorPanel::drawMelodyStrip(const Pattern& pattern, InstrumentTrack
         const float y1 = origin.y + height - 2.f - static_cast<float>(note.row) * rowHeight;
         const float strength = static_cast<float>(note.velocity) / static_cast<float>(Step::kMaxVelocity);
         drawList->AddRectFilled(ImVec2(x0, y1 - std::max(rowHeight, 2.f)), ImVec2(x1, y1),
-                                ImGui::GetColorU32(lerp(theme::kStepOffBeat, theme::kAccent, 0.45f + 0.55f * strength)),
+                                theme::u32(theme::mix(theme::kStepOff, theme::trackColor(index), 0.45f + 0.55f * strength)),
                                 1.f);
     }
 
@@ -726,7 +740,7 @@ void PatternEditorPanel::drawPianoRoll(Pattern& pattern, int highlightStep) {
             ImGui::SetTooltip("%s", tr("Which note the loaded .wav plays by itself.\nBuilt-in: Bass = C3, Guitar = C4"));
         }
         ImGui::SameLine();
-        if (ImGui::Button(tr("Clear notes"))) {
+        if (widgets::button(tr("Clear notes"), ImVec2(0.f, 0.f), widgets::ButtonKind::Danger, widgets::Icon::Trash)) {
             track.clearNotes();
             dragNote = -1;
         }
@@ -749,7 +763,7 @@ void PatternEditorPanel::drawPianoRoll(Pattern& pattern, int highlightStep) {
 void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlightStep) {
     constexpr int rows   = InstrumentTrack::kNoteRows;
     const float   width  = rollX(Pattern::kStepCount);
-    const float   height = static_cast<float>(rows) * kRowHeight;
+    const float   height = static_cast<float>(rows) * kRollRowHeight;
     const ImVec2  origin = ImGui::GetCursorScreenPos();
 
     // 整個 piano roll 是一個隱形按鈕：滑鼠事件由我們自己算格子
@@ -768,9 +782,9 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
         return -1;
     };
     auto rowAt = [&](float y) {
-        return std::clamp(rows - 1 - static_cast<int>((y - origin.y) / kRowHeight), 0, rows - 1);
+        return std::clamp(rows - 1 - static_cast<int>((y - origin.y) / kRollRowHeight), 0, rows - 1);
     };
-    auto rowTop = [&](int row) { return origin.y + static_cast<float>(rows - 1 - row) * kRowHeight; };
+    auto rowTop = [&](int row) { return origin.y + static_cast<float>(rows - 1 - row) * kRollRowHeight; };
 
     // ---- 滑鼠操作 ------------------------------------------------------------
     if (dragNote >= static_cast<int>(track.getNotes().size())) {
@@ -821,14 +835,14 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
         // 琴鍵
         const bool keyHovered = hovered && stepAt(mouse.x) < 0 && rowAt(mouse.y) == row;
         const ImVec4 keyColor = black ? ImVec4(0.12f, 0.12f, 0.14f, 1.f) : ImVec4(0.86f, 0.86f, 0.88f, 1.f);
-        drawList->AddRectFilled(ImVec2(origin.x, y0), ImVec2(origin.x + kKeyWidth - 3.f, y0 + kRowHeight - 1.f),
+        drawList->AddRectFilled(ImVec2(origin.x, y0), ImVec2(origin.x + kKeyWidth - 3.f, y0 + kRollRowHeight - 1.f),
                                 ImGui::GetColorU32(keyHovered ? theme::kAccent : keyColor), 2.f);
         if (midi % 12 == 0) {   // C 標出名字
             drawList->AddText(ImVec2(origin.x + 6.f, y0 + 2.f), ImGui::GetColorU32(ImVec4(0.1f, 0.1f, 0.12f, 1.f)),
                               InstrumentTrack::noteName(midi).c_str());
         }
         // 這一列的底色：黑鍵的列比較暗
-        drawList->AddRectFilled(ImVec2(origin.x + kKeyWidth, y0), ImVec2(origin.x + width, y0 + kRowHeight - 1.f),
+        drawList->AddRectFilled(ImVec2(origin.x + kKeyWidth, y0), ImVec2(origin.x + width, y0 + kRollRowHeight - 1.f),
                                 black ? blackRow : whiteRow);
     }
 
@@ -842,14 +856,14 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
         drawList->AddLine(ImVec2(x, origin.y), ImVec2(x, origin.y + height), step % 4 == 0 ? beatLine : stepLine);
     }
     for (int row = 0; row < rows; row += 12) {   // 每個八度的分隔線
-        const float y = rowTop(row) + kRowHeight - 1.f;
+        const float y = rowTop(row) + kRollRowHeight - 1.f;
         drawList->AddLine(ImVec2(origin.x + kKeyWidth, y), ImVec2(origin.x + width, y), beatLine);
     }
 
     for (const Note& note : track.getNotes()) {   // 音符
         const float  y0 = rowTop(note.row);
         const ImVec2 a(origin.x + rollX(note.step) + 1.f, y0 + 1.f);
-        const ImVec2 b(origin.x + rollX(note.step + note.length - 1) + kCellWidth - 1.f, y0 + kRowHeight - 2.f);
+        const ImVec2 b(origin.x + rollX(note.step + note.length - 1) + kCellWidth - 1.f, y0 + kRollRowHeight - 2.f);
         const float  strength = static_cast<float>(note.velocity) / static_cast<float>(Step::kMaxVelocity);
         drawList->AddRectFilled(a, b, ImGui::GetColorU32(lerp(theme::kStepOffBeat, theme::kAccent, 0.45f + 0.55f * strength)), 3.f);
         drawList->AddRect(a, b, ImGui::GetColorU32(theme::kAccentHover), 3.f);
@@ -865,7 +879,7 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
         const int row  = rowAt(mouse.y);
         if (step >= 0) {
             const float y0 = rowTop(row);
-            drawList->AddRect(ImVec2(origin.x + rollX(step), y0), ImVec2(origin.x + rollX(step) + kCellWidth, y0 + kRowHeight - 1.f),
+            drawList->AddRect(ImVec2(origin.x + rollX(step), y0), ImVec2(origin.x + rollX(step) + kCellWidth, y0 + kRollRowHeight - 1.f),
                               ImGui::GetColorU32(theme::kPlayhead), 2.f);
             ImGui::SetTooltip(tr("%s  -  step %d"), InstrumentTrack::noteName(track.rowToMidi(row)).c_str(), step + 1);
         } else {
@@ -899,7 +913,7 @@ void PatternEditorPanel::drawEuclidPopup(InstrumentTrack& track) {
         if (&p != kPresets) {
             ImGui::SameLine();
         }
-        if (ImGui::SmallButton(p.label)) {
+        if (widgets::button(p.label, ImVec2(30.f, 0.f))) {
             euclid::apply(track, p.hits, rotation);
         }
     }
@@ -908,19 +922,14 @@ void PatternEditorPanel::drawEuclidPopup(InstrumentTrack& track) {
 // ---- Mute / Solo（組員 B 加的）--------------------------------------------------
 
 void PatternEditorPanel::drawMuteSolo(InstrumentTrack& track) {
-    const ImVec4 off = ImGui::GetStyleColorVec4(ImGuiCol_Button);
-    theme::pushButtonColors(track.isMuted() ? ImVec4(0.85f, 0.68f, 0.15f, 1.f) : off);
     const ImVec2 square(ImGui::GetFrameHeight(), ImGui::GetFrameHeight());
-    if (ImGui::Button("M", square)) {
+    if (widgets::toggleButton("M", track.isMuted(), theme::kMuteOn, square)) {
         track.setMuted(!track.isMuted());
     }
-    ImGui::PopStyleColor(3);
     ImGui::SetItemTooltip("%s", tr("Mute: silence this track"));
-    ImGui::SameLine();
-    theme::pushButtonColors(track.isSoloed() ? theme::kPlayButton : off);
-    if (ImGui::Button("S", square)) {
+    ImGui::SameLine(0.f, 4.f);
+    if (widgets::toggleButton("S", track.isSoloed(), theme::kPlayButton, square)) {
         track.setSoloed(!track.isSoloed());
     }
-    ImGui::PopStyleColor(3);
     ImGui::SetItemTooltip("%s", tr("Solo: hear only the soloed tracks"));
 }

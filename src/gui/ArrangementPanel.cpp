@@ -4,7 +4,9 @@
 
 #include "core/Project.h"
 #include "gui/Theme.h"
+#include "gui/Widgets.h"
 
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -15,51 +17,44 @@ constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoResize | ImGuiWindow
                                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                                          ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-constexpr float kBarWidth  = 64.f;
+constexpr float kBarWidth  = 88.f;   // 組員 B（介面改版）：64 → 88，Pattern 名稱放得下
 constexpr float kBarGap    = 4.f;
 constexpr const char* kDragType = "SONG_BAR";
 
-// 每個 Pattern 一個固定顏色（黃金比例取色相，相鄰的 index 顏色差很多）
-ImVec4 patternColor(int patternIndex) {
-    const float hue = std::fmod(0.08f + static_cast<float>(patternIndex) * 0.618034f, 1.f);
-    float r = 0.f, g = 0.f, b = 0.f;
-    ImGui::ColorConvertHSVtoRGB(hue, 0.5f, 0.62f, r, g, b);
-    return ImVec4(r, g, b, 1.f);
-}
+// 每個 Pattern 一個固定顏色（組員 B：搬到 theme::patternColor()，Pattern 列表也用同一個顏色）
+ImVec4 patternColor(int patternIndex) { return theme::patternColor(patternIndex); }
 
-ImVec4 brighter(const ImVec4& c, float amount) {
-    return ImVec4(std::fmin(c.x + amount, 1.f), std::fmin(c.y + amount, 1.f), std::fmin(c.z + amount, 1.f), c.w);
-}
 
 }  // namespace
 
 float ArrangementPanel::preferredHeight() {
     const ImGuiStyle& style    = ImGui::GetStyle();
     const float       titleBar = ImGui::GetFontSize() + style.FramePadding.y * 2.f;
-    const float       header   = ImGui::GetTextLineHeightWithSpacing();
     const float       bars     = theme::kStepButtonSize + style.ScrollbarSize + 6.f;   // 跟 draw() 的 barsHeight 一樣
-    return titleBar + style.WindowPadding.y * 2.f + header + bars + style.ItemSpacing.y;
+    return titleBar + style.WindowPadding.y * 2.f + bars + 2.f;
 }
 
 void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& song, const Project& project,
                             int playingBar, bool locked) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin(tr("Song"), nullptr, kFixedPanel);
+    ImGui::Begin(tr("Song"), nullptr, kFixedPanel | widgets::kHeaderlessPanel);
 
-    ImGui::TextUnformatted(tr("Song"));
-    ImGui::SameLine();
+    // 組員 B（介面改版）：標題和說明文字合併成自訂的標題列，省下一行
+    char note[256];
     if (locked) {
-        ImGui::TextColored(theme::kAccent, "%s", tr("  Playing: song editing is locked."));
+        std::snprintf(note, sizeof(note), "%s", tr("  Playing: song editing is locked."));
     } else {
-        ImGui::TextColored(theme::kMutedText,
-                           tr("  %d bars  -  click a bar: use the selected pattern,  drag: reorder,  right-click: remove"),
-                           song.getBarCount());
+        std::snprintf(note, sizeof(note),
+                      tr("  %d bars  -  click a bar: use the selected pattern,  drag: reorder,  right-click: remove"),
+                      song.getBarCount());
     }
+    widgets::panelHeader(tr("Song"), theme::beatGroupColor(1), note, locked ? theme::kAccent : ImVec4(0.f, 0.f, 0.f, 0.f));
 
     // 右邊的按鈕先算好寬度，左邊的小節列用剩下的空間
     const ImGuiStyle& style   = ImGui::GetStyle();
-    const float       buttons = ImGui::CalcTextSize(tr("+ Add bar")).x + ImGui::CalcTextSize(tr("Clear")).x +
+    const float       icons   = 2.f * (ImGui::GetFontSize() * 0.9f + 6.f);   // 兩顆按鈕上的圖示
+    const float       buttons = ImGui::CalcTextSize(widgets::withoutPlus(tr("+ Add bar"))).x + ImGui::CalcTextSize(tr("Clear")).x + icons +
                           style.FramePadding.x * 4.f + style.ItemSpacing.x * 2.f;
     const float barsWidth = std::fmax(ImGui::GetContentRegionAvail().x - buttons, 100.f);
     const float barsHeight = theme::kStepButtonSize + style.ScrollbarSize + 6.f;
@@ -70,7 +65,8 @@ void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& 
 
     ImGui::SameLine();
     ImGui::BeginDisabled(locked || song.isFull());
-    if (ImGui::Button(tr("+ Add bar"))) {
+    if (widgets::button(widgets::withoutPlus(tr("+ Add bar")), ImVec2(0.f, 0.f), widgets::ButtonKind::Normal,
+                        widgets::Icon::Plus)) {
         song.appendBar(project.getCurrentPatternIndex());
     }
     ImGui::EndDisabled();
@@ -80,7 +76,7 @@ void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& 
     }
     ImGui::SameLine();
     ImGui::BeginDisabled(locked || song.isEmpty());
-    if (ImGui::Button(tr("Clear"))) {
+    if (widgets::button(tr("Clear"), ImVec2(0.f, 0.f), widgets::ButtonKind::Normal, widgets::Icon::Trash)) {
         song.clear();
     }
     ImGui::EndDisabled();
@@ -111,13 +107,10 @@ void ArrangementPanel::drawBars(Arrangement& song, const Project& project, int p
         const ImVec4 color      = valid ? patternColor(patternIndex) : theme::kStopButton;
         const std::string name  = valid ? project.getPattern(patternIndex).getName() : std::string("?");
 
-        ImGui::PushStyleColor(ImGuiCol_Button, color);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, brighter(color, 0.12f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, brighter(color, 0.2f));
-        if (ImGui::Button((name + "##bar").c_str(), ImVec2(kBarWidth, theme::kStepButtonSize))) {
+        // 組員 B（介面改版）：小節方塊畫成 Pattern 顏色的鍵帽
+        if (widgets::colorKey("##bar", ImVec2(kBarWidth, theme::kStepButtonSize), color)) {
             pendingSet = bar;   // 左鍵：換成目前選取的 Pattern
         }
-        ImGui::PopStyleColor(3);
 
         // 拖曳調整順序
         if (ImGui::BeginDragDropSource()) {
@@ -141,15 +134,22 @@ void ArrangementPanel::drawBars(Arrangement& song, const Project& project, int p
             ImGui::SetTooltip(tr("Bar %d: %s"), bar + 1, name.c_str());
         }
 
-        // 小節編號、播放頭
+        // 小節編號（小字）+ Pattern 名稱（組員 B 改外觀：分開畫，不再重疊）、播放頭
         const ImVec2 min = ImGui::GetItemRectMin();
         const ImVec2 max = ImGui::GetItemRectMax();
         char number[8];
         std::snprintf(number, sizeof(number), "%d", bar + 1);
-        drawList->AddText(ImVec2(min.x + 3.f, max.y - ImGui::GetFontSize() * 0.75f - 2.f),
-                          ImGui::GetColorU32(ImVec4(1.f, 1.f, 1.f, 0.45f)), number);
+        ImFont*     small   = theme::smallFont();
+        const float numberW = small->CalcTextSizeA(small->FontSize, FLT_MAX, 0.f, number).x;
+        const float midY    = (min.y + max.y) * 0.5f;
+        drawList->AddText(small, small->FontSize, ImVec2(min.x + 6.f, midY - small->FontSize * 0.5f),
+                          theme::u32(theme::kMutedText), number);
+        ImGui::PushClipRect(min, ImVec2(max.x - 4.f, max.y), true);
+        drawList->AddText(ImVec2(min.x + 12.f + numberW, midY - ImGui::GetFontSize() * 0.5f),
+                          theme::u32(theme::kText), name.c_str());
+        ImGui::PopClipRect();
         if (bar == playingBar) {
-            drawList->AddRect(min, max, ImGui::GetColorU32(theme::kPlayhead), 4.f, 0, 2.f);
+            drawList->AddRect(min, max, ImGui::GetColorU32(theme::kPlayhead), theme::kRadius, 0, 2.f);
             if (playingBar != lastPlayingBar) {
                 ImGui::SetScrollHereX(0.3f);   // 播到看不到的小節時自動捲過去
             }
