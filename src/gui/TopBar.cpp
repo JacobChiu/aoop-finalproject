@@ -1,5 +1,7 @@
 #include "gui/TopBar.h"
 
+#include "core/Lang.h"
+
 #include "gui/Theme.h"
 
 namespace {
@@ -23,11 +25,11 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     // ---- 播放 / 停止 ----------------------------------------------------------
     const bool playing = engine.isPlaying();
     theme::pushButtonColors(playing ? theme::kStopButton : theme::kPlayButton);
-    if (ImGui::Button(playing ? "Stop" : "Play", ImVec2(90.f, 0.f))) {
+    if (ImGui::Button(playing ? tr("Stop") : tr("Play"), ImVec2(90.f, 0.f))) {
         engine.togglePlay();
     }
     ImGui::PopStyleColor(3);
-    ImGui::SetItemTooltip("Space");
+    ImGui::SetItemTooltip("%s", tr("Space"));
 
     // ---- BPM -----------------------------------------------------------------
     ImGui::SameLine(0.f, 24.f);
@@ -39,20 +41,20 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     if (ImGui::SliderInt("##bpm", &bpm, Project::kMinBpm, Project::kMaxBpm)) {
         project.setBpm(bpm);
     }
-    ImGui::SetItemTooltip("Drag to change tempo, Ctrl+click to type a value");
+    ImGui::SetItemTooltip("%s", tr("Drag to change tempo, Ctrl+click to type a value"));
 
     // ---- 播放模式 ---------------------------------------------------------------
     ImGui::SameLine(0.f, 24.f);
     const PlaybackEngine::Mode mode = engine.getMode();
-    if (ImGui::RadioButton("Loop pattern", mode == PlaybackEngine::Mode::LoopPattern)) {
+    if (ImGui::RadioButton(tr("Loop pattern"), mode == PlaybackEngine::Mode::LoopPattern)) {
         engine.setMode(PlaybackEngine::Mode::LoopPattern);
     }
-    ImGui::SetItemTooltip("Repeat the selected pattern");
+    ImGui::SetItemTooltip("%s", tr("Repeat the selected pattern"));
     ImGui::SameLine();
-    if (ImGui::RadioButton("Play all", mode == PlaybackEngine::Mode::PlayAll)) {
+    if (ImGui::RadioButton(tr("Play all"), mode == PlaybackEngine::Mode::PlayAll)) {
         engine.setMode(PlaybackEngine::Mode::PlayAll);
     }
-    ImGui::SetItemTooltip("Play every pattern in list order, then start again");
+    ImGui::SetItemTooltip("%s", tr("Play every pattern in list order, then start again"));
     ImGui::SameLine();
     // 歌曲還沒有小節時不能選 Song（選了也只是循環目前 Pattern，容易誤會）
     const bool songEmpty = project.getSong().isEmpty();
@@ -60,13 +62,13 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
         engine.setMode(PlaybackEngine::Mode::LoopPattern);   // 歌曲被清空了：自動改回 Loop pattern
     }
     ImGui::BeginDisabled(songEmpty);
-    if (ImGui::RadioButton("Song", engine.getMode() == PlaybackEngine::Mode::Song)) {
+    if (ImGui::RadioButton(tr("Song"), engine.getMode() == PlaybackEngine::Mode::Song)) {
         engine.setMode(PlaybackEngine::Mode::Song);
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip(songEmpty ? "Add bars to the song first (+ Add bar)"
-                                    : "Play the song bar by bar, then start again");
+        ImGui::SetTooltip("%s", songEmpty ? tr("Add bars to the song first (+ Add bar)")
+                                    : tr("Play the song bar by bar, then start again"));
     }
 
     // ---- 目前位置 ---------------------------------------------------------------
@@ -79,13 +81,13 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
         const Pattern& now = project.getPattern(engine.getPlayingPatternIndex());
         const int      bar = engine.getPlayingBar();
         if (bar >= 0) {   // Song 模式：多顯示第幾小節
-            ImGui::Text("Bar %d/%d  %s  %2d/16", bar + 1, project.getSong().getBarCount(),
+            ImGui::Text(tr("Bar %d/%d  %s  %2d/16"), bar + 1, project.getSong().getBarCount(),
                         now.getName().c_str(), engine.getCurrentStep() + 1);
         } else {
             ImGui::Text("%s  %2d/16", now.getName().c_str(), engine.getCurrentStep() + 1);
         }
     } else {
-        ImGui::TextColored(theme::kMutedText, "Stopped");
+        ImGui::TextColored(theme::kMutedText, "%s", tr("Stopped"));
     }
 
     ImGui::End();

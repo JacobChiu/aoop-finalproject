@@ -38,21 +38,49 @@ void loadFonts() {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
 
-    const char* const candidates[] = {
+    // 1. 英文字型
+    const char* const latinFonts[] = {
         "C:/Windows/Fonts/segoeui.ttf",                       // Windows
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",    // Linux（測試用）
     };
-    for (const char* path : candidates) {
+    bool latinLoaded = false;
+    for (const char* path : latinFonts) {
         std::error_code ec;
-        if (std::filesystem::exists(path, ec)) {
-            if (io.Fonts->AddFontFromFileTTF(path, 18.f) != nullptr) {
-                return;
-            }
+        if (std::filesystem::exists(path, ec) && io.Fonts->AddFontFromFileTTF(path, 18.f) != nullptr) {
+            latinLoaded = true;
+            break;
         }
     }
-    ImFontConfig config;
-    config.SizePixels = 16.f;
-    io.Fonts->AddFontDefault(&config);   // 都找不到：用 ImGui 內建字型
+    if (!latinLoaded) {
+        ImFontConfig config;
+        config.SizePixels = 16.f;
+        io.Fonts->AddFontDefault(&config);   // 都找不到：用 ImGui 內建字型
+    }
+
+    // 2. 中文字型「合併」進去：英文字用上面的字型，中文字用這個（名稱、按鈕都能顯示中文）
+    struct CjkFont {
+        const char* path;
+        int         index;   // .ttc 裡面的第幾個字型
+    };
+    const CjkFont cjkFonts[] = {
+        {"C:/Windows/Fonts/msjh.ttc", 0},                                  // 微軟正黑體（Windows）
+        {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 3},     // Noto Sans CJK TC（Linux 測試用）
+    };
+    for (const CjkFont& font : cjkFonts) {
+        std::error_code ec;
+        if (!std::filesystem::exists(font.path, ec)) {
+            continue;
+        }
+        ImFontConfig merge;
+        merge.MergeMode   = true;
+        merge.FontNo      = font.index;
+        merge.OversampleH = 1;   // 中文字很多，不做水平超取樣，字型貼圖小一半、開程式比較快
+        merge.PixelSnapH  = true;
+        if (io.Fonts->AddFontFromFileTTF(font.path, 18.f, &merge, io.Fonts->GetGlyphRangesChineseFull()) !=
+            nullptr) {
+            break;
+        }
+    }
 }
 
 void pushButtonColors(const ImVec4& color) {

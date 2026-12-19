@@ -1,5 +1,7 @@
 #include "gui/PatternListPanel.h"
 
+#include "core/Lang.h"
+
 #include "gui/Theme.h"
 
 #include <misc/cpp/imgui_stdlib.h>   // ImGui::InputText 直接編輯 std::string
@@ -35,7 +37,7 @@ void PatternListPanel::draw(const ImVec2& pos, const ImVec2& size, Project& proj
                             const PlaybackEngine& engine) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin("Patterns", nullptr, kFixedPanel);
+    ImGui::Begin(tr("Patterns"), nullptr, kFixedPanel);
 
     drawToolbar(project);
     drawList(project, engine);
@@ -50,32 +52,32 @@ void PatternListPanel::drawToolbar(Project& project) {
     const int count   = project.getPatternCount();
 
     float w = buttonWidth(3);
-    if (ImGui::Button("New", ImVec2(w, 0.f))) {
+    if (ImGui::Button(tr("New"), ImVec2(w, 0.f))) {
         project.addPattern();
     }
-    ImGui::SetItemTooltip("Add a pattern with the default drum kit");
+    ImGui::SetItemTooltip("%s", tr("Add a pattern with the default drum kit"));
     ImGui::SameLine();
-    if (ImGui::Button("Copy", ImVec2(w, 0.f))) {
+    if (ImGui::Button(tr("Copy"), ImVec2(w, 0.f))) {
         project.duplicatePattern(current);
     }
-    ImGui::SetItemTooltip("Duplicate the selected pattern (steps, sounds and volumes)");
+    ImGui::SetItemTooltip("%s", tr("Duplicate the selected pattern (steps, sounds and volumes)"));
     ImGui::SameLine();
     ImGui::BeginDisabled(count <= 1);   // 至少要留一個
-    if (ImGui::Button("Delete", ImVec2(w, 0.f))) {
+    if (ImGui::Button(tr("Delete"), ImVec2(w, 0.f))) {
         pendingDeleteIndex = current;
-        ImGui::OpenPopup(kDeletePopup);
+        ImGui::OpenPopup(tr(kDeletePopup));
     }
     ImGui::EndDisabled();
 
     w = buttonWidth(2);
     ImGui::BeginDisabled(current <= 0);
-    if (ImGui::Button("Move up", ImVec2(w, 0.f))) {
+    if (ImGui::Button(tr("Move up"), ImVec2(w, 0.f))) {
         project.movePattern(current, current - 1);
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(current >= count - 1);
-    if (ImGui::Button("Move down", ImVec2(w, 0.f))) {
+    if (ImGui::Button(tr("Move down"), ImVec2(w, 0.f))) {
         project.movePattern(current, current + 1);
     }
     ImGui::EndDisabled();
@@ -116,7 +118,7 @@ void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) 
 void PatternListPanel::drawSelectedDetails(Project& project) {
     Pattern& current = project.getCurrentPattern();
 
-    ImGui::SeparatorText("Selected pattern");
+    ImGui::SeparatorText(tr("Selected pattern"));
     std::string name = current.getName();
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::InputText("##name", &name)) {
@@ -125,30 +127,30 @@ void PatternListPanel::drawSelectedDetails(Project& project) {
     if (ImGui::IsItemDeactivatedAfterEdit() && current.getName().empty()) {
         current.setName("Untitled");   // 不留空白名稱
     }
-    ImGui::SetItemTooltip("Rename the selected pattern");
+    ImGui::SetItemTooltip("%s", tr("Rename the selected pattern"));
 
-    ImGui::TextColored(theme::kMutedText, "%d tracks, %d steps on", current.getTrackCount(),
+    ImGui::TextColored(theme::kMutedText, tr("%d tracks, %d steps on"), current.getTrackCount(),
                        countActiveSteps(current));
 }
 
 void PatternListPanel::drawDeleteConfirmation(Project& project) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
                             ImVec2(0.5f, 0.5f));
-    if (!ImGui::BeginPopupModal(kDeletePopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (!ImGui::BeginPopupModal(tr(kDeletePopup), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
     const bool valid = pendingDeleteIndex >= 0 && pendingDeleteIndex < project.getPatternCount();
     if (valid) {
-        ImGui::Text("Delete \"%s\"?", project.getPattern(pendingDeleteIndex).getName().c_str());
-        ImGui::TextColored(theme::kMutedText, "This cannot be undone.");
+        ImGui::Text(tr("Delete \"%s\"?"), project.getPattern(pendingDeleteIndex).getName().c_str());
+        ImGui::TextColored(theme::kMutedText, "%s", tr("You can undo this with Ctrl+Z."));
     }
     ImGui::Spacing();
 
     theme::pushButtonColors(theme::kStopButton);
-    const bool confirmed = ImGui::Button("Delete", ImVec2(110.f, 0.f));
+    const bool confirmed = ImGui::Button(tr("Delete"), ImVec2(110.f, 0.f));
     ImGui::PopStyleColor(3);
     ImGui::SameLine();
-    const bool cancelled = ImGui::Button("Cancel", ImVec2(110.f, 0.f));
+    const bool cancelled = ImGui::Button(tr("Cancel"), ImVec2(110.f, 0.f));
 
     if (confirmed && valid) {
         project.removePattern(pendingDeleteIndex);

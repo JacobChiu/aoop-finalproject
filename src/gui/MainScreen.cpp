@@ -1,5 +1,7 @@
 #include "gui/MainScreen.h"
 
+#include "core/Lang.h"
+
 #include "gui/Theme.h"
 
 #include <utility>
@@ -57,32 +59,43 @@ MainScreen::MenuAction MainScreen::draw(const ImVec2& displaySize, Project& proj
 MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
     MenuAction action = MenuAction::None;
     if (ImGui::BeginMainMenuBar()) {
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("New project", "Ctrl+N")) {
+        if (ImGui::BeginMenu(tr("File"))) {
+            if (ImGui::MenuItem(tr("New project"), "Ctrl+N")) {
                 action = MenuAction::NewProject;
             }
-            if (ImGui::MenuItem("Open...", "Ctrl+O")) {
+            if (ImGui::MenuItem(tr("Open..."), "Ctrl+O")) {
                 action = MenuAction::Open;
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Save", "Ctrl+S")) {
+            if (ImGui::MenuItem(tr("Save"), "Ctrl+S")) {
                 action = MenuAction::Save;
             }
-            if (ImGui::MenuItem("Save as...", "Ctrl+Shift+S")) {
+            if (ImGui::MenuItem(tr("Save as..."), "Ctrl+Shift+S")) {
                 action = MenuAction::SaveAs;
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Exit")) {
+            if (ImGui::MenuItem(tr("Exit"))) {
                 action = MenuAction::Quit;
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Edit")) {
-            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, undoAvailable)) {
+        if (ImGui::BeginMenu(tr("Edit"))) {
+            if (ImGui::MenuItem(tr("Undo"), "Ctrl+Z", false, undoAvailable)) {
                 action = MenuAction::Undo;
             }
-            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, redoAvailable)) {
+            if (ImGui::MenuItem(tr("Redo"), "Ctrl+Y", false, redoAvailable)) {
                 action = MenuAction::Redo;
+            }
+            ImGui::EndMenu();
+        }
+        // 語言選單：選項文字固定用各自的語言寫，切換後還找得到
+        if (ImGui::BeginMenu(lang::getLanguage() == lang::Language::Chinese ? "語言 Language###lang"
+                                                                            : "Language 語言###lang")) {
+            if (ImGui::MenuItem("中文", nullptr, lang::getLanguage() == lang::Language::Chinese)) {
+                lang::setLanguage(lang::Language::Chinese);
+            }
+            if (ImGui::MenuItem("English", nullptr, lang::getLanguage() == lang::Language::English)) {
+                lang::setLanguage(lang::Language::English);
             }
             ImGui::EndMenu();
         }
@@ -94,29 +107,29 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
 
 MainScreen::MenuAction MainScreen::drawSaveChangesQuestion() {
     if (saveQuestionRequested) {
-        ImGui::OpenPopup(kSaveChangesPopup);
+        ImGui::OpenPopup(tr(kSaveChangesPopup));
         saveQuestionRequested = false;
     }
     centerNextPopup();
-    if (!ImGui::BeginPopupModal(kSaveChangesPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (!ImGui::BeginPopupModal(tr(kSaveChangesPopup), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return MenuAction::None;
     }
-    ImGui::Text("Do you want to save the changes to \"%s\"?", saveQuestionFile.c_str());
-    ImGui::TextColored(theme::kMutedText, "If you don't save, your changes will be lost.");
+    ImGui::Text(tr("Do you want to save the changes to \"%s\"?"), saveQuestionFile.c_str());
+    ImGui::TextColored(theme::kMutedText, "%s", tr("If you don't save, your changes will be lost."));
     ImGui::Spacing();
 
     MenuAction answer = MenuAction::None;
     theme::pushButtonColors(theme::kPlayButton);
-    if (ImGui::Button("Save", ImVec2(120.f, 0.f))) {
+    if (ImGui::Button(tr("Save"), ImVec2(120.f, 0.f))) {
         answer = MenuAction::AnswerSave;
     }
     ImGui::PopStyleColor(3);
     ImGui::SameLine();
-    if (ImGui::Button("Don't save", ImVec2(120.f, 0.f))) {
+    if (ImGui::Button(tr("Don't save"), ImVec2(120.f, 0.f))) {
         answer = MenuAction::AnswerDontSave;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120.f, 0.f))) {
+    if (ImGui::Button(tr("Cancel"), ImVec2(120.f, 0.f))) {
         answer = MenuAction::AnswerCancel;
     }
     if (answer != MenuAction::None) {
@@ -142,7 +155,7 @@ void MainScreen::drawMessage() {
     ImGui::TextUnformatted(messageText.c_str());
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
-    if (ImGui::Button("OK", ImVec2(120.f, 0.f))) {
+    if (ImGui::Button(tr("OK"), ImVec2(120.f, 0.f))) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

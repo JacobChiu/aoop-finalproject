@@ -1,5 +1,7 @@
 #include "app/App.h"
 
+#include "core/Lang.h"
+
 #include "gui/Theme.h"
 #include "platform/FileDialog.h"
 #include "platform/Paths.h"
@@ -210,7 +212,7 @@ void App::runAfterSaveQuestion(MainScreen::MenuAction action) {
         return;
     }
     deferredAction = action;
-    screen.askToSaveChanges(currentFile.empty() ? std::string("Untitled") : fileNameOf(currentFile));
+    screen.askToSaveChanges(currentFile.empty() ? std::string(tr("Untitled")) : fileNameOf(currentFile));
 }
 
 void App::performAction(MainScreen::MenuAction action) {
@@ -257,7 +259,7 @@ void App::newProject() {
 
 void App::openProject() {
     if (!platform::fileDialogsAvailable()) {
-        screen.showMessage("Not available", "Open / save dialogs are only available on Windows.");
+        screen.showMessage(tr("Not available"), tr("Open / save dialogs are only available on Windows."));
         return;
     }
     const std::optional<std::string> path =
@@ -275,14 +277,14 @@ void App::openProject() {
         updateWindowTitle();
 
         if (!missing.empty()) {
-            std::string text = "These sound files could not be found, so their tracks are silent:\n";
+            std::string text = tr("These sound files could not be found, so their tracks are silent:\n");
             for (const std::string& file : missing) {
                 text += "\n  " + file;
             }
-            screen.showMessage("Some sounds are missing", text);
+            screen.showMessage(tr("Some sounds are missing"), text);
         }
     } catch (const ProjectFileError& e) {
-        screen.showMessage("Could not open the project", e.what());
+        screen.showMessage(tr("Could not open the project"), e.what());
     }
 }
 
@@ -296,7 +298,7 @@ void App::saveProject() {
 
 void App::saveProjectAs() {
     if (!platform::fileDialogsAvailable()) {
-        screen.showMessage("Not available", "Open / save dialogs are only available on Windows.");
+        screen.showMessage(tr("Not available"), tr("Open / save dialogs are only available on Windows."));
         return;
     }
     const std::string suggested = currentFile.empty() ? "my beat.json" : fileNameOf(currentFile);
@@ -315,13 +317,13 @@ void App::saveProjectTo(const std::string& path) {
         history.markSaved();
         updateWindowTitle();
     } catch (const ProjectFileError& e) {
-        screen.showMessage("Could not save the project", e.what());
+        screen.showMessage(tr("Could not save the project"), e.what());
     }
 }
 
 void App::updateWindowTitle() {
     std::string title = kAppTitle;
-    title += " - " + (currentFile.empty() ? std::string("Untitled") : fileNameOf(currentFile));
+    title += " - " + (currentFile.empty() ? std::string(tr("Untitled")) : fileNameOf(currentFile));
     if (history.isModified()) {
         title += " *";   // 有沒存的修改
     }
@@ -351,7 +353,7 @@ void App::restoreSnapshot(const std::string& text) {
         project          = std::move(restored);   // 播放可以繼續：engine 記住的是 project 這個變數
         project.selectPattern(std::min(selected, project.getPatternCount() - 1));
     } catch (const ProjectFileError& e) {
-        screen.showMessage("Could not undo", e.what());
+        screen.showMessage(tr("Could not undo"), e.what());
     }
     updateWindowTitle();
 }

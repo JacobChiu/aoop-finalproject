@@ -30,7 +30,7 @@ inline const ImVec4 kMutedText{0.60f, 0.60f, 0.66f, 1.00f};
 // 套用深色主題與圓角等樣式。程式開始時呼叫一次。
 void apply();
 
-// 載入介面字型：Windows 上用系統的 Segoe UI，找不到就用 ImGui 內建字型。
+// 載入介面字型：Windows 上用系統的 Segoe UI，再合併微軟正黑體顯示中文；找不到就用 ImGui 內建字型。
 // 呼叫之後，SFML 那邊要再呼叫 ImGui::SFML::UpdateFontTexture()。
 void loadFonts();
 

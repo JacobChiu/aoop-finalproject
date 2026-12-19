@@ -1,5 +1,7 @@
 #include "gui/PadPanel.h"
 
+#include "core/Lang.h"
+
 #include "gui/Theme.h"
 
 #include <algorithm>
@@ -32,20 +34,19 @@ void PadPanel::draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Proje
                     const PlaybackEngine& engine) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin("Pads", nullptr, kFixedPanel);
+    ImGui::Begin(tr("Pads"), nullptr, kFixedPanel);
 
     // ---- Rec 開關 -------------------------------------------------------------
     const bool recording = pads.isRecording();
     theme::pushButtonColors(recording ? theme::kStopButton : ImGui::GetStyleColorVec4(ImGuiCol_Button));
-    if (ImGui::Button(recording ? "Rec ON" : "Rec", ImVec2(80.f, 0.f))) {
+    if (ImGui::Button(recording ? tr("Rec ON") : tr("Rec"), ImVec2(80.f, 0.f))) {
         pads.setRecording(!recording);
     }
     ImGui::PopStyleColor(3);
-    ImGui::SetItemTooltip("Ctrl+R. While playing, pad hits are written into the playing pattern,\n"
-                          "on the nearest step.");
+    ImGui::SetItemTooltip("%s", tr("Ctrl+R. While playing, pad hits are written into the playing pattern,\non the nearest step."));
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(theme::kMutedText, "keys 1-4 Q-R A-F Z-V");
+    ImGui::TextColored(theme::kMutedText, "%s", tr("keys 1-4 Q-R A-F Z-V"));
 
     // ---- 4×4 打擊墊 ------------------------------------------------------------
     const bool       playing = engine.isPlaying();
