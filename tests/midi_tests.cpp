@@ -285,9 +285,11 @@ void testSaveToFile() {
     project.getPattern(0).getTrack(0).setStepActive(0, true);
     const std::filesystem::path path = std::filesystem::temp_directory_path() / "drum_midi_test.mid";
     MidiExporter().saveToFile(project, path.string());
-    std::ifstream     in(path, std::ios::binary);
     std::stringstream buffer;
-    buffer << in.rdbuf();
+    {
+        std::ifstream in(path, std::ios::binary);
+        buffer << in.rdbuf();
+    }   // 先關檔：Windows 不能刪除還開著的檔案
     const ParsedMidi m = parse(buffer.str());
     CHECK(m.ok && m.notes.size() == 1);
     std::filesystem::remove(path);
