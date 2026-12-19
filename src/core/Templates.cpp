@@ -107,6 +107,52 @@ const std::vector<Recipe>& recipes() {
           {Role::Snare, "....X..g....X.g."},
           {Role::ClosedHat, "x.x.x.x.x.x.x.x."},
           {Role::Ride, "x...x...x...x..."}}},
+        // Afrobeats：大鼓和 rim 打出 3 + 3 + 2 的感覺，沙鈴一直走，邦哥和馬林巴點綴
+        {"afrobeats",
+         {{Role::Kick, "X..x....X..x...."},
+          {Role::Clap, "....X.......X..."},
+          {Role::Rim, "...x..x.x..x..x."},
+          {Role::Shaker, "xgxgxgxgxgxgxgxg"},
+          {Role::HighConga, "..x...x.....x.x."}},
+         {{"marimba", {{0, "C5", 2}, {3, "Eb5", 2}, {6, "G5", 2}, {8, "F5", 2}, {11, "Eb5", 2}, {14, "C5", 2}}}}},
+        // Amapiano：柔和的四拍大鼓、一直走的沙鈴、切分的木頭聲；低音是 log drum
+        {"amapiano",
+         {{Role::Kick, "x...x...x...x..."},
+          {Role::Shaker, "xgxgxgxgxgxgxgxg"},
+          {Role::Rim, "..x..x....x..x.."},
+          {Role::OpenHat, "..x...x...x...x."},
+          {Role::Clap, "........x......."}},
+         {{"log_drum", {{0, "C2", 2}, {3, "C2", 1}, {6, "G1", 2}, {10, "Bb1", 2}, {13, "C2", 2}}}}},
+        // Lo-fi hip-hop：慢、搖擺、hi-hat 偶爾掉拍；Rhodes 彈兩個七和弦（Fmaj7 → Em7）
+        {"lofi",
+         {{Role::Kick, "X......x..X....."},
+          {Role::Snare, "....X.......X..."},
+          {Role::ClosedHat, "x.x.x.x?x.x.x.x?"}},
+         {{"rhodes", {{0, "F3", 7, 80}, {0, "A3", 7, 75}, {0, "C4", 7, 75}, {0, "E4", 7, 75},
+                      {8, "E3", 7, 80}, {8, "G3", 7, 75}, {8, "B3", 7, 75}, {8, "D4", 7, 75}}}}},
+        // Synthwave：80 年代的 LinnDrum、八分音符的貝斯、Pad 鋪和弦（Am → F）
+        {"synthwave",
+         {{Role::Kick, "X.......X......."},
+          {Role::Snare, "....X.......X..."},
+          {Role::ClosedHat, "x.x.x.x.x.x.x.x."},
+          {Role::Tom, "..............xx"}},
+         {{"bass", {{0, "A2", 1}, {2, "A2", 1}, {4, "A2", 1}, {6, "A2", 1},
+                    {8, "F2", 1}, {10, "F2", 1}, {12, "G2", 1}, {14, "G2", 1}}},
+          {"pad", {{0, "A3", 8}, {0, "C4", 8}, {0, "E4", 8}, {8, "F3", 8}, {8, "A3", 8}, {8, "C4", 8}}}}},
+        // Rock：最基本的 8 beat——大鼓在 1、3 拍附近，小鼓在 2、4 拍，hi-hat 八分音符，第一拍 crash
+        {"rock",
+         {{Role::Kick, "X.....x.X.x....."},
+          {Role::Snare, "....X.......X..."},
+          {Role::ClosedHat, "x.x.x.x.x.x.x.x."},
+          {Role::Crash, "X..............."}}},
+        // Phonk：半速的小鼓、破音的大鼓、hi-hat 滾奏；808 cowbell 彈 Phrygian 的旋律（C、Db、G、Ab）
+        {"phonk",
+         {{Role::Kick, "X.....x...X..x.."},
+          {Role::Snare, "........X......."},
+          {Role::ClosedHat, "x.x.x.x.x.x.3.x."}},
+         {{"cowbell_808", {{0, "C5", 1}, {2, "C5", 1}, {3, "Db5", 2}, {6, "C5", 2},
+                           {8, "G4", 1}, {10, "Ab4", 2}, {12, "C5", 1}, {14, "Db5", 2}}},
+          {"bass_808", {{0, "C2", 6}, {6, "C2", 4}, {10, "Db2", 6}}}}},
     };
     return list;
 }
@@ -179,7 +225,8 @@ void addLine(Pattern& pattern, const Line& line, const std::string& samplesDir) 
 //   58% 鬆而自然（90 年代 MPC hip-hop 的經典值）、66% 是三連音。
 //   Trap / Reggaeton 是直的 16 分音符，所以 50%。
 //   Disco 110~130、Funk 90~110、Techno 125~140、UK Garage 130~135、Drum & Bass 170~175
-//   （audio.com、mixgraph 的整理）。Funk 帶一點點搖擺（54%），UK Garage 的 2-step 是搖擺的 16 分音符（58%）。
+//   Afrobeats 105~115、Amapiano 110~115、Lo-fi 70~90、Synthwave 80~110、Rock 110~140、Phonk 90~120
+//   （audio.com、mixgraph、SampleFocus、Native Instruments 的整理）。Lo-fi 跟 Boom bap 一樣用 58% 的 MPC 搖擺。Funk 帶一點點搖擺（54%），UK Garage 的 2-step 是搖擺的 16 分音符（58%）。
 // - 鼓組：選那個風格最有代表性的聲音（Boom bap = SP-1200、Techno = 909、Disco / Funk = 真鼓…）
 const std::vector<Template>& all() {
     static const std::vector<Template> list = {
@@ -192,6 +239,12 @@ const std::vector<Template>& all() {
         {"techno", "Techno", 130, 50, "909", "909 kick, off-beat hats and an acid bass line"},
         {"ukgarage", "UK Garage", 132, 58, "house", "Shuffled 2-step: no kick on beat 3, chord stabs"},
         {"dnb", "Drum & Bass", 174, 50, "acoustic", "Fast two-step breakbeat with ghost snares"},
+        {"afrobeats", "Afrobeats", 108, 50, "house", "3 + 3 + 2 kick and rim, shaker, marimba riff"},
+        {"amapiano", "Amapiano", 112, 50, "amapiano", "Soft four on the floor, shakers and a log drum bass"},
+        {"lofi", "Lo-fi hip-hop", 80, 58, "lofi", "Slow, swung, dusty drums with Rhodes chords"},
+        {"synthwave", "Synthwave", 100, 50, "linndrum", "80s LinnDrum, pulsing bass and a pad"},
+        {"rock", "Rock", 120, 50, "acoustic", "The basic 8-beat with a crash on one"},
+        {"phonk", "Phonk", 110, 50, "phonk", "Half-time, dirty 808s and a cowbell melody"},
     };
     return list;
 }

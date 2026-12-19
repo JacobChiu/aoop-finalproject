@@ -107,7 +107,9 @@ void testMelodyLines() {
     CHECK(trap.getTrack(0).getWavFilePath() == kSamples + "/kits/trap/kick.wav");   // 範本自己的鼓組
 
     // 每個音符都有放進 piano roll（音域超過預設八度的會換八度，不會被丟掉）
-    const std::vector<std::pair<const char*, int>> expected = {{"disco", 8}, {"funk", 6}, {"techno", 10}, {"ukgarage", 4}};
+    const std::vector<std::pair<const char*, int>> expected = {{"disco", 8}, {"funk", 6}, {"techno", 10}, {"ukgarage", 4},
+                                                                     {"afrobeats", 6}, {"amapiano", 5}, {"lofi", 8},
+                                                                     {"synthwave", 6}, {"phonk", 3}};
     for (const auto& [id, count] : expected) {
         Project   other(kSamples);
         const int index  = templates::load(other, id);
@@ -115,6 +117,16 @@ void testMelodyLines() {
         const InstrumentTrack& line = p.getTrack(p.getTrackCount() - 1);
         CHECK(line.isMelody() && static_cast<int>(line.getNotes().size()) == count);
     }
+    // Phonk：兩條旋律（cowbell + 808），Lo-fi：Rhodes 一次彈四個音（和弦）
+    Project phonk(kSamples);
+    const Pattern& ph = phonk.getPattern(templates::load(phonk, "phonk"));
+    CHECK(ph.getTrack(ph.getTrackCount() - 2).getTrackName() == "808 Cowbell");
+    CHECK(ph.getTrack(ph.getTrackCount() - 2).getNotes().size() == 8);
+    Project lofi(kSamples);
+    const Pattern& lo = lofi.getPattern(templates::load(lofi, "lofi"));
+    int chordNotesAtStart = 0;
+    for (const Note& n : lo.getTrack(lo.getTrackCount() - 1).getNotes()) chordNotesAtStart += n.step == 0 ? 1 : 0;
+    CHECK(chordNotesAtStart == 4);
     // Disco 的貝斯：C2 和 C3 交替（差一個八度）
     Project disco(kSamples);
     const Pattern& d    = disco.getPattern(templates::load(disco, "disco"));
