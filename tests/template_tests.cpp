@@ -1,0 +1,101 @@
+// 風格範本（Templates）單元測試（組員 B）。執行：ctest 或直接跑 template_tests
+//
+// 測試不會真的等時間經過：直接把「經過的秒數」餵給 update()，
+// 所以整個測試一瞬間就跑完，而且每次結果都一樣。
+// 時間都用 0.125、0.0625 這種二進位剛好表示得出來的數字，避免小數誤差。
+#include "core/Templates.h"
+#include "core/Project.h"
+
+#include <sstream>
+
+#include <algorithm>
+
+#include <functional>
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+int checks   = 0;
+
+#define CHECK(cond)                                                                       \
+    do {                                                                                  \
+        ++checks;                                                                         \
+        if (!(cond)) {                                                                    \
+            ++failures;                                                                   \
+            std::cerr << "  FAIL " << __FILE__ << ":" << __LINE__ << "  " #cond "\n";      \
+        }                                                                                 \
+    } while (0)
+
+const std::string kSamples = std::string(DRUM_ASSETS_DIR) + "/samples";
+
+int countSteps(const InstrumentTrack& t) { return t.getActiveStepCount(); }
+
+void testEveryTemplateLoads() {
+    CHECK(templates::all().size() == 4);
+    for (const templates::Template& t : templates::all()) {
+        Project   project(kSamples);
+        const int index = templates::load(project, t.id, "808");
+        CHECK(index == 1);                                            // 新的 Pattern 放在最後
+        CHECK(project.getCurrentPatternIndex() == 1);                 // 而且被選取
+        CHECK(project.getPattern(1).getName() == t.name);
+        CHECK(project.getPattern(0).getTrackCount() == 4);            // 原本的 Pattern 沒被動到
+        CHECK(project.getBpm() == t.bpm && project.getSwing() == t.swing);
+        const Pattern& p = project.getPattern(1);
+        CHECK(p.getTrackCount() >= 3);
+        for (const InstrumentTrack& track : p) {
+            CHECK(track.hasSample());                                 // 每條音軌都有聲音
+            CHECK(countSteps(track) > 0);
+        }
+    }
+}
+
+void testDetails() {
+    Project project(kSamples);
+    templates::load(project, "house", "909");
+    const Pattern& house = project.getPattern(1);
+    CHECK(house.getTrack(0).getTrackName() == "Kick");
+    CHECK(house.getTrack(0).getWavFilePath() == kSamples + "/kits/909/kick.wav");
+    CHECK(house.getTrack(0).isStepActive(0) && house.getTrack(0).isStepActive(12));
+    CHECK(house.getTrack(0).getStep(0).getVelocity() == 127);             // 'X' = 重音
+    CHECK(house.getTrack(2).getStep(2).getVelocity() == 55);              // 'g' = ghost note
+    CHECK(house.getTrack(2).getStep(15).getProbability() == 50);          // '?' = 50%
+    CHECK(house.getTrack(2).getChokeGroup() == 1 && house.getTrack(3).getChokeGroup() == 1);
+
+    templates::load(project, "trap", "808");
+    const Pattern& trap = project.getPattern(2);
+    CHECK(trap.getTrack(2).getStep(12).getRatchet() == 3);                // hi-hat 滾奏
+    CHECK(trap.getTrack(2).getStep(15).getRatchet() == 4);
+
+    // 預設鼓組沒有 Open Hat：改用 808 的
+    templates::load(project, "house", "default");
+    CHECK(project.getPattern(3).getTrack(3).getWavFilePath() == kSamples + "/kits/808/open_hat.wav");
+    CHECK(project.getPattern(3).getTrack(0).getWavFilePath() == kSamples + "/kick.wav");
+
+    CHECK(templates::load(project, "polka", "808") == -1);               // 沒有這個範本
+    CHECK(project.getPatternCount() == 4);
+}
+
+}  // namespace
+
+int main() {
+    const std::vector<std::pair<const char*, std::function<void()>>> tests = {
+        {"Every template loads", testEveryTemplateLoads},
+        {"Template details", testDetails},
+    };
+    for (const auto& [name, fn] : tests) {
+        const int before = failures;
+        try {
+            fn();
+        } catch (const std::exception& e) {
+            ++failures;
+            std::cerr << "  EXCEPTION " << e.what() << "\n";
+        }
+        std::cout << (failures == before ? "[ OK ] " : "[FAIL] ") << name << "\n";
+    }
+    std::cout << "\n" << checks << " checks, " << failures << " failure(s)\n";
+    return failures == 0 ? 0 : 1;
+}

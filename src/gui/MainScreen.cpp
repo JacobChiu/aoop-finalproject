@@ -3,6 +3,7 @@
 #include "core/Lang.h"
 
 #include "core/Kit.h"
+#include "core/Templates.h"
 #include "gui/Theme.h"
 #include "gui/Widgets.h"
 
@@ -101,6 +102,7 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight, Project& pr
             ImGui::EndMenu();
         }
         drawKitMenu(project, engine);
+        drawTemplateMenu(project);
         // 語言選單：選項文字固定用各自的語言寫，切換後還找得到
         if (ImGui::BeginMenu(lang::getLanguage() == lang::Language::Chinese ? "語言 Language###lang"
                                                                             : "Language 語言###lang")) {
@@ -150,6 +152,23 @@ void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
         char text[160];
         std::snprintf(text, sizeof(text), tr("Added %d tracks (open hi-hat and closed hi-hat cut each other off)."), added);
         showMessage(tr("Kit"), text);
+    }
+    ImGui::EndMenu();
+}
+
+// 風格範本選單：一鍵新增一個寫好經典節奏的 Pattern（用上一次選的鼓組），播放中也可以用
+void MainScreen::drawTemplateMenu(Project& project) {
+    if (!ImGui::BeginMenu(tr("Templates"))) {
+        return;
+    }
+    ImGui::TextColored(theme::kMutedText, tr("Adds a new pattern with the %s kit:"), lastKit.c_str());
+    for (const templates::Template& t : templates::all()) {
+        char label[64];
+        std::snprintf(label, sizeof(label), "%s  (%d BPM)", t.name, t.bpm);
+        if (ImGui::MenuItem(label)) {
+            templates::load(project, t.id, lastKit);
+        }
+        ImGui::SetItemTooltip("%s", tr(t.description));
     }
     ImGui::EndMenu();
 }
