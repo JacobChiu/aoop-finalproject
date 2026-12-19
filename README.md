@@ -76,6 +76,9 @@ src/core/
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
 ├─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
 ├─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（對齊最近的格子）
+├─ Metronome.h/.cpp        [B] 節拍器：每拍一聲，第 1 拍重音
+├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
+├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 └─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
 src/main.cpp               [B] 程式進入點：建立 App 並執行
@@ -106,6 +109,8 @@ tests/exporter_tests.cpp   [B] Exporter / JsonExporter 單元測試
 tests/pads_tests.cpp       [B] DrumPads 單元測試（按鍵對應、錄音對齊）
 tests/history_tests.cpp    [B] UndoHistory 單元測試（含快照讀回來完全一樣）
 tests/lang_tests.cpp       [B] Lang 單元測試
+tests/tempo_tests.cpp      [B] Metronome / TapTempo / Swing 單元測試
+tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 ```
 
@@ -185,6 +190,37 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 - **錄音對齊（quantize）**：敲下去的時間對齊到最近的格子。比較靠近下一格時，不會馬上發聲，而是等播放引擎在那一格準時播出，聽起來剛好在拍子上。
 - 打擊墊敲下去會亮一下；播放中，這一格有打開的音軌也會跟著拍子亮。
 - 正在輸入文字（例如改名稱）時，按鍵是打字，不會敲打擊墊。按住不放只算敲一次。
+
+## 專業鼓機功能（組員 B）
+
+照真正鼓機（Roland TR、Elektron、MPC）常見的功能做，全部都會存進專案檔、可以 Ctrl+Z 復原。
+
+| 功能 | 在哪裡 | 說明 |
+|---|---|---|
+| **Swing** | 上方控制列 | 50% = 平均；往右拉，每拍裡第 2、4 個十六分音符會往後延，節奏變得「搖擺」（MPC 的經典手感），最多 75% |
+| **Mute / Solo** | 每條音軌名稱旁的 **M** / **S** | M = 這軌靜音；S = 只聽有按 S 的音軌（可以按好幾軌）。播放中也可以按，現場一軌一軌疊上去 |
+| **節拍器** | 上方「節拍器」按鈕 | 播放時每拍響一聲，第 1 拍比較高 |
+| **Tap tempo** | 上方「Tap」按鈕，或鍵盤 **T** | 跟著音樂按幾下，用最近 5 下的間隔算出 BPM；停超過 2 秒重新開始算 |
+| **機率格** | 右鍵格子 →「機率」 | Elektron 風格：這一格每次播到只有幾 % 的機會響，格子右上角會有小三角形。讓循環的鼓聽起來不死板（例如 hi-hat 加幾個 50% 的格子） |
+| **Euclidean 節奏** | 右鍵鼓音軌的**名稱** | 選「打幾下」，程式把它們盡量平均分散在 16 格；「旋轉」換起點。邊播邊拉滑桿就能聽 |
+
+### 這些功能怎麼做的
+
+- **Swing**：`PlaybackEngine::swungStepDuration()` 讓每兩格一組，前一格變長、後一格變短，兩格加起來的時間不變，所以 BPM 不會被影響。
+- **Mute / Solo**：`InstrumentTrack` 多兩個旗標（組員 A 的類別，只加欄位），`Pattern::playStep()` 決定誰可以發聲：只要有一軌 Solo，就只播 Solo 的軌；Mute 的軌永遠不播。
+- **機率格**：`Step` 多一個 `probability`（0~100，預設 100，組員 A 的類別，只加欄位）。`Pattern::playStep()` 在鼓音軌打開的格子「擲骰子」；100% 不擲骰，所以舊專案聽起來完全一樣。測試用 `Pattern::setRandomSeed()` 固定種子，結果才能重現。旋律音軌不受影響。
+- **Euclidean**：第 i 格要打，若且唯若 `(i × k) mod 16 < k`（和 Bresenham 畫直線同一個概念）。測試檢查 k = 1~16 時，相鄰兩下的間隔最多只差 1 格。8 格打 3 下就是古巴的 tresillo，16 格打 4 下就是四拍大鼓。
+- **節拍器**：`Metronome` 由播放引擎在每一格呼叫 `onStep()`，第 0、4、8、12 格發聲；音檔是 `assets/samples/metronome_hi.wav` / `metronome_lo.wav`。
+
+### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）
+
+| 檔案 | 改了什麼 | 為什麼 |
+|---|---|---|
+| `Step.h/.cpp` | 加 `probability` 欄位與 get / set | 機率格 |
+| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標（move assignment 也一起複製） | Mute / Solo |
+| `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
+| `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕（名稱欄 110 → 150）；右鍵格子多「機率」滑桿與右上角小三角形；右鍵名稱開 Euclidean 視窗 | Mute / Solo、機率格、Euclidean |
+| 組員 A 的所有畫面 | 畫面上的英文字包進 `tr()` | 中文 / English 切換 |
 
 ## Pattern 編輯畫面（PatternEditorPanel，組員 A）
 
@@ -533,6 +569,9 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
 | `sampleFile` | 自己匯入的音色，記完整路徑；沒有音色的音軌兩個都不寫 |
 | `steps` | 16 個字，`x` = 打開、`.` = 關閉，用文字編輯器打開也看得懂 |
 | `velocity` | 每一格的力度 0~127 |
+| `chance` | 每一格的機率 0~100；全部 100% 就不寫 |
+| `mute` / `solo` | 只有打開時才寫 `true` |
+| `swing` | 50~75；50 = 沒有 swing |
 | `song` | 歌曲：每一小節播第幾個 Pattern（從 0 開始的 index）；沒有這個欄位 = 空的歌 |
 | `kind` | 只有旋律音軌才寫 `"melody"`；沒有這個欄位 = 鼓音軌（舊的存檔照樣能開） |
 | `octave` / `rootNote` | 旋律音軌的範圍（C{octave} 起兩個八度）和取樣音高（MIDI 編號） |
