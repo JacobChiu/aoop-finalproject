@@ -124,6 +124,28 @@ void testWithRealProject() {
     CHECK(h.isModified());
 }
 
+// 快照讀回來再做一次快照，文字必須一模一樣；不然每次復原都會被當成「新的修改」，重做就失效了
+void testSnapshotIsStable() {
+    Project project(kSamples);
+    project.setBpm(97);
+    Pattern& p = project.getPattern(0);
+    p.getTrack(0).setStepActive(2, true);
+    p.getTrack(0).getStep(2).setVelocity(77);
+    p.getTrack(1).setVolume(33.f);
+    InstrumentTrack& bass = p.addTrack("Bass");             // 組員 A 的旋律音軌
+    bass.setKind(TrackKind::Melody);
+    bass.loadWavFile(kSamples + "/bass.wav");
+    bass.addNote(0, 5, 3);
+    bass.addNote(8, 12, 2, 90);
+    project.duplicatePattern(0);
+    for (int b : {0, 1, 0}) project.getSong().appendBar(b);   // 歌曲
+
+    const std::string first = snapshot(project);
+    std::istringstream in(first);
+    const Project again = JsonExporter().read(in, kSamples);
+    CHECK(snapshot(again) == first);
+}
+
 }  // namespace
 
 int main() {
@@ -132,6 +154,7 @@ int main() {
         {"UndoHistory step limit", testLimit},
         {"UndoHistory modified flag", testModified},
         {"UndoHistory with a real project", testWithRealProject},
+        {"Snapshot round trip is stable (melody + song)", testSnapshotIsStable},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

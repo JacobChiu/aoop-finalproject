@@ -6,7 +6,7 @@
 
 namespace {
 
-constexpr const char* kNewProjectPopup = "Start a new project?";
+constexpr const char* kSaveChangesPopup = "Save changes?";
 constexpr const char* kMessagePopupId  = "##message";
 
 // 對話框置中
@@ -17,10 +17,10 @@ void centerNextPopup() {
 
 }  // namespace
 
-MainScreen::FileAction MainScreen::draw(const ImVec2& displaySize, Project& project,
+MainScreen::MenuAction MainScreen::draw(const ImVec2& displaySize, Project& project,
                                         PlaybackEngine& engine, DrumPads& pads) {
     float      menuBarHeight = 0.f;
-    FileAction action        = drawMenuBar(menuBarHeight);
+    MenuAction action        = drawMenuBar(menuBarHeight);
 
     const float top  = menuBarHeight;
     const float bar  = theme::kTopBarHeight;
@@ -47,33 +47,42 @@ MainScreen::FileAction MainScreen::draw(const ImVec2& displaySize, Project& proj
                        editingIsPlaying ? engine.getCurrentStep() : -1);
 
     // 對話框放在所有視窗外面開，開啟和顯示才會在同一個 ID 範圍
-    if (const FileAction confirmed = drawNewProjectConfirmation(); confirmed != FileAction::None) {
-        action = confirmed;
+    if (const MenuAction answer = drawSaveChangesQuestion(); answer != MenuAction::None) {
+        action = answer;
     }
     drawMessage();
     return action;
 }
 
-MainScreen::FileAction MainScreen::drawMenuBar(float& menuBarHeight) {
-    FileAction action = FileAction::None;
+MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
+    MenuAction action = MenuAction::None;
     if (ImGui::BeginMainMenuBar()) {
         if (ImGui::BeginMenu("File")) {
             if (ImGui::MenuItem("New project", "Ctrl+N")) {
-                newProjectRequested = true;   // 先問使用者，確定了才回傳 NewProject
+                action = MenuAction::NewProject;
             }
             if (ImGui::MenuItem("Open...", "Ctrl+O")) {
-                action = FileAction::Open;
+                action = MenuAction::Open;
             }
             ImGui::Separator();
             if (ImGui::MenuItem("Save", "Ctrl+S")) {
-                action = FileAction::Save;
+                action = MenuAction::Save;
             }
             if (ImGui::MenuItem("Save as...", "Ctrl+Shift+S")) {
-                action = FileAction::SaveAs;
+                action = MenuAction::SaveAs;
             }
             ImGui::Separator();
             if (ImGui::MenuItem("Exit")) {
-                action = FileAction::Quit;
+                action = MenuAction::Quit;
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Edit")) {
+            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, undoAvailable)) {
+                action = MenuAction::Undo;
+            }
+            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, redoAvailable)) {
+                action = MenuAction::Redo;
             }
             ImGui::EndMenu();
         }
@@ -83,32 +92,38 @@ MainScreen::FileAction MainScreen::drawMenuBar(float& menuBarHeight) {
     return action;
 }
 
-MainScreen::FileAction MainScreen::drawNewProjectConfirmation() {
-    if (newProjectRequested) {
-        ImGui::OpenPopup(kNewProjectPopup);
-        newProjectRequested = false;
+MainScreen::MenuAction MainScreen::drawSaveChangesQuestion() {
+    if (saveQuestionRequested) {
+        ImGui::OpenPopup(kSaveChangesPopup);
+        saveQuestionRequested = false;
     }
     centerNextPopup();
-    if (!ImGui::BeginPopupModal(kNewProjectPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        return FileAction::None;
+    if (!ImGui::BeginPopupModal(kSaveChangesPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return MenuAction::None;
     }
-    ImGui::TextUnformatted("All patterns will be replaced by one empty pattern.");
-    ImGui::TextColored(theme::kMutedText, "Unsaved changes will be lost.");
+    ImGui::Text("Do you want to save the changes to \"%s\"?", saveQuestionFile.c_str());
+    ImGui::TextColored(theme::kMutedText, "If you don't save, your changes will be lost.");
     ImGui::Spacing();
 
-    FileAction action = FileAction::None;
-    theme::pushButtonColors(theme::kStopButton);
-    if (ImGui::Button("New project", ImVec2(130.f, 0.f))) {
-        action = FileAction::NewProject;
-        ImGui::CloseCurrentPopup();
+    MenuAction answer = MenuAction::None;
+    theme::pushButtonColors(theme::kPlayButton);
+    if (ImGui::Button("Save", ImVec2(120.f, 0.f))) {
+        answer = MenuAction::AnswerSave;
     }
     ImGui::PopStyleColor(3);
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(130.f, 0.f))) {
+    if (ImGui::Button("Don't save", ImVec2(120.f, 0.f))) {
+        answer = MenuAction::AnswerDontSave;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(120.f, 0.f))) {
+        answer = MenuAction::AnswerCancel;
+    }
+    if (answer != MenuAction::None) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
-    return action;
+    return answer;
 }
 
 void MainScreen::drawMessage() {
@@ -139,7 +154,15 @@ void MainScreen::showMessage(std::string title, std::string text) {
     messageRequested = true;
 }
 
-void MainScreen::askNewProject() { newProjectRequested = true; }
+void MainScreen::askToSaveChanges(std::string fileName) {
+    saveQuestionFile      = std::move(fileName);
+    saveQuestionRequested = true;
+}
+
+void MainScreen::setUndoAvailable(bool canUndo, bool canRedo) {
+    undoAvailable = canUndo;
+    redoAvailable = canRedo;
+}
 
 bool MainScreen::isPopupOpen() {
     return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);

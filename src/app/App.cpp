@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -71,6 +72,8 @@ App::App()
     if (!ImGui::SFML::UpdateFontTexture()) {
         throw std::runtime_error("ImGui-SFML font texture creation failed");
     }
+    snapshotter.setIncludeSelection(false);   // 只是點選別的 Pattern 不算修改
+    history.reset(takeSnapshot());
     updateWindowTitle();
 }
 
@@ -94,42 +97,61 @@ int App::run() {
         engine.update(elapsed.asSeconds());   // 播放引擎：時間到了就播下一格
         pads.update(elapsed.asSeconds());     // 打擊墊燈慢慢變暗
 
-        MainScreen::FileAction action = screen.draw(ImGui::GetIO().DisplaySize, project, engine, pads);
-        if (action == MainScreen::FileAction::None) {
+        screen.setUndoAvailable(history.canUndo(), history.canRedo());
+        MainScreen::MenuAction action = screen.draw(ImGui::GetIO().DisplaySize, project, engine, pads);
+        if (action == MainScreen::MenuAction::None) {
             action = pendingAction;   // 快捷鍵要求的動作
         }
-        pendingAction = MainScreen::FileAction::None;
+        pendingAction = MainScreen::MenuAction::None;
+
+        // 拖曳滑桿、打字的途中不記，等放開 / 打完（沒有元件在使用中）才記成一步
+        if (historyCheckPending && !ImGui::IsAnyItemActive()) {
+            recordHistory();
+            historyCheckPending = false;
+        }
 
         window.clear(sf::Color(26, 26, 31));
         ImGui::SFML::Render(window);
         window.display();
 
-        // 畫面顯示完才處理檔案動作（開檔 / 存檔視窗會停住程式，等使用者選好）
-        handleFileAction(action);
+        // 畫面顯示完才處理動作（開檔 / 存檔視窗會停住程式，等使用者選好）
+        handleAction(action);
     }
     return 0;
 }
 
 void App::processEvents() {
-    using Key = sf::Keyboard::Key;
-    using FileAction = MainScreen::FileAction;
+    using Key        = sf::Keyboard::Key;
+    using MenuAction = MainScreen::MenuAction;
 
     while (const std::optional event = window.pollEvent()) {
         ImGui::SFML::ProcessEvent(window, *event);
 
+        // 點滑鼠、按鍵、捲動都可能改到東西：之後檢查要不要記一步復原
+        if (event->is<sf::Event::MouseButtonReleased>() || event->is<sf::Event::KeyPressed>() ||
+            event->is<sf::Event::KeyReleased>() || event->is<sf::Event::MouseWheelScrolled>() ||
+            event->is<sf::Event::TextEntered>()) {
+            historyCheckPending = true;
+        }
+
         if (event->is<sf::Event::Closed>()) {
-            window.close();
+            pendingAction = MenuAction::Quit;   // 按視窗右上角的 X：有沒存的修改要先問
         } else if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
             if (key->control) {
                 if (MainScreen::isPopupOpen()) {
-                    continue;   // 選單或對話框開著時不處理檔案快捷鍵
+                    continue;   // 選單或對話框開著時不處理快捷鍵
                 }
+                const bool typing = ImGui::GetIO().WantTextInput;   // 正在輸入框打字：Ctrl+Z 是復原文字
                 if (key->code == Key::N) {
-                    screen.askNewProject();
+                    pendingAction = MenuAction::NewProject;
                 } else if (key->code == Key::O) {
-                    pendingAction = FileAction::Open;
+                    pendingAction = MenuAction::Open;
                 } else if (key->code == Key::S) {
-                    pendingAction = key->shift ? FileAction::SaveAs : FileAction::Save;
+                    pendingAction = key->shift ? MenuAction::SaveAs : MenuAction::Save;
+                } else if (key->code == Key::Z && !typing) {
+                    pendingAction = key->shift ? MenuAction::Redo : MenuAction::Undo;
+                } else if (key->code == Key::Y && !typing) {
+                    pendingAction = MenuAction::Redo;
                 } else if (key->code == Key::R) {
                     pads.setRecording(!pads.isRecording());   // Ctrl+R：錄音開關
                 }
@@ -146,35 +168,90 @@ void App::processEvents() {
 
 // ---- 檔案動作 ---------------------------------------------------------------
 
-void App::handleFileAction(MainScreen::FileAction action) {
-    using FileAction = MainScreen::FileAction;
+void App::handleAction(MainScreen::MenuAction action) {
+    using MenuAction = MainScreen::MenuAction;
     switch (action) {
-        case FileAction::None:
+        case MenuAction::None:
             return;
-        case FileAction::NewProject:
-            newProject();
+        case MenuAction::NewProject:
+        case MenuAction::Open:
+        case MenuAction::Quit:
+            runAfterSaveQuestion(action);   // 這三個會丟掉目前的內容：沒存的話先問
             break;
-        case FileAction::Open:
-            openProject();
+        case MenuAction::Save:
+        case MenuAction::SaveAs:
+        case MenuAction::Undo:
+        case MenuAction::Redo:
+            performAction(action);
             break;
-        case FileAction::Save:
+        case MenuAction::AnswerSave:
             saveProject();
+            if (!history.isModified()) {   // 真的存好了（沒有在存檔視窗按取消）才繼續
+                performAction(deferredAction);
+            }
+            deferredAction = MenuAction::None;
             break;
-        case FileAction::SaveAs:
-            saveProjectAs();
+        case MenuAction::AnswerDontSave:
+            performAction(deferredAction);
+            deferredAction = MenuAction::None;
             break;
-        case FileAction::Quit:
-            window.close();
-            return;
+        case MenuAction::AnswerCancel:
+            deferredAction = MenuAction::None;
+            break;
     }
     // 對話框開著的那段時間不要算進播放時間，不然播放引擎會以為程式卡住很久
     frameClock.restart();
+}
+
+void App::runAfterSaveQuestion(MainScreen::MenuAction action) {
+    recordHistory();   // 先把最後一個修改記下來，才知道有沒有沒存的東西
+    if (!history.isModified()) {
+        performAction(action);
+        return;
+    }
+    deferredAction = action;
+    screen.askToSaveChanges(currentFile.empty() ? std::string("Untitled") : fileNameOf(currentFile));
+}
+
+void App::performAction(MainScreen::MenuAction action) {
+    using MenuAction = MainScreen::MenuAction;
+    switch (action) {
+        case MenuAction::NewProject:
+            newProject();
+            break;
+        case MenuAction::Open:
+            openProject();
+            break;
+        case MenuAction::Save:
+            saveProject();
+            break;
+        case MenuAction::SaveAs:
+            saveProjectAs();
+            break;
+        case MenuAction::Quit:
+            window.close();
+            break;
+        case MenuAction::Undo:
+            recordHistory();   // 還沒記下的修改先記，才不會被跳過
+            if (history.canUndo()) {
+                restoreSnapshot(history.undo());
+            }
+            break;
+        case MenuAction::Redo:
+            if (history.canRedo()) {
+                restoreSnapshot(history.redo());
+            }
+            break;
+        default:
+            break;
+    }
 }
 
 void App::newProject() {
     engine.stop();
     project = Project(samplesDir);   // engine 記住的是 project 這個變數的位址，換內容不影響
     currentFile.clear();
+    history.reset(takeSnapshot());
     updateWindowTitle();
 }
 
@@ -194,6 +271,7 @@ void App::openProject() {
         engine.stop();
         project     = std::move(loaded);
         currentFile = *path;
+        history.reset(takeSnapshot());
         updateWindowTitle();
 
         if (!missing.empty()) {
@@ -233,6 +311,8 @@ void App::saveProjectTo(const std::string& path) {
     try {
         exporter.saveToFile(project, path);
         currentFile = path;
+        recordHistory();
+        history.markSaved();
         updateWindowTitle();
     } catch (const ProjectFileError& e) {
         screen.showMessage("Could not save the project", e.what());
@@ -241,8 +321,37 @@ void App::saveProjectTo(const std::string& path) {
 
 void App::updateWindowTitle() {
     std::string title = kAppTitle;
-    if (!currentFile.empty()) {
-        title += " - " + fileNameOf(currentFile);
+    title += " - " + (currentFile.empty() ? std::string("Untitled") : fileNameOf(currentFile));
+    if (history.isModified()) {
+        title += " *";   // 有沒存的修改
     }
     window.setTitle(sf::String::fromUtf8(title.begin(), title.end()));   // 檔名有中文也能正確顯示
+}
+
+// ---- 復原 / 重做 ------------------------------------------------------------
+
+std::string App::takeSnapshot() const {
+    std::ostringstream out;
+    snapshotter.write(project, out);
+    return out.str();
+}
+
+void App::recordHistory() {
+    const bool wasModified = history.isModified();
+    if (history.record(takeSnapshot()) && wasModified != history.isModified()) {
+        updateWindowTitle();
+    }
+}
+
+void App::restoreSnapshot(const std::string& text) {
+    const int selected = project.getCurrentPatternIndex();
+    try {
+        std::istringstream in(text);
+        Project restored = snapshotter.read(in, samplesDir);
+        project          = std::move(restored);   // 播放可以繼續：engine 記住的是 project 這個變數
+        project.selectPattern(std::min(selected, project.getPatternCount() - 1));
+    } catch (const ProjectFileError& e) {
+        screen.showMessage("Could not undo", e.what());
+    }
+    updateWindowTitle();
 }

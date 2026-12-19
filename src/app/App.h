@@ -3,6 +3,7 @@
 #include "core/DrumPads.h"
 #include "core/PlaybackEngine.h"
 #include "core/Project.h"
+#include "core/UndoHistory.h"
 #include "export/JsonExporter.h"
 #include "gui/MainScreen.h"
 
@@ -20,9 +21,9 @@
 // 主迴圈每個畫面做的事：
 //   1. 處理事件（關視窗、空白鍵播放 / 停止、打擊墊按鍵、Ctrl+N / O / S / R 快捷鍵）
 //   2. 算出距離上一個畫面經過的時間 → 交給播放引擎 update()
-//   3. 用 ImGui 畫出整個畫面（MainScreen），拿到使用者在 File 選單選的動作
-//   4. 執行檔案動作（開檔 / 存檔視窗、JsonExporter）
-//   5. 顯示到視窗上
+//   3. 用 ImGui 畫出整個畫面（MainScreen），拿到使用者在選單選的動作
+//   4. 有輸入（點滑鼠、按鍵）的話，做一次快照記進 UndoHistory（復原 / 有沒有沒存的修改）
+//   5. 顯示到視窗上，再執行選單動作（開檔 / 存檔視窗、JsonExporter、復原 / 重做）
 //
 // 成員宣告的順序很重要：C++ 依照宣告順序建構、反過來的順序解構。
 // project 要用 samplesDir，engine 要記住 project 的位址，所以順序是 samplesDir → project → engine。
@@ -40,13 +41,20 @@ public:
 
 private:
     void processEvents();
-    void handleFileAction(MainScreen::FileAction action);
+    void handleAction(MainScreen::MenuAction action);
+    void runAfterSaveQuestion(MainScreen::MenuAction action);   // 有沒存的修改就先問
+    void performAction(MainScreen::MenuAction action);
     void newProject();
     void openProject();
     void saveProject();
     void saveProjectAs();
     void saveProjectTo(const std::string& path);
     void updateWindowTitle();
+
+    // ---- 復原 / 重做 -----------------------------------------------------------
+    std::string takeSnapshot() const;
+    void        recordHistory();                       // 內容有變就記成新的一步
+    void        restoreSnapshot(const std::string& text);
 
     sf::RenderWindow       window;
     std::string            samplesDir;
@@ -56,7 +64,11 @@ private:
     DrumPads               pads;
     JsonExporter           exporter;
     std::string            currentFile;   // 目前專案的檔案路徑（UTF-8）；還沒存過是空字串
+    JsonExporter           snapshotter;   // 做快照用（不含「選取哪個 Pattern」）
+    UndoHistory            history;
+    bool                   historyCheckPending = false;   // 有輸入，等編輯結束後檢查要不要記一步
     sf::Clock              frameClock;
-    MainScreen::FileAction pendingAction = MainScreen::FileAction::None;   // 快捷鍵要求的動作
-    bool                   imguiReady    = false;
+    MainScreen::MenuAction pendingAction  = MainScreen::MenuAction::None;   // 快捷鍵要求的動作
+    MainScreen::MenuAction deferredAction = MainScreen::MenuAction::None;   // 等「要存檔嗎？」回答後再做
+    bool                   imguiReady     = false;
 };

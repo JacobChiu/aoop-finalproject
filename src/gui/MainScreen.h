@@ -16,7 +16,7 @@
 // =============================================================================
 // MainScreen —— 主畫面的版面配置（負責人：組員 B 邱禹峰）
 //
-//   ┌ File ───────────────────────────────────────────────────────────────┐ ← 選單列
+//   ┌ File  Edit ─────────────────────────────────────────────────────────┐ ← 選單列
 //   ├──────────────────────── TopBar（頂部控制列）────────────────────────┤
 //   ├───────────────┬─────────────────────────────────────────────────────┤
 //   │ PatternList   │ ArrangementPanel（歌曲編曲列，組員 A）               │
@@ -27,33 +27,41 @@
 //   └───────────────┴─────────────────────────────────────────────────────┘
 //
 // 每個畫面都呼叫一次 draw()。這裡只用 ImGui，不碰 SFML 視窗和檔案：
-// 使用者在 File 選單選了什麼，draw() 就回傳對應的 FileAction，
-// 由 App 去叫出 Windows 存檔視窗、呼叫 JsonExporter。
+// 使用者在 File / Edit 選單選了什麼，draw() 就回傳對應的 MenuAction，
+// 由 App 去叫出 Windows 存檔視窗、呼叫 JsonExporter、復原 / 重做。
 // =============================================================================
 class MainScreen {
 public:
-    enum class FileAction {
+    // 使用者在選單、快捷鍵或對話框要求的動作；由 App 去執行（開檔視窗、存檔、復原……）
+    enum class MenuAction {
         None,
-        NewProject,   // 使用者已經在確認視窗按了「New project」
+        NewProject,
         Open,
         Save,
         SaveAs,
         Quit,
+        Undo,
+        Redo,
+        AnswerSave,       // 「要存檔嗎？」→ Save
+        AnswerDontSave,   // 「要存檔嗎？」→ Don't save
+        AnswerCancel,     // 「要存檔嗎？」→ Cancel
     };
 
-    // 畫出整個畫面，回傳這個畫面使用者要求的檔案動作（大部分時候是 None）
-    FileAction draw(const ImVec2& displaySize, Project& project, PlaybackEngine& engine, DrumPads& pads);
+    // 畫出整個畫面，回傳這個畫面使用者要求的動作（大部分時候是 None）
+    MenuAction draw(const ImVec2& displaySize, Project& project, PlaybackEngine& engine, DrumPads& pads);
 
     // 下一個畫面跳出訊息視窗（例如存檔失敗的原因）
     void showMessage(std::string title, std::string text);
-    // 下一個畫面跳出「要開新專案嗎？」確認視窗（給 Ctrl+N 用）
-    void askNewProject();
+    // 下一個畫面跳出「要存檔嗎？」（有沒存的修改時，開新專案 / 開檔 / 離開之前問）
+    void askToSaveChanges(std::string fileName);
+    // Edit 選單的 Undo / Redo 能不能按
+    void setUndoAvailable(bool canUndo, bool canRedo);
     // 目前有沒有開著的選單或對話框（開著的時候 App 不處理快捷鍵）
     static bool isPopupOpen();
 
 private:
-    FileAction drawMenuBar(float& menuBarHeight);
-    FileAction drawNewProjectConfirmation();
+    MenuAction drawMenuBar(float& menuBarHeight);
+    MenuAction drawSaveChangesQuestion();
     void       drawMessage();
 
     TopBar             topBar;
@@ -62,7 +70,10 @@ private:
     PadPanel           padPanel;
     PatternEditorPanel patternEditor;
 
-    bool        newProjectRequested = false;
+    bool        saveQuestionRequested = false;
+    std::string saveQuestionFile;
+    bool        undoAvailable = false;
+    bool        redoAvailable = false;
     bool        messageRequested    = false;
     std::string messageTitle;
     std::string messageText;
