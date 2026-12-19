@@ -4,6 +4,7 @@
 // 所以整個測試一瞬間就跑完，而且每次結果都一樣。
 // 時間都用 0.125、0.0625 這種二進位剛好表示得出來的數字，避免小數誤差。
 #include "core/Templates.h"
+#include "core/Kit.h"
 #include "core/Project.h"
 
 #include <sstream>
@@ -35,10 +36,11 @@ const std::string kSamples = std::string(DRUM_ASSETS_DIR) + "/samples";
 int countSteps(const InstrumentTrack& t) { return t.getActiveStepCount(); }
 
 void testEveryTemplateLoads() {
-    CHECK(templates::all().size() == 4);
+    CHECK(templates::all().size() >= 4);
     for (const templates::Template& t : templates::all()) {
+        CHECK(kit::findKit(kSamples, t.kitId) != nullptr);              // 指定的鼓組真的存在
         Project   project(kSamples);
-        const int index = templates::load(project, t.id, "808");
+        const int index = templates::load(project, t.id);
         CHECK(index == 1);                                            // 新的 Pattern 放在最後
         CHECK(project.getCurrentPatternIndex() == 1);                 // 而且被選取
         CHECK(project.getPattern(1).getName() == t.name);
@@ -48,14 +50,21 @@ void testEveryTemplateLoads() {
         CHECK(p.getTrackCount() >= 3);
         for (const InstrumentTrack& track : p) {
             CHECK(track.hasSample());                                 // 每條音軌都有聲音
-            CHECK(countSteps(track) > 0);
+            CHECK(countSteps(track) > 0);                             // 鼓有格子、旋律有音符
+            if (!track.isMelody()) {
+                // 鼓的聲音來自範本的鼓組（沒有的才借 808 / 原聲鼓）
+                const kit::Sound* own = kit::findKit(kSamples, t.kitId)->find(kit::roleOfTrack(track, kSamples));
+                if (own != nullptr) {
+                    CHECK(track.getWavFilePath() == kSamples + "/" + own->relativePath);
+                }
+            }
         }
     }
 }
 
 void testDetails() {
     Project project(kSamples);
-    templates::load(project, "house", "909");
+    templates::load(project, "house", "909");   // 指定用 909
     const Pattern& house = project.getPattern(1);
     CHECK(house.getTrack(0).getTrackName() == "Kick");
     CHECK(house.getTrack(0).getWavFilePath() == kSamples + "/kits/909/kick.wav");
@@ -79,12 +88,32 @@ void testDetails() {
     CHECK(project.getPatternCount() == 4);
 }
 
+void testMelodyLines() {
+    Project project(kSamples);
+    templates::load(project, "trap");   // 自己的鼓組 + 808 低音
+    const Pattern& trap = project.getPattern(1);
+    const InstrumentTrack& bass = trap.getTrack(trap.getTrackCount() - 1);
+    CHECK(bass.isMelody());
+    CHECK(bass.getTrackName() == "808 Bass");
+    CHECK(bass.getNotes().size() == 4);
+    // 音符的音高要對：第一個 C2 = MIDI 36、最後一個 G1 = 31（放不下就換八度）
+    int lowest = 127, highest = 0;
+    for (const Note& n : bass.getNotes()) {
+        lowest  = std::min(lowest, bass.rowToMidi(n.row));
+        highest = std::max(highest, bass.rowToMidi(n.row));
+    }
+    CHECK(lowest == 31 && highest == 39);
+    CHECK(bass.getNotes()[0].step == 0 && bass.getNotes()[0].length == 6);
+    CHECK(trap.getTrack(0).getWavFilePath() == kSamples + "/kits/trap/kick.wav");   // 範本自己的鼓組
+}
+
 }  // namespace
 
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"Every template loads", testEveryTemplateLoads},
         {"Template details", testDetails},
+        {"Template melody lines", testMelodyLines},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

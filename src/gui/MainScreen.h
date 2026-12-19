@@ -65,7 +65,8 @@ private:
     MenuAction drawMenuBar(float& menuBarHeight, Project& project, const PlaybackEngine& engine);
     void       drawKitMenu(Project& project, const PlaybackEngine& engine);
     void       drawTemplateMenu(Project& project);
-    std::string lastKit = "808";   // 上一次選的鼓組（選單打勾、風格範本用它的聲音）
+    std::string lastKit = "808";   // 上一次選的鼓組（風格範本不用自己的鼓組時，用它的聲音）
+    bool        templateOwnKit = true;   // 風格範本用每個風格自己的鼓組
     MenuAction drawSaveChangesQuestion();
     void       drawMessage();
 

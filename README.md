@@ -94,7 +94,7 @@ src/core/
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
 ├─ Kit.h/.cpp              [B] 內建鼓組：讀每套鼓組的 kit.json、16 種角色、依音檔認出音軌的角色
 ├─ Instruments.h/.cpp      [B] 內建旋律樂器：讀 instruments.json（名稱、分類、音高、GM 音色）
-├─ Templates.h/.cpp        [B] 風格範本：House / Boom bap / Trap / Reggaeton
+├─ Templates.h/.cpp        [B] 風格範本：節奏 + 該風格的鼓組 + 旋律音軌（808 低音、和弦…）
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 └─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
 src/main.cpp               [B] 程式進入點：建立 App 並執行
@@ -250,7 +250,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
-| **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow），並設定該風格的 BPM 和 Swing。用目前的鼓組，原本的 Pattern 不會被動到 |
+| **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow），並設定該風格的 BPM 和 Swing。每個風格用自己的鼓組（Boom bap = SP-1200 風格、Trap = Trap 鼓組…，選單右邊有寫），取消勾選「用每個風格自己的鼓組」就用上一次選的鼓組。有些範本附旋律音軌（Trap 的 808 低音）。原本的 Pattern 不會被動到 |
 | **內建鼓組** | 「鼓組」選單 | 選一套鼓組，目前的 Pattern 就變成那台鼓機的完整組成（例如 808 的 15 個聲音），打擊墊 1 = Kick。有音符的音軌一定保留；自己匯入的音色不會被動到；Open Hat 自動和 Hi-Hat 互切 |
 
 ### 這些功能怎麼做的

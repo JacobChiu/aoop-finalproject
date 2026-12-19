@@ -188,19 +188,28 @@ void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
     ImGui::EndMenu();
 }
 
-// 風格範本選單：一鍵新增一個寫好經典節奏的 Pattern（用上一次選的鼓組），播放中也可以用
+// 風格範本選單：一鍵新增一個寫好經典節奏的 Pattern，播放中也可以用。
+// 預設用每個風格自己的鼓組（右邊有寫）；取消勾選就用上一次選的鼓組
 void MainScreen::drawTemplateMenu(Project& project) {
     if (!ImGui::BeginMenu(tr("Templates"))) {
         return;
     }
-    const kit::KitInfo* current = kit::findKit(project.getSamplesDir(), lastKit);
-    ImGui::TextColored(theme::kMutedText, tr("Adds a new pattern with the %s kit:"),
-                       current != nullptr ? current->name.c_str() : lastKit.c_str());
+    const std::string& dir     = project.getSamplesDir();
+    auto               kitName = [&dir](const std::string& id) {
+        const kit::KitInfo* info = kit::findKit(dir, id);
+        return info != nullptr ? info->name : id;
+    };
+    ImGui::MenuItem(tr("Use each style's own kit"), nullptr, &templateOwnKit);
+    if (!templateOwnKit) {
+        ImGui::TextColored(theme::kMutedText, tr("Adds a new pattern with the %s kit:"), kitName(lastKit).c_str());
+    }
+    ImGui::Separator();
     for (const templates::Template& t : templates::all()) {
         char label[64];
         std::snprintf(label, sizeof(label), "%s  (%d BPM)", t.name, t.bpm);
-        if (ImGui::MenuItem(label)) {
-            templates::load(project, t.id, lastKit);
+        const std::string detail = templateOwnKit ? kitName(t.kitId) : std::string();
+        if (ImGui::MenuItem(label, detail.c_str())) {
+            templates::load(project, t.id, templateOwnKit ? std::string() : lastKit);
         }
         ImGui::SetItemTooltip("%s", tr(t.description));
     }
