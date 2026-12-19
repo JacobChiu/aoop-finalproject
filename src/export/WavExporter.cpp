@@ -135,7 +135,9 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                         hit.buffer = buffer;
                         hit.start  = at(bar, s);
                         hit.gain   = volume * static_cast<float>(step.getVelocity()) / Step::kMaxVelocity;
-                        hit.choke  = static_cast<long>(patternIndex) * 1000 + t;
+                        // choke：同一條音軌一定互切；有 choke group 時，同一組的音軌也互切
+                        const int group = track.getChokeGroup();
+                        hit.choke = static_cast<long>(patternIndex) * 1000 + (group > 0 ? 500 + group : t);
                         applyTrackSound(hit, track);
                         hits.push_back(hit);
                     }

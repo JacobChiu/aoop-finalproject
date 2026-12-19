@@ -60,6 +60,7 @@ DrumPads::HitResult DrumPads::hit(int pad, Project& project, const PlaybackEngin
         }
     }
     track.preview();
+    pattern.chokeOthers(result.track);   // 打擊墊也照 choke 規則：敲 closed hat 會切掉 open hat
     result.soundedNow = true;
     return result;
 }

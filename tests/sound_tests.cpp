@@ -157,6 +157,37 @@ void testSavedAndCopied() {
     CHECK(untouched.getTune() == 0 && untouched.getDecay() == 100 && untouched.getPan() == 0);
 }
 
+void testChoke() {
+    Project  project(kSamples);
+    Pattern& p    = project.getPattern(0);   // Kick, Snare, Hi-Hat, Clap
+    InstrumentTrack& open = p.addTrack("Open Hat");
+    CHECK(open.loadWavFile(kSamples + "/clap.wav"));   // 用比較長的聲音當 open hat
+    CHECK(p.chokeTargets(2).empty());                 // 還沒分組：誰都不切
+    p.getTrack(2).setChokeGroup(1);
+    open.setChokeGroup(1);
+    CHECK(p.chokeTargets(2) == std::vector<int>{4});
+    CHECK(p.chokeTargets(4) == std::vector<int>{2});
+    CHECK(p.chokeTargets(0).empty());
+
+    // WAV：open hat 在第 1 格、closed hat 在第 2 格 → open 在 0.125 秒被切掉
+    open.setVolume(100.f);
+    open.setStepActive(0, true);
+    p.getTrack(2).setStepActive(1, true);
+    p.getTrack(2).setVolume(0.f);   // closed hat 本身無聲，剩下的就只看 open hat 有沒有被切
+    const std::vector<std::int16_t> pcm = WavExporter().render(project);
+    const auto cut = static_cast<std::size_t>(std::llround(0.125 * kRate));
+    bool before = false, after = true;
+    for (std::size_t f = 0; f < cut; ++f) before = before || left(pcm, f) != 0;
+    for (std::size_t f = cut + 1; f < cut + 3000; ++f) after = after && left(pcm, f) == 0;
+    CHECK(before && after);
+
+    open.setChokeGroup(0);           // 不同組：open hat 繼續響
+    const std::vector<std::int16_t> free = WavExporter().render(project);
+    bool rings = false;
+    for (std::size_t f = cut + 1; f < cut + 3000; ++f) rings = rings || left(free, f) != 0;
+    CHECK(rings);
+}
+
 }  // namespace
 
 int main() {
@@ -167,6 +198,7 @@ int main() {
         {"Pan in WAV export", testPanInWav},
         {"Decay in WAV export", testDecayInWav},
         {"Saved, loaded and copied", testSavedAndCopied},
+        {"Choke groups", testChoke},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

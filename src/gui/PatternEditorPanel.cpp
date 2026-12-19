@@ -348,6 +348,22 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         if (track.isMelody() && ImGui::MenuItem(tr("Notes"))) {
             openPianoRoll(pattern, index);
         }
+        // Choke group（組員 B 加的）：同一組的音軌互相切斷，例如 Closed Hat 切掉 Open Hat
+        if (!track.isMelody() && ImGui::BeginMenu(tr("Choke group"))) {
+            if (ImGui::MenuItem(tr("None"), nullptr, track.getChokeGroup() == 0)) {
+                track.setChokeGroup(0);
+            }
+            for (int group = 1; group <= InstrumentTrack::kChokeGroups; ++group) {
+                char label[32];
+                std::snprintf(label, sizeof(label), tr("Group %d"), group);
+                if (ImGui::MenuItem(label, nullptr, track.getChokeGroup() == group)) {
+                    track.setChokeGroup(group);
+                }
+            }
+            ImGui::Separator();
+            ImGui::TextColored(theme::kMutedText, "%s", tr("Tracks in the same group cut each other off,\nlike a closed hi-hat cutting an open one."));
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem(tr("Move up"), nullptr, false, !locked && index > 0)) {
             pendingMoveFrom = index;

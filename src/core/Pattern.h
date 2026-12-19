@@ -61,6 +61,11 @@ public:
     // 播放、MIDI / WAV 匯出都用同一個規則。index 超出範圍丟 std::out_of_range
     bool isTrackAudible(int index) const;
 
+    // Choke（組員 B）：第 index 條音軌發聲時，要切掉哪些音軌（同一個 choke group 的其他音軌）。
+    // 經典用法：Closed Hat 和 Open Hat 設成同一組，打 closed 時正在響的 open 會被切掉
+    std::vector<int> chokeTargets(int index) const;
+    void             chokeOthers(int index);   // 真的把它們停掉
+
     // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
     static void setRandomSeed(unsigned int seed);
     void stopAll();

@@ -100,9 +100,32 @@ int Pattern::playStep(int step) {
         }
         if (track.playStep(step)) {
             ++sounded;
+            if (!track.isMelody()) {
+                chokeOthers(i);   // 同一組的其他音軌被切掉（同一格裡後面的音軌會再響起來：最後一個贏）
+            }
         }
     }
     return sounded;
+}
+
+std::vector<int> Pattern::chokeTargets(int index) const {
+    const int        group = getTrack(index).getChokeGroup();
+    std::vector<int> targets;
+    if (group == 0) {
+        return targets;
+    }
+    for (int i = 0; i < getTrackCount(); ++i) {
+        if (i != index && getTrack(i).getChokeGroup() == group) {
+            targets.push_back(i);
+        }
+    }
+    return targets;
+}
+
+void Pattern::chokeOthers(int index) {
+    for (int target : chokeTargets(index)) {
+        tracks[static_cast<std::size_t>(target)].stop();
+    }
 }
 
 void Pattern::updateVoices(double deltaSeconds) {
