@@ -3,6 +3,7 @@
 #include "core/Lang.h"
 
 #include "gui/Theme.h"
+#include "gui/Widgets.h"
 
 #include <algorithm>
 #include <string>
@@ -14,11 +15,7 @@ constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoResize | ImGuiWindow
                                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                                          ImGuiWindowFlags_NoBringToFrontOnFocus;
 constexpr int   kColumns   = 4;
-constexpr float kPadHeight = 44.f;
-
-ImVec4 mix(const ImVec4& a, const ImVec4& b, float t) {
-    return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, 1.f);
-}
+constexpr float kPadHeight = 46.f;
 
 }  // namespace
 
@@ -27,67 +24,90 @@ float PadPanel::preferredHeight() {
     const float       titleBar = ImGui::GetFontSize() + style.FramePadding.y * 2.f;
     const int         rows     = DrumPads::kPadCount / kColumns;
     return titleBar + style.WindowPadding.y * 2.f + ImGui::GetFrameHeightWithSpacing() +
-           rows * kPadHeight + (rows - 1) * style.ItemSpacing.y + 2.f;
+           rows * kPadHeight + (rows - 1) * 6.f + 4.f;
 }
 
 void PadPanel::draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Project& project,
                     const PlaybackEngine& engine) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin(tr("Pads"), nullptr, kFixedPanel);
+    ImGui::Begin(tr("Pads"), nullptr, kFixedPanel | widgets::kHeaderlessPanel);
+    widgets::panelHeader(tr("Pads"), theme::kAccent, pads.isRecording() ? tr("Rec ON") : tr("keys 1-4 Q-R A-F Z-V"),
+                         pads.isRecording() ? theme::kStopButton : ImVec4(0.f, 0.f, 0.f, 0.f));
 
-    // ---- Rec 開關 -------------------------------------------------------------
+    // ---- Rec 開關：紅色圓點，錄音中亮起來 -------------------------------------------
+    // 和上方的「節拍器」同一種開關：鍵帽 + LED
     const bool recording = pads.isRecording();
-    theme::pushButtonColors(recording ? theme::kStopButton : ImGui::GetStyleColorVec4(ImGuiCol_Button));
-    if (ImGui::Button(recording ? tr("Rec ON") : tr("Rec"), ImVec2(80.f, 0.f))) {
+    if (widgets::ledToggle(tr("Rec"), recording, theme::kStopButton, ImVec2(-1.f, 0.f))) {
         pads.setRecording(!recording);
     }
-    ImGui::PopStyleColor(3);
     ImGui::SetItemTooltip("%s", tr("Ctrl+R. While playing, pad hits are written into the playing pattern,\non the nearest step."));
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(theme::kMutedText, "%s", tr("keys 1-4 Q-R A-F Z-V"));
 
-    // ---- 4×4 打擊墊 ------------------------------------------------------------
+    // ---- 4×4 打擊墊：每個墊子用它那條音軌的顏色（和編輯畫面一樣） -----------------------------
     const bool       playing = engine.isPlaying();
     const int        patternIndex = playing ? engine.getPlayingPatternIndex() : project.getCurrentPatternIndex();
     Pattern&         pattern = project.getPattern(patternIndex);
     const std::vector<int> tracks = DrumPads::drumTracks(pattern);
 
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float spacing = 6.f;
     const float width   = (ImGui::GetContentRegionAvail().x - spacing * (kColumns - 1)) / kColumns;
     ImDrawList* draw    = ImGui::GetWindowDrawList();
+    ImFont*     small   = theme::smallFont();
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, spacing));
 
     for (int pad = 0; pad < DrumPads::kPadCount; ++pad) {
         if (pad % kColumns != 0) {
             ImGui::SameLine();
         }
-        const bool  hasTrack = pad < static_cast<int>(tracks.size());
+        const bool hasTrack = pad < static_cast<int>(tracks.size());
         // 跟著拍子亮：播放中，這個打擊墊的音軌在目前這一格是打開的
         const bool  onBeat = hasTrack && playing &&
                             pattern.getTrack(tracks[pad]).isStepActive(engine.getCurrentStep());
         const float glow   = std::max(pads.getFlash(pad), onBeat ? 0.45f : 0.f);
-        const ImVec4 base  = hasTrack ? theme::kStepOffBeat : theme::kStepOff;
-        const ImVec4 color = mix(base, theme::kAccent, glow);
+        const ImVec4 color = hasTrack ? theme::trackColor(tracks[pad]) : theme::kStepOff;
 
         ImGui::PushID(pad);
-        ImGui::PushStyleColor(ImGuiCol_Button, color);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, mix(color, ImVec4(1.f, 1.f, 1.f, 1.f), 0.12f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::kAccent);
         ImGui::BeginDisabled(!hasTrack);
-        const std::string name = hasTrack ? pattern.getTrack(tracks[pad]).getTrackName() : std::string();
-        if (ImGui::Button(("\n" + name + "##pad").c_str(), ImVec2(width, kPadHeight))) {
+        const bool hit = ImGui::InvisibleButton("##pad", ImVec2(width, kPadHeight));
+        const bool hovered = ImGui::IsItemHovered();
+        ImGui::EndDisabled();
+        if (hit) {
             pads.hit(pad, project, engine);
         }
-        ImGui::EndDisabled();
-        ImGui::PopStyleColor(3);
 
-        // 左上角的按鍵字母
+        // 墊子本體：平常是暗暗的音軌顏色 + 一圈音軌顏色的框，敲下去 / 跟著拍子亮起來
+        // （顏色、圓角、反光都和步進格子用同一組設定）
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        ImVec4 body = hasTrack ? theme::mix(theme::kStepOff, color, 0.22f + 0.78f * glow) : theme::kStepOff;
+        if (hovered && hasTrack) {
+            body = theme::lighten(body, 0.05f);
+        }
+        draw->AddRectFilled(min, max, theme::u32(body), theme::kRadius);
+        if (glow > 0.f) {   // 亮的時候：上半部反光（和格子一樣）+ 外面一圈光
+            const ImU32 shine = theme::u32(ImVec4(1.f, 1.f, 1.f, 0.18f * glow));
+            const ImU32 clear = theme::u32(ImVec4(1.f, 1.f, 1.f, 0.f));
+            draw->AddRectFilledMultiColor(ImVec2(min.x + 2.f, min.y + 2.f), ImVec2(max.x - 2.f, (min.y + max.y) * 0.5f),
+                                          shine, shine, clear, clear);
+            draw->AddRect(ImVec2(min.x - 2.f, min.y - 2.f), ImVec2(max.x + 2.f, max.y + 2.f),
+                          theme::u32(theme::withAlpha(color, 0.45f * glow)), theme::kRadius + 2.f, 0, 2.f);
+        }
+        draw->AddRect(min, max, theme::u32(theme::withAlpha(color, hasTrack ? 0.55f : 0.f)), theme::kRadius, 0, 1.f);
+
+        // 左上角按鍵字母、左下角音軌名稱
         const char key[2] = {DrumPads::keyForPad(pad), '\0'};
-        const ImVec2 corner = ImGui::GetItemRectMin();
-        draw->AddText(ImVec2(corner.x + 5.f, corner.y + 3.f), ImGui::GetColorU32(theme::kMutedText), key);
+        const ImVec4 label = glow > 0.5f ? ImVec4(0.06f, 0.06f, 0.07f, 1.f) : theme::kMutedText;
+        draw->AddText(small, small->FontSize, ImVec2(min.x + 6.f, min.y + 4.f), theme::u32(label), key);
+        if (hasTrack) {
+            const std::string& name = pattern.getTrack(tracks[pad]).getTrackName();
+            ImGui::PushClipRect(min, ImVec2(max.x - 4.f, max.y), true);
+            draw->AddText(small, small->FontSize, ImVec2(min.x + 6.f, max.y - small->FontSize - 5.f),
+                          theme::u32(glow > 0.5f ? label : theme::kText), name.c_str());
+            ImGui::PopClipRect();
+        }
         ImGui::PopID();
     }
+    ImGui::PopStyleVar();
 
     ImGui::End();
 }

@@ -3,9 +3,11 @@
 #include "core/Lang.h"
 
 #include "gui/Theme.h"
+#include "gui/Widgets.h"
 
 #include <misc/cpp/imgui_stdlib.h>   // ImGui::InputText 直接編輯 std::string
 
+#include <cstdio>
 #include <string>
 
 namespace {
@@ -37,7 +39,8 @@ void PatternListPanel::draw(const ImVec2& pos, const ImVec2& size, Project& proj
                             const PlaybackEngine& engine) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin(tr("Patterns"), nullptr, kFixedPanel);
+    ImGui::Begin(tr("Patterns"), nullptr, kFixedPanel | widgets::kHeaderlessPanel);
+    widgets::panelHeader(tr("Patterns"), theme::kAccent);
 
     drawToolbar(project);
     drawList(project, engine);
@@ -52,18 +55,18 @@ void PatternListPanel::drawToolbar(Project& project) {
     const int count   = project.getPatternCount();
 
     float w = buttonWidth(3);
-    if (ImGui::Button(tr("New"), ImVec2(w, 0.f))) {
+    if (widgets::button(tr("New"), ImVec2(w, 0.f), widgets::ButtonKind::Normal, widgets::Icon::Plus)) {
         project.addPattern();
     }
     ImGui::SetItemTooltip("%s", tr("Add a pattern with the default drum kit"));
     ImGui::SameLine();
-    if (ImGui::Button(tr("Copy"), ImVec2(w, 0.f))) {
+    if (widgets::button(tr("Copy"), ImVec2(w, 0.f), widgets::ButtonKind::Normal, widgets::Icon::Copy)) {
         project.duplicatePattern(current);
     }
     ImGui::SetItemTooltip("%s", tr("Duplicate the selected pattern (steps, sounds and volumes)"));
     ImGui::SameLine();
     ImGui::BeginDisabled(count <= 1);   // 至少要留一個
-    if (ImGui::Button(tr("Delete"), ImVec2(w, 0.f))) {
+    if (widgets::button(tr("Delete"), ImVec2(w, 0.f), widgets::ButtonKind::Danger, widgets::Icon::Trash)) {
         pendingDeleteIndex = current;
         ImGui::OpenPopup(tr(kDeletePopup));
     }
@@ -71,13 +74,13 @@ void PatternListPanel::drawToolbar(Project& project) {
 
     w = buttonWidth(2);
     ImGui::BeginDisabled(current <= 0);
-    if (ImGui::Button(tr("Move up"), ImVec2(w, 0.f))) {
+    if (widgets::button(tr("Move up"), ImVec2(w, 0.f), widgets::ButtonKind::Normal, widgets::Icon::Up)) {
         project.movePattern(current, current - 1);
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(current >= count - 1);
-    if (ImGui::Button(tr("Move down"), ImVec2(w, 0.f))) {
+    if (widgets::button(tr("Move down"), ImVec2(w, 0.f), widgets::ButtonKind::Normal, widgets::Icon::Down)) {
         project.movePattern(current, current + 1);
     }
     ImGui::EndDisabled();
@@ -101,14 +104,24 @@ void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) 
         if (ImGui::Selectable(label.c_str(), selected)) {
             project.selectPattern(i);
         }
+        // 名字前面：這個 Pattern 的顏色（和歌曲列一樣）；正在播放時變成三角形
+        const ImVec2 min   = ImGui::GetItemRectMin();
+        const float  h     = ImGui::GetItemRectSize().y;
+        const float  x     = min.x + 4.f;
+        const float  y     = min.y + h * 0.5f;
+        const ImU32  color = theme::u32(theme::patternColor(i));
         if (playing) {
-            const ImVec2 min = ImGui::GetItemRectMin();
-            const float  h   = ImGui::GetItemRectSize().y;
-            const float  x   = min.x + 4.f;
-            const float  y   = min.y + h * 0.5f;
-            draw->AddTriangleFilled(ImVec2(x, y - 5.f), ImVec2(x, y + 5.f), ImVec2(x + 9.f, y),
-                                    ImGui::GetColorU32(theme::kAccent));
+            draw->AddTriangleFilled(ImVec2(x, y - 6.f), ImVec2(x, y + 6.f), ImVec2(x + 11.f, y), color);
+        } else {
+            draw->AddRectFilled(ImVec2(x, y - 5.f), ImVec2(x + 10.f, y + 5.f), color, 2.f);
         }
+        // 右邊：這個 Pattern 打開了幾格
+        char count[16];
+        std::snprintf(count, sizeof(count), "%d", countActiveSteps(pattern));
+        ImFont* small = theme::smallFont();
+        const float w = small->CalcTextSizeA(small->FontSize, FLT_MAX, 0.f, count).x;
+        draw->AddText(small, small->FontSize, ImVec2(ImGui::GetItemRectMax().x - w - 6.f, y - small->FontSize * 0.5f),
+                      theme::u32(theme::kMutedText), count);
         ImGui::PopID();
     }
 
@@ -118,7 +131,8 @@ void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) 
 void PatternListPanel::drawSelectedDetails(Project& project) {
     Pattern& current = project.getCurrentPattern();
 
-    ImGui::SeparatorText(tr("Selected pattern"));
+    ImGui::Spacing();
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Selected pattern"));   // 和其他面板一樣的灰色小標題
     std::string name = current.getName();
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::InputText("##name", &name)) {
@@ -146,11 +160,9 @@ void PatternListPanel::drawDeleteConfirmation(Project& project) {
     }
     ImGui::Spacing();
 
-    theme::pushButtonColors(theme::kStopButton);
-    const bool confirmed = ImGui::Button(tr("Delete"), ImVec2(110.f, 0.f));
-    ImGui::PopStyleColor(3);
+    const bool confirmed = widgets::button(tr("Delete"), ImVec2(110.f, 0.f), widgets::ButtonKind::Danger, widgets::Icon::Trash);
     ImGui::SameLine();
-    const bool cancelled = ImGui::Button(tr("Cancel"), ImVec2(110.f, 0.f));
+    const bool cancelled = widgets::button(tr("Cancel"), ImVec2(110.f, 0.f));
 
     if (confirmed && valid) {
         project.removePattern(pendingDeleteIndex);

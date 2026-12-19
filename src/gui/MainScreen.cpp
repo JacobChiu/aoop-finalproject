@@ -3,6 +3,7 @@
 #include "core/Lang.h"
 
 #include "gui/Theme.h"
+#include "gui/Widgets.h"
 
 #include <utility>
 
@@ -129,17 +130,15 @@ MainScreen::MenuAction MainScreen::drawSaveChangesQuestion() {
     ImGui::Spacing();
 
     MenuAction answer = MenuAction::None;
-    theme::pushButtonColors(theme::kPlayButton);
-    if (ImGui::Button(tr("Save"), ImVec2(120.f, 0.f))) {
+    if (widgets::button(tr("Save"), ImVec2(120.f, 0.f), widgets::ButtonKind::Primary)) {
         answer = MenuAction::AnswerSave;
     }
-    ImGui::PopStyleColor(3);
     ImGui::SameLine();
-    if (ImGui::Button(tr("Don't save"), ImVec2(120.f, 0.f))) {
+    if (widgets::button(tr("Don't save"), ImVec2(120.f, 0.f), widgets::ButtonKind::Danger)) {
         answer = MenuAction::AnswerDontSave;
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("Cancel"), ImVec2(120.f, 0.f))) {
+    if (widgets::button(tr("Cancel"), ImVec2(120.f, 0.f), widgets::ButtonKind::Normal)) {
         answer = MenuAction::AnswerCancel;
     }
     if (answer != MenuAction::None) {
@@ -165,7 +164,7 @@ void MainScreen::drawMessage() {
     ImGui::TextUnformatted(messageText.c_str());
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
-    if (ImGui::Button(tr("OK"), ImVec2(120.f, 0.f))) {
+    if (widgets::button(tr("OK"), ImVec2(120.f, 0.f), widgets::ButtonKind::Primary)) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
