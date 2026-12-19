@@ -8,14 +8,14 @@ C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0 · nlohmann/json 3.12
 
 一台照真正鼓機（Roland TR、Akai MPC、Elektron）設計的 16 步進鼓機：做節奏、寫旋律、編成一首歌、匯出。
 
-| 做節奏 | 寫旋律、編曲 | 現場演奏 | 存檔與匯出 |
-|---|---|---|---|
-| 16 格步進、力度 | 旋律音軌 + 鋼琴捲軸 | 4×4 鍵盤打擊墊 | 專案檔 .json |
-| Swing | 多個 Pattern、複製 | 即時錄音（自動對齊） | 匯出 MIDI (.mid) |
-| 機率格 | 歌曲（Song）編排 | Mute / Solo | 匯出音檔 (.wav) |
-| Euclidean 節奏產生器 | 循環 / 全部 / 歌曲三種播放 | 節拍器、Tap tempo | 復原 / 重做、未存檔提醒 |
+| 做節奏 | 聲音 | 寫旋律、編曲 | 現場演奏 | 存檔與匯出 |
+|---|---|---|---|---|
+| 16 格步進、力度 | 內建 808 / 909 / Lo-fi 鼓組 | 旋律音軌 + 鋼琴捲軸 | 4×4 鍵盤打擊墊 | 專案檔 .json |
+| Swing | 每軌 Tune / Decay / Pan 旋鈕 | 多個 Pattern、複製 | 即時錄音（自動對齊） | 匯出 MIDI (.mid) |
+| 機率格、Ratchet 連打 | Choke（hi-hat 互切） | 歌曲（Song）編排 | Mute / Solo | 匯出音檔 (.wav) |
+| Euclidean 節奏產生器 | 匯入自己的 .wav | 循環 / 全部 / 歌曲三種播放 | 節拍器、Tap tempo | 復原 / 重做、未存檔提醒 |
 
-介面預設中文，可切換英文。
+介面預設中文，可切換英文；外觀參考 Roland TR-808 / TR-8S、Akai MPC、Elektron、Maschine 設計（見下方「介面設計」）。
 
 **文件**
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 分層、UML 類別圖、播放流程、用到的物件導向觀念
@@ -51,7 +51,7 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 14 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 1,850 個檢查。
+共有 16 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 1,970 個檢查。
 Build 完之後在 VS Code 終端機（PowerShell）可以一行全部跑完，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
@@ -92,19 +92,21 @@ src/core/
 ├─ Metronome.h/.cpp        [B] 節拍器：每拍一聲，第 1 拍重音
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
+├─ Kit.h/.cpp              [B] 內建鼓組：依音軌名稱換聲音、補上鼓組其他聲音
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 └─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
 src/main.cpp               [B] 程式進入點：建立 App 並執行
 src/app/
 └─ App.h/.cpp              [B] SFML 視窗 + 主迴圈：事件（空白鍵播放）、呼叫播放引擎、畫畫面
 src/gui/                   （只用 ImGui，不碰 SFML）
-├─ Theme.h/.cpp            [B] 共用顏色、尺寸、字型
+├─ Theme.h/.cpp            [B] 設計系統：一組 8 色、808 四色、三種圓角、字型
+├─ Widgets.h/.cpp          [B] 鼓機外觀的元件：鍵帽按鈕、LED 開關、旋鈕、步進格子、LCD、面板標題
 ├─ MainScreen.h/.cpp       [B] 主畫面版面：上方控制列 + 左邊 Pattern 列表 + 右邊編輯區
-├─ TopBar.h/.cpp           [B] 頂部控制列：播放 / 停止、BPM、模式、播放位置
+├─ TopBar.h/.cpp           [B] 頂部控制列：播放鍵、LCD、BPM / Swing 旋鈕、TAP、節拍器、播放模式
 ├─ PatternListPanel.h/.cpp [B] 所有 Pattern：列表、新增、複製、刪除、排序、改名
 ├─ ArrangementPanel.h/.cpp [A] 編曲列：排列 Pattern 成一首歌（拖曳、右鍵刪除）
 ├─ PadPanel.h/.cpp         [B] 左下角 4×4 打擊墊 + Rec 錄音開關
-└─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面：改名、匯入 .wav、音量、16 格 + 力度、新增 / 刪除 / 移動音軌
+└─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面：音軌、旋鈕、16 格 + 力度 / 機率 / 連打、新增 / 刪除 / 移動音軌
 src/export/
 ├─ Exporter.h/.cpp         [B] 抽象類別：「把 Project 寫成某種檔案格式」的共同介面
 ├─ JsonExporter.h/.cpp     [B] 繼承 Exporter：存成 .json，也能讀回來
@@ -127,8 +129,12 @@ tests/lang_tests.cpp       [B] Lang 單元測試
 tests/tempo_tests.cpp      [B] Metronome / TapTempo / Swing 單元測試
 tests/midi_tests.cpp       [B] MidiExporter 單元測試（用小小的 MIDI 讀取器讀回來比對每個音符）
 tests/wav_tests.cpp        [B] WavExporter 單元測試（和原本的音檔一個取樣點一個取樣點比對）
+tests/sound_tests.cpp      [B] Tune / Decay / Pan / Choke / Ratchet 單元測試（WAV 逐個取樣點比對）
+tests/kit_tests.cpp        [B] 內建鼓組單元測試
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
+assets/samples/kits/       內建鼓組 808 / 909 / lofi（kick、snare、closed_hat、open_hat、clap、tom）
+tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新產生）
 ```
 
 ### 分工
@@ -145,19 +151,22 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 ## 主程式畫面（DrumMachine）
 
 ```
-┌ 檔案  編輯  語言 Language ───────────────────────────────────────────────────────────────────┐
-├ [播放] BPM [==|==] 120 [Tap] [節拍器] Swing [|==] 50%  (•)循環 Pattern ( )全部播放 ( )歌曲  ▮▯▯▯ ▯▯▯▯ … ┤
-├ Pattern 列表 ────────────┬ 歌曲 ─────────────────────────────────────────────────────────────────┤
-│ [新增] [複製] [刪除]      │ [1][1][Chorus][1]                                      [+ 加入小節]   │
-│ [上移] [下移]             ├ Pattern 編輯 ─────────────────────────────────────────────────────────┤
-│ ▶ Pattern 1              │ 音軌        音色          音量     1   2   3   4    5 ...            │
-│   Chorus                 │ Kick  [M][S] 載入 kick.wav  80     ■   □   □   □    ■ ...            │
-│ ─ 選取的 Pattern ──────── │ Snare [M][S] 載入 snare.wav 80     □   □   □   □    ■ ...            │
-│ [Pattern 1          ]    │ Hi-Hat ...                         ■   □   ◩   □    ■ ...  ◩ = 機率格 │
-├ 打擊墊 ──────────────────│ ...                                                                    │
-│ [錄音]  1 2 3 4 / Q W E R │ [新增音軌] [從 .wav 新增音軌…] [+ 新增旋律音軌] [清除所有格子]        │
-│         A S D F / Z X C V │                                                                        │
-└──────────────────────────┴────────────────────────────────────────────────────────────────────────┘
+┌ 檔案  編輯  鼓組  語言 Language ────────────────────────────────────────────────────────────────┐
+│ (▶)  ┌ LCD ─────────────────────────────┐ (BPM) (SWING) [• TAP  ] ┌────────────────────────────┐ │
+│      │ 120 BPM   BAR 02/05   SONG        │               [• 節拍器] │ •循環 Pattern  •全部  •歌曲 │ │
+│      │ SW 58%    STEP 05/16  Pattern 1   │                          └────────────────────────────┘ │
+│      │ ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯               │                                                          │
+├ ▍Pattern 列表 ───────────┬ ▍歌曲                          5 小節 - 點小節：換成選取的 Pattern …  ┤
+│ [+新增] [⧉複製] [🗑刪除]  │ ▔1 Pattern 1 ▔2 Pattern 1 ▔3 Chorus …              [+加入小節] [清空] │
+│ [▲上移]   [▼下移]         ├ ▍Pattern 編輯 · Pattern 1             4 條音軌 - 左鍵點格子：開 / 關 … ┤
+│ ■ Pattern 1          12  │ 音軌                VOL TUNE DECAY PAN   1 2 3 4  5 6 7 8  9 … 16     │
+│ ■ Chorus              0  │ ▌🔈[Kick    ][M][S]  ◔   ◔    ◔    ◔    ■ □ ■ ■  □ ■ ■ □  …       [⋯] │
+│ 選取的 Pattern           │ ▌🔈[Snare   ][M][S]  ◔   ◔    ◔    ◔    □ □ □ □  ■ □ □ □  …       [⋯] │
+│ [Pattern 1          ]    │ ▌🔈[Hi-Hat  ][M][S]  ◔   ◔    ◔    ◔    ■ □ ◩ □  ■ □ ◩ □  … ■⋯    [⋯] │
+├ ▍打擊墊   按鍵 1-4 Q-R … ┤   ◩ = 機率格　■⋯ = 連打（幾個點就是幾下）                             │
+│ [•        錄音         ] │                                                                       │
+│ [1 Kick][2 Snare][3 Hat]…│ [+新增音軌] [從 .wav 新增音軌…] [♪新增旋律音軌] [🗑清除所有格子]       │
+└──────────────────────────┴───────────────────────────────────────────────────────────────────────┘
 ```
 
 | 操作 | 說明 |
@@ -169,15 +178,16 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 | **File → Export MIDI / Export audio** | 匯出 .mid / .wav（見下方「匯出 MIDI / 音檔」） |
 | **Edit → Undo**（Ctrl+Z） | 復原上一個修改（最多 100 步）：點格子、改音量、排歌曲、錄音……全部都可以 |
 | **Edit → Redo**（Ctrl+Y 或 Ctrl+Shift+Z） | 重做 |
-| **Play / Stop**、鍵盤 **空白鍵** | 播放 / 停止（在輸入框打字時空白鍵不會觸發） |
-| **BPM** 滑桿 | 拖曳改速度 40~300；**Ctrl + 點一下**可以直接輸入數字 |
-| **Tap**、鍵盤 **T** | 跟著音樂按幾下，自動算出 BPM |
+| **鼓組** 選單 | 整個專案換成 預設 / 808 / 909 / Lo-fi 鼓組；或把鼓組的其他聲音（Open Hat、Tom）加進目前的 Pattern。播放中不能換 |
+| **▶ / ■**、鍵盤 **空白鍵** | 播放 / 停止（在輸入框打字時空白鍵不會觸發）。播放中按鍵外圈會跟著拍子亮 |
+| **BPM**、**SWING** 旋鈕 | 上下拖曳改值，按住 Shift 微調，雙擊回到預設（BPM 120、Swing 50%） |
+| **TAP**、鍵盤 **T** | 跟著音樂按幾下，自動算出 BPM；TAP 上的燈會照目前的 BPM 一直閃 |
 | **節拍器（Click）**、**Swing** | 見下方「專業鼓機功能」 |
 | **Rec**（Ctrl+R）、鍵盤 1~4 / Q~R / A~F / Z~V | 打擊墊與即時錄音，見下方「打擊墊與即時錄音」 |
 | **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
 | **Play all** | 從列表第一個 Pattern 開始依序播放，播完回到第一個（列表順序 = 播放順序） |
 | **Song** | 照編曲列（歌曲）一小節一小節播，播完回到第一小節；歌曲還沒有小節時是灰色的。播放中右上角多顯示「Bar 2/5」 |
-| 右上 16 個小燈 | 正在播第幾格；旁邊顯示正在播的 Pattern 名稱 |
+| LCD | BPM、Swing、第幾小節（Song 模式）、第幾格、播放狀態、正在播的 Pattern，最下面 16 個小燈 |
 | **New** | 新增一個預設鼓組（Kick / Snare / Hi-Hat / Clap）的 Pattern |
 | **Copy** | 複製選取的 Pattern（格子、音色、音量都一樣），放在它下面 |
 | **Delete** | 刪除選取的 Pattern（會先跳出確認視窗）；只剩一個時不能刪 |
@@ -225,6 +235,10 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 | **Tap tempo** | 上方「Tap」按鈕，或鍵盤 **T** | 跟著音樂按幾下，用最近 5 下的間隔算出 BPM；停超過 2 秒重新開始算 |
 | **機率格** | 右鍵格子 →「機率」 | Elektron 風格：這一格每次播到只有幾 % 的機會響，格子右上角會有小三角形。讓循環的鼓聽起來不死板（例如 hi-hat 加幾個 50% 的格子） |
 | **Euclidean 節奏** | 右鍵鼓音軌的**名稱** | 選「打幾下」，程式把它們盡量平均分散在 16 格；「旋轉」換起點。邊播邊拉滑桿就能聽 |
+| **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
+| **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
+| **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
+| **內建鼓組** | 「鼓組」選單 | 808（低沉、長）、909（短、亮）、Lo-fi（降低精度、像舊錄音帶）。依音軌名稱換聲音，自己的音色不會被動到；加入 Open Hat 時自動和 Hi-Hat 互切 |
 
 ### 這些功能怎麼做的
 
@@ -233,44 +247,74 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 - **機率格**：`Step` 多一個 `probability`（0~100，預設 100，組員 A 的類別，只加欄位）。`Pattern::playStep()` 在鼓音軌打開的格子「擲骰子」；100% 不擲骰，所以舊專案聽起來完全一樣。測試用 `Pattern::setRandomSeed()` 固定種子，結果才能重現。旋律音軌不受影響。
 - **Euclidean**：第 i 格要打，若且唯若 `(i × k) mod 16 < k`（和 Bresenham 畫直線同一個概念）。測試檢查 k = 1~16 時，相鄰兩下的間隔最多只差 1 格。8 格打 3 下就是古巴的 tresillo，16 格打 4 下就是四拍大鼓。
 - **節拍器**：`Metronome` 由播放引擎在每一格呼叫 `onStep()`，第 0、4、8、12 格發聲；音檔是 `assets/samples/metronome_hi.wav` / `metronome_lo.wav`。
+- **Tune / Decay / Pan**：`InstrumentTrack` 多四個欄位（含 choke group）。Decay 的淡出曲線寫成一個函式 `InstrumentTrack::decayEnvelope()`：現場播放每一幀用它調音量，WAV 匯出也用它算每個取樣點，所以兩邊聽起來一樣。
+- **Ratchet**：`Step` 多一個 `ratchet`（1~4）。播放引擎每一幀算出「這一格走到哪裡（0~1）」，呼叫 `Pattern::playRatchetHits(step, 從, 到)` 補上 1/n、2/n… 位置的連打；一次跳過整格也不會漏。
+- **Choke**：規則只寫在 `Pattern::chokeTargets()`，播放、打擊墊、WAV 匯出都用它。
+- **內建鼓組**：`tools/make_kits.py` 用數學合成（808 的 hi-hat 是六個不和諧的方波疊在一起、大鼓是音高往下掉的正弦波…），所以沒有版權問題、可以重新產生。`kit::apply()` 依音軌名稱（Kick、Snare、Hi-Hat、Open Hat、Clap、Tom）換聲音。
 
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）
 
 | 檔案 | 改了什麼 | 為什麼 |
 |---|---|---|
-| `Step.h/.cpp` | 加 `probability` 欄位與 get / set | 機率格 |
-| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標（move assignment 也一起複製） | Mute / Solo |
+| `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set | 機率格、連打 |
+| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製） | Mute / Solo、Tune / Decay / Pan、Choke |
 | `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
-| `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕（名稱欄 110 → 150）；右鍵格子多「機率」滑桿與右上角小三角形；右鍵名稱開 Euclidean 視窗 | Mute / Solo、機率格、Euclidean |
+| `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
+| `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
+| `ArrangementPanel.h/.cpp`（介面改版，**只改外觀**） | 小節方塊改成深色鍵帽 + 上緣 Pattern 顏色，寬 64 → 88，編號和名稱不再重疊；說明文字移到標題列 | 介面改版 |
 | 組員 A 的所有畫面 | 畫面上的英文字包進 `tr()` | 中文 / English 切換 |
+
+## 介面設計（Theme / Widgets，組員 B）
+
+參考幾台以「好看、好用」出名的鼓機，混合成一個統一的風格：
+
+| 來源 | 借用的地方 |
+|---|---|
+| Native Instruments Maschine、Elektron Digitakt | 深色、乾淨、分區清楚的版面 |
+| Roland TR-808 | 16 格每 4 格一組的紅、橘、黃、米白色帶；每軌 TUNE / DECAY 旋鈕的叫法 |
+| Roland TR-8S | 每條音軌一個自己的顏色：格子、打擊墊、色條都用它 |
+| Akai MPC | 琥珀色的 LCD 資訊窗、4×4 打擊墊 |
+| 實體機器的面板 | 鍵帽按鈕（上亮下暗、按下會沉）、LED 指示燈、刻度旋鈕 |
+
+**統一的規則**（全部寫在 `src/gui/Theme.h` 和 `src/gui/Widgets.h`，其他畫面只呼叫它們）：
+
+- **一組 8 色**：音軌和 Pattern 都從同一組顏色取，整個畫面只有一個色系；主色橘色只用在「選到 / 主要動作」。
+- **三種圓角**：小（格子、M/S）、中（按鈕、打擊墊、輸入框）、大（LCD、彈出視窗）。
+- **一種按鈕**：深色鍵帽；主要動作用橘色鍵帽、會刪東西的用紅字。開關一律是「鍵帽 + LED」。
+- **一種凹槽**：輸入框、列表、歌曲列、音軌表格、LCD、播放模式的槽都是同一個深色 + 細框。
+- **一種標題列**：每個面板左邊標題、右邊灰色說明；播放中被鎖住時說明變成橘色提示。
+- 小巧思：播放鍵跟著拍子「呼吸」、TAP 的燈照 BPM 閃、格子用力度決定亮度、播放位置整欄亮起。
+
+元件都和 ImGui 的用法一樣（按下 / 改值時回傳 `true`），所以改外觀時，畫面原本的邏輯不用改。
 
 ## Pattern 編輯畫面（PatternEditorPanel，組員 A）
 
-右邊編輯區顯示「目前選取的 Pattern」，每條音軌一列：
+右邊編輯區顯示「目前選取的 Pattern」，每條音軌一列（組員 B 介面改版後的樣子，操作和原本一樣，只是換了位置）：
 
 ```
-Track     Sound               Volume    1   2   3   4    5 ...  16
-[Kick  ]  [Load] kick.wav     [Vol 80]  ■   □   □   □    □ ...  □   [Preview] ▲ ▼ [Delete]
-[Snare ]  [Load] snare.wav    [Vol 80]  □   □   □   □    ■ ...  □   [Preview] ▲ ▼ [Delete]
-[Bass  ]  [Load] bass.wav C3     [Vol 80]  ▬▬▬    ▬     ▬▬▬▬ ...      [Notes] [Preview] ▲ ▼ [Delete]
-[New track name] [+ Add track] [+ Add track from .wav...] [+ Add melody track] [Clear all steps]
+音軌                        VOL TUNE DECAY PAN    1   2   3   4    5 ...  16
+▌🔈 [Kick   ] [M][S]         ◔   ◔    ◔    ◔     ■   □   □   □    □ ...  □     [⋯]
+▌🔈 [Snare  ] [M][S]         ◔   ◔    ◔    ◔     □   □   □   □    ■ ...  □     [⋯]
+▌🔈 [Bass   ] [M][S]         ◔   ◔    ◔    ◔     ▬▬▬    ▬     ▬▬▬▬ ...         [⋯]
+[新音軌名稱] [+ 新增音軌] [從 .wav 新增音軌…] [♪ 新增旋律音軌] [🗑 清除所有格子]
 ```
 
 | 操作 | 說明 |
 |---|---|
 | 左鍵點格子 | 開 / 關這一步；白框 = 正在播放的那一格 |
-| **右鍵**點格子 | 調整這一步的力度 (velocity 0~127)；打開的格子力度越大顏色越亮 |
-| 名稱欄 | 直接打字改音軌名稱 |
-| **Load** | 叫出 Windows 檔案總管選 .wav，換成這條音軌的音色（載入後自動試聽一次；失敗時舊音色保留） |
-| Volume | 拖曳調整音量 0~100；**Ctrl + 點一下**可以直接輸入數字 |
-| **Preview** | 試聽這條音軌的音色（播放中也可以按） |
-| ▲ / ▼ | 把音軌往上 / 往下移 |
-| **Delete** | 刪除音軌，會先跳出確認視窗 |
-| **+ Add track** | 新增空白音軌（名稱空白會自動叫 "Track N"），之後按 Load 選音色 |
-| **+ Add track from .wav...** | 選一個 .wav 直接新增一條音軌，名稱 = 檔名；載入失敗不會留下空音軌 |
-| **+ Add melody track** | 新增旋律音軌：內建 Bass / Guitar、匯入一個單音 .wav，或先建空的 |
-| **Notes**（或點音符縮圖） | 旋律音軌才有：打開 piano roll 視窗編輯音符 |
-| **Clear all steps** | 這個 Pattern 的所有格子 / 音符全部清掉（音色、音量保留） |
+| **右鍵**點格子 | 調整這一步的力度 (0~127)、機率、連打；打開的格子力度越大顏色越亮 |
+| 名稱欄 | 直接打字改音軌名稱；左邊的色條 = 這條音軌的顏色（打擊墊也用同一個顏色） |
+| 🔈 | 試聽這條音軌的音色（播放中也可以按） |
+| VOL / TUNE / DECAY / PAN 旋鈕 | 音量、變調、聲音長度、左右；上下拖曳，Shift 微調，雙擊回到預設 |
+| **⋯ → 載入 .wav…** | 叫出 Windows 檔案總管選 .wav，換成這條音軌的音色（載入後自動試聽一次；失敗時舊音色保留） |
+| **⋯ → 音符** | 旋律音軌才有：打開 piano roll 視窗編輯音符（也可以直接點音符縮圖） |
+| **⋯ → Choke 互切** | 鼓音軌：同一組的音軌互相切斷 |
+| **⋯ → 上移 / 下移** | 把音軌往上 / 往下移 |
+| **⋯ → 刪除** | 刪除音軌，會先跳出確認視窗 |
+| **+ 新增音軌** | 新增空白音軌（名稱空白會自動叫 "Track N"），之後從 ⋯ 載入音色 |
+| **從 .wav 新增音軌…** | 選一個 .wav 直接新增一條音軌，名稱 = 檔名；載入失敗不會留下空音軌 |
+| **新增旋律音軌** | 新增旋律音軌：內建 Bass / Guitar、匯入一個單音 .wav，或先建空的 |
+| **清除所有格子** | 這個 Pattern 的所有格子 / 音符全部清掉（音色、音量保留） |
 
 **播放中鎖定（防呆）：** 正在播放的 Pattern 裡，新增 / 刪除 / 移動音軌、Load 換音色都會變成灰色不能按，避免播放到一半音軌消失。步進、力度、音量、試聽仍然可以即時調整。停止播放後就能再編輯。
 
@@ -623,6 +667,8 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
 | `sampleFile` | 自己匯入的音色，記完整路徑；沒有音色的音軌兩個都不寫 |
 | `steps` | 16 個字，`x` = 打開、`.` = 關閉，用文字編輯器打開也看得懂 |
 | `velocity` | 每一格的力度 0~127 |
+| `ratchet` | 每一格連打幾下 1~4；全部 1 就不寫 |
+| `tune` / `decay` / `pan` / `choke` | 音色調整；是預設值（0 / 100 / 0 / 0）就不寫 |
 | `chance` | 每一格的機率 0~100；全部 100% 就不寫 |
 | `mute` / `solo` | 只有打開時才寫 `true` |
 | `swing` | 50~75；50 = 沒有 swing |

@@ -16,6 +16,7 @@ flowchart TB
     end
     subgraph gui["gui/  ── 只用 ImGui 畫畫面"]
         MainScreen --> TopBar & PatternListPanel & ArrangementPanel & PatternEditorPanel & PadPanel
+        TopBar & PatternListPanel & ArrangementPanel & PatternEditorPanel & PadPanel --> Widgets["Widgets + Theme<br/>（設計系統）"]
     end
     subgraph core["core/  ── 資料與規則（不知道畫面長怎樣）"]
         Project --> Pattern --> InstrumentTrack --> Step
@@ -24,6 +25,7 @@ flowchart TB
         PlaybackEngine --> Metronome
         DrumPads
         UndoHistory
+        Kit["Kit（內建鼓組）"]
     end
     subgraph export["export/  ── 檔案格式"]
         Exporter
@@ -280,6 +282,10 @@ sequenceDiagram
 | 中英文怎麼切換？ | `tr("Save")` 用英文原文當 key 查表 | 程式碼一看就知道是哪個字；表裡沒有就直接顯示英文，不會出現空白 |
 | Swing 會不會讓 BPM 跑掉？ | 每兩格一組：前一格變長、後一格變短，總長不變 | 一小節的長度不變，Song 模式小節還是對得上 |
 | Mute / Solo 規則寫在哪？ | 只寫在 `Pattern::isTrackAudible()` | 播放、MIDI 匯出、WAV 匯出都呼叫同一個函式，三個地方的結果保證一樣 |
+| Decay 現場和匯出怎麼一樣？ | 淡出曲線只有一個函式 `InstrumentTrack::decayEnvelope()` | 現場每一幀用它調音量，WAV 每個取樣點也用它算；Choke 同理只寫在 `Pattern::chokeTargets()` |
+| Ratchet 怎麼準時？ | 引擎每一幀算「這一格走了多少（0~1）」，補上這段時間內 1/n、2/n… 的連打 | 和格子用同一個時鐘，一次跳過整格也不會漏；只有第一下真的響了才連打 |
+| 介面風格怎麼統一？ | 設計系統：顏色、圓角、按鈕、凹槽、標題列只在 `Theme` / `Widgets` 定義一次 | 每個畫面都用同一組元件，改一個地方全部一起變；元件介面跟 ImGui 一樣，換外觀不用改邏輯 |
+| 內建鼓組從哪來？ | `tools/make_kits.py` 用數學合成 | 沒有版權問題、可以重新產生；`kit::apply()` 依音軌名稱換聲音，使用者自己的音色不會被動到 |
 | 機率格怎麼測試？ | `Pattern::setRandomSeed()` 固定亂數種子 | 隨機的功能也能寫出「每次結果都一樣」的測試 |
 | WAV 怎麼匯出？ | 離線混音：直接讀取樣算出每個取樣點 | 不用等播完、不需要音效卡，GitHub 的測試機器也能測；測試逐個取樣點和原始音檔比對 |
 | 換成 Song 模式時，旋律的長音會不會一直響？ | 換 Pattern 時只停掉上一個 Pattern 的旋律音軌 | 鼓的尾音自然結束比較好聽，旋律長音則要停掉 |
@@ -290,8 +296,8 @@ sequenceDiagram
 
 | | 數量 |
 |---|---|
-| 程式碼（src/） | 約 6,000 行 |
-| 測試程式碼（tests/） | 約 3,500 行、14 個測試程式、約 1,850 個檢查 |
+| 程式碼（src/） | 約 7,500 行 |
+| 測試程式碼（tests/） | 約 3,900 行、16 個測試程式、約 1,970 個檢查 |
 
 - 每次 push 到 GitHub，**Windows 機器會自動編譯、跑所有測試**，再打包可以直接下載的 `DrumMachine.exe`（見 README 的「自動測試與下載」）。
 - 畫面的部分在開發時用「無視窗的 ImGui」：把真正的 `MainScreen` 畫進記憶體再存成圖片，模擬滑鼠點擊，檢查按鈕位置、文字有沒有被切掉、對話框按下去回傳的動作對不對。
