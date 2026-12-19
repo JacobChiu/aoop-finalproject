@@ -182,9 +182,16 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
         }
     }
 
+    // ---- 7. 太大聲就整首一起調小（不削波，聲音不會破掉）----
+    float peak = 0.f;
+    for (float v : mix) {
+        peak = std::max(peak, std::abs(v));
+    }
+    constexpr float kCeiling = 32767.f * 0.98f;   // 留一點空間
+    const float     scale    = peak > kCeiling ? kCeiling / peak : 1.f;
     std::vector<std::int16_t> pcm(mix.size());
-    std::transform(mix.begin(), mix.end(), pcm.begin(), [](float v) {
-        return static_cast<std::int16_t>(std::clamp(std::lround(v), -32768L, 32767L));   // 太大聲就削掉
+    std::transform(mix.begin(), mix.end(), pcm.begin(), [scale](float v) {
+        return static_cast<std::int16_t>(std::clamp(std::lround(v * scale), -32768L, 32767L));
     });
     return pcm;
 }

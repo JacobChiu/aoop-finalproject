@@ -183,6 +183,30 @@ void testMelodyPitchAndLength() {
     CHECK(silentBetween(pcm, kRate / 4, frameCount(pcm)));   // 音符結束就停
 }
 
+void testLoudMixIsScaledNotClipped() {
+    Project project = emptyProject();
+    Pattern& p      = project.getPattern(0);
+    // 同一格疊 6 條 Kick、音量全開：加起來一定超過 16-bit
+    for (int t = 0; t < 4; ++t) p.getTrack(t).loadWavFile(kSamples + "/kick.wav");
+    for (int i = 0; i < 2; ++i) p.addTrack("Kick").loadWavFile(kSamples + "/kick.wav");
+    for (int t = 0; t < p.getTrackCount(); ++t) {
+        p.getTrack(t).setVolume(100.f);
+        p.getTrack(t).setStepActive(0, true);
+    }
+    const std::vector<std::int16_t> pcm = WavExporter().render(project);
+    int peak = 0, atLimit = 0;
+    for (std::int16_t v : pcm) {
+        peak = std::max(peak, std::abs(static_cast<int>(v)));
+        atLimit += std::abs(static_cast<int>(v)) >= 32767;
+    }
+    CHECK(peak > 30000 && peak < 32767);   // 調小到剛好放得下
+    CHECK(atLimit == 0);                   // 沒有被削掉的取樣
+    // 形狀不變：和一條 Kick 成正比
+    const sf::SoundBuffer kick = loadSample("kick.wav");
+    const float ratio = static_cast<float>(left(pcm, 500)) / kick.getSamples()[500];
+    CHECK(std::abs(static_cast<float>(left(pcm, 2000)) - ratio * kick.getSamples()[2000]) < 3.f);
+}
+
 void testWavFile() {
     Project project = emptyProject();
     project.getPattern(0).getTrack(0).setStepActive(0, true);
@@ -219,6 +243,7 @@ int main() {
         {"WAV swing", testSwing},
         {"WAV probability is repeatable", testProbabilityIsRepeatable},
         {"WAV melody pitch and length", testMelodyPitchAndLength},
+        {"WAV loud mix is scaled, not clipped", testLoudMixIsScaledNotClipped},
         {"WAV file header", testWavFile},
     };
     for (const auto& [name, fn] : tests) {
