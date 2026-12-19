@@ -24,6 +24,8 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         trackName   = std::move(other.trackName);
         wavFilePath = std::move(other.wavFilePath);
         volume      = other.volume;
+        muted       = other.muted;
+        soloed      = other.soloed;
         steps       = other.steps;
         kind        = other.kind;
         octave      = other.octave;
@@ -36,6 +38,16 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
     }
     return *this;
 }
+
+// ---- Mute / Solo（組員 B 加的）--------------------------------------------------
+
+bool InstrumentTrack::isMuted() const { return muted; }
+
+void InstrumentTrack::setMuted(bool on) { muted = on; }
+
+bool InstrumentTrack::isSoloed() const { return soloed; }
+
+void InstrumentTrack::setSoloed(bool on) { soloed = on; }
 
 // ---- 名稱 -------------------------------------------------------------------
 

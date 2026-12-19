@@ -101,6 +101,7 @@ bool sameContent(const Project& a, const Project& b) {
             const InstrumentTrack& ta = pa.getTrack(t);
             const InstrumentTrack& tb = pb.getTrack(t);
             if (ta.getTrackName() != tb.getTrackName() || ta.getVolume() != tb.getVolume() ||
+                ta.isMuted() != tb.isMuted() || ta.isSoloed() != tb.isSoloed() ||
                 ta.hasSample() != tb.hasSample()) {
                 return false;
             }
@@ -131,6 +132,8 @@ Project makeRichProject() {
     chorus.setName("Chorus");
     chorus.getTrack(3).setStepActive(15, true);
     chorus.getTrack(3).getStep(15).setVelocity(40);
+    chorus.getTrack(3).setMuted(true);     // Mute / Solo 也要存
+    chorus.getTrack(1).setSoloed(true);
 
     Pattern& custom = project.addPattern("Break");
     custom.addTrack("Empty track").setStepActive(7, true);   // 沒有音色
@@ -163,6 +166,9 @@ void testRoundTrip() {
     CHECK(sameContent(original, loaded));
     CHECK(loaded.getBpm() == 133);
     CHECK(loaded.getSwing() == 62);
+    CHECK(loaded.getPattern(1).getTrack(3).isMuted());
+    CHECK(loaded.getPattern(1).getTrack(1).isSoloed());
+    CHECK(!loaded.getPattern(0).getTrack(3).isMuted());
     CHECK(loaded.getCurrentPattern().getName() == "Chorus");
     // 內建音色的路徑字串要和 Pattern::makeDefault 建立的一模一樣（Windows 上曾經出現 '\\' 和 '/' 兩種寫法）
     CHECK(loaded.getPattern(0).getTrack(0).getWavFilePath() ==

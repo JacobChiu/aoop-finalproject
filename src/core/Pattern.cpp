@@ -83,8 +83,17 @@ std::vector<InstrumentTrack>::const_iterator Pattern::end() const { return track
 
 int Pattern::playStep(int step) {
     checkStep(step);
+    // 有任何音軌按了 Solo：只播 Solo 的音軌；Mute 的音軌永遠不播
+    const bool anySolo = std::any_of(tracks.begin(), tracks.end(),
+                                     [](const InstrumentTrack& t) { return t.isSoloed(); });
     int sounded = 0;
     for (InstrumentTrack& track : tracks) {
+        if (track.isMuted() || (anySolo && !track.isSoloed())) {
+            if (track.getSoundingNoteCount() > 0) {
+                track.stop();   // 播放中被靜音的旋律：正在響的長音也停掉
+            }
+            continue;
+        }
         if (track.playStep(step)) {
             ++sounded;
         }
@@ -114,6 +123,8 @@ Pattern Pattern::duplicate(std::string newName) const {
             dst.loadWavFile(src.getWavFilePath());
         }
         dst.setVolume(src.getVolume());
+        dst.setMuted(src.isMuted());
+        dst.setSoloed(src.isSoloed());
         for (int i = 0; i < kStepCount; ++i) {
             const Step& s = src.getStep(i);
             dst.setStepActive(i, s.getIsActive());

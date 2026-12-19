@@ -257,6 +257,33 @@ void testPatternsInVector() {
     for (Pattern& p : patterns) p.stopAll();
 }
 
+void testMuteSolo() {
+    Pattern p = Pattern::makeDefault("P", kSamples);
+    for (InstrumentTrack& t : p) t.setStepActive(0, true);   // 4 條音軌第 1 格都打開
+    CHECK(p.playStep(0) == 4);
+
+    p.getTrack(1).setMuted(true);                 // 靜音 Snare
+    CHECK(p.playStep(0) == 3);
+    p.getTrack(2).setSoloed(true);                // Solo Hi-Hat：只剩它
+    CHECK(p.playStep(0) == 1);
+    p.getTrack(1).setSoloed(true);                // Snare 同時 Mute + Solo：Mute 優先
+    CHECK(p.playStep(0) == 1);
+    p.getTrack(2).setSoloed(false);
+    p.getTrack(1).setSoloed(false);
+    CHECK(p.playStep(0) == 3);
+
+    // 狀態跟著音軌走：移動、複製都保留
+    p.moveTrack(1, 3);
+    CHECK(p.getTrack(3).getTrackName() == "Snare" && p.getTrack(3).isMuted());
+    CHECK(!p.getTrack(1).isMuted());
+    p.getTrack(0).setSoloed(true);
+    Pattern copy = p.duplicate("Copy");
+    CHECK(copy.getTrack(3).isMuted() && copy.getTrack(0).isSoloed());
+    CHECK(copy.playStep(0) == 1);
+    p.stopAll();
+    copy.stopAll();
+}
+
 }  // namespace
 
 int main() {
@@ -271,6 +298,7 @@ int main() {
         {"Pattern makeDefault", testMakeDefault},
         {"Pattern duplicate", testDuplicate},
         {"Pattern in std::vector", testPatternsInVector},
+        {"Pattern mute / solo", testMuteSolo},
     };
 
     for (const auto& [name, fn] : tests) {

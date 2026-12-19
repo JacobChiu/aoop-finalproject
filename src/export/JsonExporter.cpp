@@ -32,6 +32,12 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
     json out;
     out["name"]   = track.getTrackName();
     out["volume"] = track.getVolume();
+    if (track.isMuted()) {
+        out["mute"] = true;   // 沒有靜音 / Solo 就不寫，檔案比較乾淨
+    }
+    if (track.isSoloed()) {
+        out["solo"] = true;
+    }
     if (track.hasSample()) {
         if (const auto builtin = relativeInside(track.getWavFilePath(), samplesDir)) {
             out["builtinSample"] = *builtin;
@@ -73,6 +79,8 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
     }
     InstrumentTrack& track = pattern.addTrack(in.value("name", std::string()));
     track.setVolume(in.value("volume", InstrumentTrack::kDefaultVolume));
+    track.setMuted(in.value("mute", false));
+    track.setSoloed(in.value("solo", false));
 
     std::string samplePath;
     if (in.contains("builtinSample")) {

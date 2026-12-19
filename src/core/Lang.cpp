@@ -25,6 +25,8 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"Play the song bar by bar, then start again", "照歌曲一小節一小節播放，播完從頭再來"},
         {"Bar %d/%d  %s  %2d/16", "第 %d/%d 小節  %s  %2d/16"},
         {"Stopped", "已停止"},
+        {"Mute: silence this track", "靜音：這條音軌不發聲"},
+        {"Solo: hear only the soloed tracks", "獨奏：只聽按了 S 的音軌"},
         {"Swing: delays every second step for a shuffled groove. 50% = straight", "Swing 律動：每兩格的第二格晚一點出來，節奏有搖擺感。50% = 不搖擺"},
         {"Delete pattern?", "刪除 Pattern？"},
         {"Patterns", "Pattern 列表"},

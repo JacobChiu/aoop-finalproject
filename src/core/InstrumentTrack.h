@@ -87,6 +87,13 @@ public:
     void  setVolume(float vol);   // 超出範圍會被夾住
     float getVolume() const;
 
+    // ---- Mute / Solo（組員 B 加的）----------------------------------------------
+    // 只是記錄狀態；真正「誰發聲」由 Pattern::playStep 決定（有任何 Solo 時只播 Solo 的音軌）
+    bool isMuted() const;
+    void setMuted(bool on);
+    bool isSoloed() const;
+    void setSoloed(bool on);
+
     // ---- 步進 ---------------------------------------------------------------
     void        toggleStep(int index);
     void        setStepActive(int index, bool state);
@@ -151,6 +158,8 @@ private:
     std::string                       trackName;
     std::string                       wavFilePath;
     float                             volume = kDefaultVolume;
+    bool                              muted  = false;
+    bool                              soloed = false;
     std::array<Step, kStepCount>      steps{};
     TrackKind                         kind     = TrackKind::Drum;
     int                               octave   = kDefaultOctave;

@@ -21,7 +21,7 @@ constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoResize | ImGuiWindow
 // ---- 版面尺寸（格子大小沿用 Theme，跟組員 B 的畫面一致）----------------------
 constexpr float kStepGap        = 3.f;    // 格子之間
 constexpr float kBeatGap        = 10.f;   // 每 4 格（一拍）之間多空一點
-constexpr float kNameColWidth   = 110.f;
+constexpr float kNameColWidth   = 150.f;   // 組員 B：110 → 150，放得下名稱 + M / S 按鈕
 constexpr float kSoundColWidth  = 150.f;
 constexpr float kVolumeColWidth = 100.f;
 
@@ -210,10 +210,15 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
     {
         char nameBuffer[64];
         std::snprintf(nameBuffer, sizeof(nameBuffer), "%s", track.getTrackName().c_str());
-        ImGui::SetNextItemWidth(-FLT_MIN);
+        // 名稱右邊留兩個小按鈕的位置給 Mute / Solo
+        const float buttons = 2.f * (ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - buttons);
         if (ImGui::InputText("##name", nameBuffer, sizeof(nameBuffer))) {
             track.setTrackName(nameBuffer);
         }
+        // Mute / Solo（組員 B 加的）：播放中也可以按，現場一軌一軌疊上去
+        ImGui::SameLine();
+        drawMuteSolo(track);
     }
 
     // ---- 音色 ----------------------------------------------------------------
@@ -841,4 +846,24 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
             ImGui::SetTooltip(tr("%s  -  click to listen"), InstrumentTrack::noteName(track.rowToMidi(row)).c_str());
         }
     }
+}
+
+// ---- Mute / Solo（組員 B 加的）--------------------------------------------------
+
+void PatternEditorPanel::drawMuteSolo(InstrumentTrack& track) {
+    const ImVec4 off = ImGui::GetStyleColorVec4(ImGuiCol_Button);
+    theme::pushButtonColors(track.isMuted() ? ImVec4(0.85f, 0.68f, 0.15f, 1.f) : off);
+    const ImVec2 square(ImGui::GetFrameHeight(), ImGui::GetFrameHeight());
+    if (ImGui::Button("M", square)) {
+        track.setMuted(!track.isMuted());
+    }
+    ImGui::PopStyleColor(3);
+    ImGui::SetItemTooltip("%s", tr("Mute: silence this track"));
+    ImGui::SameLine();
+    theme::pushButtonColors(track.isSoloed() ? theme::kPlayButton : off);
+    if (ImGui::Button("S", square)) {
+        track.setSoloed(!track.isSoloed());
+    }
+    ImGui::PopStyleColor(3);
+    ImGui::SetItemTooltip("%s", tr("Solo: hear only the soloed tracks"));
 }

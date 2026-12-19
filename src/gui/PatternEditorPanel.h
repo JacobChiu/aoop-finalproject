@@ -34,6 +34,7 @@ public:
     void draw(const ImVec2& pos, const ImVec2& size, Pattern& pattern, int highlightStep);
 
 private:
+    void drawMuteSolo(InstrumentTrack& track);   // 組員 B 加的
     void drawHeader(const Pattern& pattern, bool locked);
     void drawTrackTable(Pattern& pattern, int highlightStep, bool locked);
     void drawStepNumberRow();
