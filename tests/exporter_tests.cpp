@@ -89,7 +89,8 @@ Project fromJson(const std::string& text, const std::string& samplesDir = kSampl
 // 比較兩個 Project 的所有內容
 bool sameContent(const Project& a, const Project& b) {
     if (a.getBpm() != b.getBpm() || a.getPatternCount() != b.getPatternCount() ||
-        a.getCurrentPatternIndex() != b.getCurrentPatternIndex()) {
+        a.getCurrentPatternIndex() != b.getCurrentPatternIndex() ||
+        a.getSong().getBars() != b.getSong().getBars()) {
         return false;
     }
     for (int p = 0; p < a.getPatternCount(); ++p) {
@@ -133,6 +134,7 @@ Project makeRichProject() {
     Pattern& custom = project.addPattern("Break");
     custom.addTrack("Empty track").setStepActive(7, true);   // 沒有音色
 
+    for (int p : {0, 0, 1, 2}) project.getSong().appendBar(p);   // 歌曲
     project.selectPattern(1);
     return project;
 }
@@ -319,6 +321,29 @@ void testOpenReplacesProjectUnderEngine() {
     engine.stop();
 }
 
+void testSong() {
+    // 存檔、讀回來，歌曲一樣
+    const Project loaded = fromJson(toJson(makeRichProject()));
+    CHECK((loaded.getSong().getBars() == std::vector<int>{0, 0, 1, 2}));
+    CHECK(toJson(makeRichProject()).find("\"song\": [") != std::string::npos);
+
+    // 舊檔案沒有 song 欄位：空的歌
+    const std::string base = R"({"app": "16-step-drum-machine", "version": 1,
+                                 "patterns": [{"name": "A"}, {"name": "B"}])";
+    CHECK(fromJson(base + "}").getSong().isEmpty());
+    CHECK((fromJson(base + R"(, "song": [1, 0, 1]})").getSong().getBars() == std::vector<int>{1, 0, 1}));
+
+    // 用到不存在的 Pattern：檔案壞了
+    CHECK(throws<ProjectFileError>([&] { (void)fromJson(base + R"(, "song": [0, 2]})"); }));
+    CHECK(throws<ProjectFileError>([&] { (void)fromJson(base + R"(, "song": [-1]})"); }));
+    CHECK(throws<ProjectFileError>([&] { (void)fromJson(base + R"(, "song": ["A"]})"); }));
+
+    // 超過上限的小節不讀
+    std::string many = base + R"(, "song": [0)";
+    for (int i = 1; i < Arrangement::kMaxBars + 10; ++i) many += ", 1";
+    CHECK(fromJson(many + "]}").getSong().getBarCount() == Arrangement::kMaxBars);
+}
+
 }  // namespace
 
 int main() {
@@ -333,6 +358,7 @@ int main() {
         {"JsonExporter errors", testErrors},
         {"JsonExporter lenient values", testLenientValues},
         {"Open replaces project under the engine", testOpenReplacesProjectUnderEngine},
+        {"JsonExporter song", testSong},
     };
 
     for (const auto& [name, fn] : tests) {

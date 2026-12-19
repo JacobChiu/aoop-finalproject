@@ -144,6 +144,7 @@ void JsonExporter::write(const Project& project, std::ostream& out) const {
         }
         root["patterns"].push_back(std::move(jsonPattern));
     }
+    root["song"] = project.getSong().getBars();   // 歌曲：每一小節播哪個 Pattern（index）
     // replace：萬一名稱裡有不合法的 UTF-8，換成 � 而不是讓整個存檔失敗
     out << root.dump(2, ' ', false, json::error_handler_t::replace) << '\n';
     if (!out) {
@@ -188,6 +189,16 @@ Project JsonExporter::read(std::istream& in, const std::string& samplesDir,
             project.addPattern(std::move(pattern));
         }
         project.removePattern(0);   // 拿掉建構時的預設 Pattern
+
+        // 歌曲（沒有這個欄位 = 空的歌，舊檔案也能開）
+        for (const json& bar : root.value("song", json::array())) {
+            const int patternIndex = bar.get<int>();
+            if (patternIndex < 0 || patternIndex >= project.getPatternCount()) {
+                throw ProjectFileError("The song uses pattern " + std::to_string(patternIndex + 1) +
+                                       ", which does not exist in this file.");
+            }
+            project.getSong().appendBar(patternIndex);   // 超過上限（64 小節）的部分不讀
+        }
 
         project.setBpm(root.value("bpm", Project::kDefaultBpm));
         const int current = root.value("currentPattern", 0);
