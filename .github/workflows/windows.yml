@@ -32,3 +32,39 @@ jobs:
 
       - name: Run unit tests
         run: ctest --test-dir build -C Debug --output-on-failure --timeout 300
+
+  # 編出 Release 版主程式，連同 assets 打包成可以直接下載的 zip
+  # （Actions 分頁 → 點某一次執行 → 最下面 Artifacts → DrumMachine-windows）
+  package:
+    name: Package the app (Release)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      # 靜態連結 C++ 執行階段：別人的電腦沒裝 Visual C++ 可轉散發套件也能執行
+      - name: Configure (Release, static runtime, no tests)
+        run: >
+          cmake -S . -B build -A x64
+          -DDRUM_BUILD_TESTS=OFF
+          -DSFML_USE_STATIC_STD_LIBS=ON
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+
+      - name: Build the app
+        run: cmake --build build --config Release --target DrumMachine --parallel
+
+      - name: Collect DrumMachine.exe and assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/DrumMachine | Out-Null
+          Copy-Item build/bin/Release/DrumMachine.exe dist/DrumMachine/
+          Copy-Item -Recurse build/bin/Release/assets dist/DrumMachine/assets
+          Get-ChildItem -Recurse dist | Select-Object FullName, Length
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrumMachine-windows
+          path: dist/DrumMachine
+          retention-days: 30
