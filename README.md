@@ -62,7 +62,8 @@ src/core/
 ├─ Arrangement.h/.cpp      [A] 歌曲排序：第幾小節播哪個 Pattern（Song 模式用）
 ├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
-└─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
+├─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
+└─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（對齊最近的格子）
 src/main.cpp               [B] 程式進入點：建立 App 並執行
 src/app/
 └─ App.h/.cpp              [B] SFML 視窗 + 主迴圈：事件（空白鍵播放）、呼叫播放引擎、畫畫面
@@ -72,6 +73,7 @@ src/gui/                   （只用 ImGui，不碰 SFML）
 ├─ TopBar.h/.cpp           [B] 頂部控制列：播放 / 停止、BPM、模式、播放位置
 ├─ PatternListPanel.h/.cpp [B] 所有 Pattern：列表、新增、複製、刪除、排序、改名
 ├─ ArrangementPanel.h/.cpp [A] 編曲列：排列 Pattern 成一首歌（拖曳、右鍵刪除）
+├─ PadPanel.h/.cpp         [B] 左下角 4×4 打擊墊 + Rec 錄音開關
 └─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面：改名、匯入 .wav、音量、16 格 + 力度、新增 / 刪除 / 移動音軌
 src/export/
 ├─ Exporter.h/.cpp         [B] 抽象類別：「把 Project 寫成某種檔案格式」的共同介面
@@ -87,6 +89,7 @@ tests/pattern_tests.cpp    [B] Pattern 單元測試
 tests/project_tests.cpp    [B] Project 單元測試
 tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
 tests/exporter_tests.cpp   [B] Exporter / JsonExporter 單元測試
+tests/pads_tests.cpp       [B] DrumPads 單元測試（按鍵對應、錄音對齊）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 ```
 
@@ -140,6 +143,26 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 
 - 介面文字是英文：ImGui 內建字型沒有中文字，中文會顯示成「?」。之後如果要中文介面，可以在 `src/gui/Theme.cpp` 的 `loadFonts()` 載入中文字型（例如 `C:/Windows/Fonts/msjh.ttc`，並使用 `GetGlyphRangesChineseFull()`）。
 - 畫面更新率設在 120 FPS（`src/app/App.cpp`），播放引擎計時誤差每格最多約 8 毫秒。
+
+## 打擊墊與即時錄音（DrumPads，組員 B）
+
+左下角是 MPC 風格的 4×4 打擊墊，用鍵盤敲：
+
+```
+[1] [2] [3] [4]      ← 第 1~4 條鼓音軌
+[Q] [W] [E] [R]      ← 第 5~8 條
+[A] [S] [D] [F]      ← 第 9~12 條
+[Z] [X] [C] [V]      ← 第 13~16 條
+```
+
+| 操作 | 說明 |
+|---|---|
+| 按鍵 / 用滑鼠點打擊墊 | 播放那條鼓音軌（旋律音軌不算在打擊墊裡） |
+| **Rec**（Ctrl+R） | 錄音開關。打開而且正在播放時，敲的節奏會寫進「正在播的 Pattern」 |
+
+- **錄音對齊（quantize）**：敲下去的時間對齊到最近的格子。比較靠近下一格時，不會馬上發聲，而是等播放引擎在那一格準時播出，聽起來剛好在拍子上。
+- 打擊墊敲下去會亮一下；播放中，這一格有打開的音軌也會跟著拍子亮。
+- 正在輸入文字（例如改名稱）時，按鍵是打字，不會敲打擊墊。按住不放只算敲一次。
 
 ## Pattern 編輯畫面（PatternEditorPanel，組員 A）
 
