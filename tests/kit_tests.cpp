@@ -84,6 +84,8 @@ void testCatalog() {
     }
     const kit::KitInfo* tr808 = kit::findKit(kSamples, "808");
     CHECK(tr808 != nullptr && tr808->year == 1980 && tr808->sounds.size() == 15);
+    CHECK(tr808->decade() == 1980);
+    CHECK(kits.front().decade() == 0);   // 預設鼓組沒有年份
     CHECK(kit::sampleFor(kSamples, "default", kit::Role::ClosedHat) == kSamples + "/hihat.wav");
     CHECK(kit::sampleFor(kSamples, "default", kit::Role::OpenHat).empty());
     CHECK(kit::sampleFor(kSamples, "808", kit::Role::Unknown).empty());

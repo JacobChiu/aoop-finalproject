@@ -217,19 +217,19 @@ INFO = {
                 about="Punchy analog kick with sampled 6-bit cymbals. The sound of house and techno.",
                 about_zh="有力的類比大鼓，加上 6-bit 取樣的銅鈸。House 和 Techno 的聲音。",
                 make=tr909),
-    "trap": dict(name="Trap", maker="Synthesized", year=2012,
+    "trap": dict(name="Trap", year=2012,
                  about="Crisp claps and tight hats. Add the 808 Bass melody track for the low end.",
                  about_zh="清脆的拍手、很緊的 hi-hat。低音請加旋律軌的 808 Bass。",
                  make=trap),
-    "house": dict(name="Modern House", maker="Synthesized", year=2015,
+    "house": dict(name="Modern House", year=2015,
                   about="Thick short kick, roomy clap, shaker and bongos.",
                   about_zh="短而厚的大鼓、有空間感的拍手、沙鈴和邦哥鼓。",
                   make=house),
-    "amapiano": dict(name="Amapiano", maker="Synthesized", year=2020,
+    "amapiano": dict(name="Amapiano", year=2020,
                      about="South African house: soft kick, shakers and wood. Pair it with the Log Drum.",
                      about_zh="南非的 House：圓潤的大鼓、沙鈴和木頭聲。請搭配旋律軌的 Log Drum。",
                      make=amapiano),
-    "phonk": dict(name="Phonk", maker="Synthesized", year=2021,
+    "phonk": dict(name="Phonk", year=2021,
                   about="Distorted 808 kick and the signature dirty 808 cowbell.",
                   about_zh="破音的 808 大鼓和招牌的髒 808 cowbell。",
                   make=phonk),
@@ -242,7 +242,7 @@ def write_kit(kit_id, info, sounds, source, license_name):
     for role, name, x in sounds:
         write(folder / f"{role}.wav", x, LEVEL[role])
         entries.append({"role": role, "file": f"{role}.wav", "name": name})
-    manifest = {k: info[k] for k in ("name", "maker", "year", "about", "about_zh")}
+    manifest = {k: info.get(k, "") for k in ("name", "maker", "year", "about", "about_zh")}
     manifest.update(source=source, license=license_name, sounds=entries)
     (folder / "kit.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

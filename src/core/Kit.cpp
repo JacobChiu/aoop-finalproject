@@ -203,6 +203,8 @@ const Sound* KitInfo::find(Role role) const {
     return nullptr;
 }
 
+int KitInfo::decade() const { return year > 0 ? year / 10 * 10 : 0; }
+
 const char* KitInfo::description() const {
     return lang::getLanguage() == lang::Language::Chinese && !aboutZh.empty() ? aboutZh.c_str() : about.c_str();
 }

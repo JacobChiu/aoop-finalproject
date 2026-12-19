@@ -136,12 +136,30 @@ void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
     auto label = [](const kit::KitInfo& info) { return info.id == "default" ? tr("Default") : info.name.c_str(); };
 
     ImGui::TextColored(theme::kMutedText, "%s", tr("Use on this pattern:"));
+    // 照年代分組（catalog 已經照年份排好）：預設、1970 年代、1980 年代…、最後是沒有年份的（原聲鼓）
+    int group = -1;
     for (const kit::KitInfo& info : kits) {
-        if (ImGui::MenuItem(label(info), nullptr, false, !playing)) {
-            const kit::UseResult r = kit::useKit(project.getCurrentPattern(), project.getSamplesDir(), info.id);
-            if (info.id != "default") {
-                lastKit = info.id;
+        const int thisGroup = info.id == "default" ? -1 : (info.decade() == 0 ? 9999 : info.decade());
+        if (thisGroup != group) {
+            group = thisGroup;
+            if (group != -1) {
+                char header[64];
+                if (group == 9999) {
+                    std::snprintf(header, sizeof(header), "%s", tr("Acoustic"));
+                } else {
+                    std::snprintf(header, sizeof(header), tr("%ds"), group);
+                }
+                ImGui::SeparatorText(header);
             }
+        }
+        // 右邊淡淡地寫廠牌和年份，像型錄一樣
+        char detail[96] = "";
+        if (info.year > 0 && !info.maker.empty()) {   // 風格鼓組（Trap…）沒有廠牌，年代標題就夠了
+            std::snprintf(detail, sizeof(detail), "%s %d", info.maker.c_str(), info.year);
+        }
+        if (ImGui::MenuItem(label(info), detail, false, !playing)) {
+            const kit::UseResult r = kit::useKit(project.getCurrentPattern(), project.getSamplesDir(), info.id);
+            lastKit = info.id;
             char text[256];
             std::snprintf(text, sizeof(text), tr("This pattern now uses the %s kit.\n%d sounds replaced, %d added, %d empty tracks removed."),
                           label(info), r.replaced, r.added, r.removed);
@@ -152,7 +170,7 @@ void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
             }
             showMessage(tr("Kit"), message.c_str());
         }
-        ImGui::SetItemTooltip("%s", info.description());
+        ImGui::SetItemTooltip(tr("%s\n%d sounds"), info.description(), static_cast<int>(info.sounds.size()));
     }
     ImGui::Separator();
     if (ImGui::BeginMenu(tr("Swap sounds in every pattern"), !playing)) {
@@ -175,7 +193,9 @@ void MainScreen::drawTemplateMenu(Project& project) {
     if (!ImGui::BeginMenu(tr("Templates"))) {
         return;
     }
-    ImGui::TextColored(theme::kMutedText, tr("Adds a new pattern with the %s kit:"), lastKit.c_str());
+    const kit::KitInfo* current = kit::findKit(project.getSamplesDir(), lastKit);
+    ImGui::TextColored(theme::kMutedText, tr("Adds a new pattern with the %s kit:"),
+                       current != nullptr ? current->name.c_str() : lastKit.c_str());
     for (const templates::Template& t : templates::all()) {
         char label[64];
         std::snprintf(label, sizeof(label), "%s  (%d BPM)", t.name, t.bpm);

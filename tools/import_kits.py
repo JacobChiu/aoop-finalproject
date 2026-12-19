@@ -174,7 +174,7 @@ def main():
 
     # SP-1200 風格：原聲鼓 → 12-bit、26.04 kHz、drop-sample，再過一點低通和飽和（類比輸出那一段）
     sp = [(r, n, saturate(crush(x / np.max(np.abs(x)), 12, 26040, filter_hz=11000), 1.4)) for r, n, x in acoustic]
-    write_kit("sp1200", dict(name="SP-1200 style", maker="Acoustic, processed", year=1987,
+    write_kit("sp1200", dict(name="SP-1200 style", maker="E-mu (imitation)", year=1987,
                              about="Acoustic drums run through 12-bit / 26.04 kHz. Gritty golden-age hip-hop.",
                              about_zh="原聲鼓經過 12-bit / 26.04 kHz 處理。粗糙的 90 年代嘻哈。",
                              source="VCSL, processed by tools/import_kits.py", license=vcsl), sp)
@@ -183,7 +183,7 @@ def main():
     keep = {"kick", "snare", "rim", "clap", "closed_hat", "open_hat", "ride", "tom", "shaker"}
     lofi = [(r, n, filt(saturate(crush(x / np.max(np.abs(x)), 10, 22050), 2.0), "lowpass", 4500))
             for r, n, x in acoustic if r in keep]
-    write_kit("lofi", dict(name="Lo-fi", maker="Acoustic, processed", year=2016,
+    write_kit("lofi", dict(name="Lo-fi", maker="", year=2016,
                            about="Dusty, muffled drums like an old cassette. Lo-fi hip-hop.",
                            about_zh="悶悶的、像舊卡帶的鼓聲。Lo-fi 嘻哈。",
                            source="VCSL, processed by tools/import_kits.py", license=vcsl), lofi)

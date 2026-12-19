@@ -62,6 +62,7 @@ struct KitInfo {
     std::vector<Sound> sounds;     // 照 kit.json 的順序（也是換鼓組後音軌的順序）
 
     const Sound* find(Role role) const;   // 這套鼓組沒有這個聲音回傳 nullptr
+    int          decade() const;          // 1982 → 1980；沒有年份回傳 0（鼓組選單用來分組）
     const char*  description() const;     // 依目前介面語言回傳 about / aboutZh
 };
 
