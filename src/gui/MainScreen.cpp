@@ -33,8 +33,15 @@ MainScreen::FileAction MainScreen::draw(const ImVec2& displaySize, Project& proj
     // 目前編輯的 Pattern 正在播放時，才在編輯畫面上畫出播放位置
     const bool editingIsPlaying =
         engine.isPlaying() && engine.getPlayingPatternIndex() == project.getCurrentPatternIndex();
-    patternEditor.draw(ImVec2(side, top + bar), ImVec2(displaySize.x - side, rest),
-                       project.getCurrentPattern(), editingIsPlaying ? engine.getCurrentStep() : -1);
+
+    // 編曲列（歌曲）放在編輯區上方；播放中鎖定編輯，避免播到一半小節消失
+    const float songHeight = ArrangementPanel::preferredHeight();
+    songPanel.draw(ImVec2(side, top + bar), ImVec2(displaySize.x - side, songHeight), project.getSong(),
+                   project, engine.getPlayingBar(), engine.isPlaying());
+
+    patternEditor.draw(ImVec2(side, top + bar + songHeight),
+                       ImVec2(displaySize.x - side, rest - songHeight), project.getCurrentPattern(),
+                       editingIsPlaying ? engine.getCurrentStep() : -1);
 
     // 對話框放在所有視窗外面開，開啟和顯示才會在同一個 ID 範圍
     if (const FileAction confirmed = drawNewProjectConfirmation(); confirmed != FileAction::None) {

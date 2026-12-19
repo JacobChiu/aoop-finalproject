@@ -53,6 +53,21 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
         engine.setMode(PlaybackEngine::Mode::PlayAll);
     }
     ImGui::SetItemTooltip("Play every pattern in list order, then start again");
+    ImGui::SameLine();
+    // 歌曲還沒有小節時不能選 Song（選了也只是循環目前 Pattern，容易誤會）
+    const bool songEmpty = project.getSong().isEmpty();
+    if (songEmpty && mode == PlaybackEngine::Mode::Song) {
+        engine.setMode(PlaybackEngine::Mode::LoopPattern);   // 歌曲被清空了：自動改回 Loop pattern
+    }
+    ImGui::BeginDisabled(songEmpty);
+    if (ImGui::RadioButton("Song", engine.getMode() == PlaybackEngine::Mode::Song)) {
+        engine.setMode(PlaybackEngine::Mode::Song);
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip(songEmpty ? "Add bars to the song first (+ Add bar)"
+                                    : "Play the song bar by bar, then start again");
+    }
 
     // ---- 目前位置 ---------------------------------------------------------------
     ImGui::SameLine(0.f, 28.f);
@@ -62,7 +77,13 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     ImGui::AlignTextToFramePadding();
     if (playing) {
         const Pattern& now = project.getPattern(engine.getPlayingPatternIndex());
-        ImGui::Text("%s  %2d/16", now.getName().c_str(), engine.getCurrentStep() + 1);
+        const int      bar = engine.getPlayingBar();
+        if (bar >= 0) {   // Song 模式：多顯示第幾小節
+            ImGui::Text("Bar %d/%d  %s  %2d/16", bar + 1, project.getSong().getBarCount(),
+                        now.getName().c_str(), engine.getCurrentStep() + 1);
+        } else {
+            ImGui::Text("%s  %2d/16", now.getName().c_str(), engine.getCurrentStep() + 1);
+        }
     } else {
         ImGui::TextColored(theme::kMutedText, "Stopped");
     }

@@ -31,6 +31,14 @@ ImVec4 brighter(const ImVec4& c, float amount) {
 
 }  // namespace
 
+float ArrangementPanel::preferredHeight() {
+    const ImGuiStyle& style    = ImGui::GetStyle();
+    const float       titleBar = ImGui::GetFontSize() + style.FramePadding.y * 2.f;
+    const float       header   = ImGui::GetTextLineHeightWithSpacing();
+    const float       bars     = theme::kStepButtonSize + style.ScrollbarSize + 6.f;   // 跟 draw() 的 barsHeight 一樣
+    return titleBar + style.WindowPadding.y * 2.f + header + bars + style.ItemSpacing.y;
+}
+
 void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& song, const Project& project,
                             int playingBar, bool locked) {
     ImGui::SetNextWindowPos(pos);

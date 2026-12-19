@@ -2,6 +2,7 @@
 
 #include "core/PlaybackEngine.h"
 #include "core/Project.h"
+#include "gui/ArrangementPanel.h"
 #include "gui/PatternEditorPanel.h"
 #include "gui/PatternListPanel.h"
 #include "gui/TopBar.h"
@@ -16,8 +17,10 @@
 //   ┌ File ───────────────────────────────────────────────────────────────┐ ← 選單列
 //   ├──────────────────────── TopBar（頂部控制列）────────────────────────┤
 //   ├───────────────┬─────────────────────────────────────────────────────┤
-//   │ PatternList   │ PatternEditor                                       │
-//   │ （所有 Pattern）│ （目前選取 Pattern 的編輯畫面，組員 A）              │
+//   │ PatternList   │ ArrangementPanel（歌曲編曲列，組員 A）               │
+//   │ （所有 Pattern）├─────────────────────────────────────────────────────┤
+//   │               │ PatternEditor                                       │
+//   │               │ （目前選取 Pattern 的編輯畫面，組員 A）              │
 //   └───────────────┴─────────────────────────────────────────────────────┘
 //
 // 每個畫面都呼叫一次 draw()。這裡只用 ImGui，不碰 SFML 視窗和檔案：
@@ -52,6 +55,7 @@ private:
 
     TopBar             topBar;
     PatternListPanel   patternList;
+    ArrangementPanel   songPanel;
     PatternEditorPanel patternEditor;
 
     bool        newProjectRequested = false;

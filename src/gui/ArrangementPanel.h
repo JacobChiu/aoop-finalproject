@@ -16,11 +16,13 @@ class Project;
 //   * 拖曳小節：調整順序；右鍵：刪除那一小節
 //   * 播放中（playingBar >= 0）鎖定編輯；白框 = 正在播的小節，會自動捲過去
 //
-// 給組員 B：在 MainScreen 選一個位置呼叫 draw()，建議高度 kPreferredHeight。
+// 給組員 B：在 MainScreen 選一個位置呼叫 draw()，建議高度 preferredHeight()。
 // =============================================================================
 class ArrangementPanel {
 public:
-    static constexpr float kPreferredHeight = 78.f;
+    // 需要的高度（標題列 + 說明文字 + 一排小節 + 捲軸），依目前字型和樣式計算，
+    // 換字型（例如中文介面）也會跟著變。（組員 B：原本固定 78，放進主畫面時小節被切掉，改成用算的）
+    static float preferredHeight();
 
     // playingBar：Song 模式播放中正在播第幾小節；沒有在播 Song 傳 -1
     // locked：要不要鎖住編輯（建議傳「正在播放」）
