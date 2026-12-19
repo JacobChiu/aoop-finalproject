@@ -51,7 +51,7 @@ fs::path freshFolder(const char* name) {
 // 把內建音檔複製到「使用者自己的資料夾」當作匯入的聲音
 std::string userSound(const fs::path& folder, const char* builtin, const char* name) {
     fs::create_directories(folder);
-    const fs::path target = folder / name;
+    const fs::path target = folder / fs::u8path(name);   // u8path：Windows 上中文檔名才不會被當成舊的 ANSI 編碼
     fs::copy_file(fs::u8path(kSamples) / builtin, target, fs::copy_options::overwrite_existing);
     return target.generic_u8string();
 }
