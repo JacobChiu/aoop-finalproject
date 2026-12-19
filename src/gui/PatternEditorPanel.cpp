@@ -335,13 +335,23 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
         }
         ImGui::PopStyleColor(3);
 
+        if (on && cell.getProbability() < Step::kMaxProbability) {
+            // 機率格（組員 B 加的）：右上角小三角形，表示「不一定每次都響」
+            const ImVec2 max = ImGui::GetItemRectMax();
+            const ImVec2 min = ImGui::GetItemRectMin();
+            const float  t   = 9.f;
+            drawList->AddTriangleFilled(ImVec2(max.x - t, min.y), ImVec2(max.x, min.y), ImVec2(max.x, min.y + t),
+                                        ImGui::GetColorU32(ImVec4(1.f, 1.f, 1.f, 0.85f)));
+        }
+
         if (step == highlightStep) {   // 正在播放的位置：白色外框
             drawList->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
                               ImGui::GetColorU32(theme::kPlayhead), 4.f, 0, 2.f);
         }
 
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip(tr("Step %d  %s  velocity %d"), step + 1, on ? tr("on") : tr("off"), cell.getVelocity());
+            ImGui::SetTooltip(tr("Step %d  %s  velocity %d  chance %d%%"), step + 1, on ? tr("on") : tr("off"),
+                              cell.getVelocity(), cell.getProbability());
         }
         // 右鍵：調整這一步的力度
         if (ImGui::BeginPopupContextItem("velocity")) {
@@ -351,6 +361,13 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
             if (ImGui::SliderInt(tr("Velocity"), &velocity, Step::kMinVelocity, Step::kMaxVelocity)) {
                 cell.setVelocity(velocity);
                 cell.setActive(true);   // 調了力度就代表要這一步發聲
+            }
+            // 機率（組員 B 加的）：每次播到這一格有幾 % 的機會發聲
+            int chance = cell.getProbability();
+            ImGui::SetNextItemWidth(180.f);
+            if (ImGui::SliderInt(tr("Chance"), &chance, 0, Step::kMaxProbability, "%d%%")) {
+                cell.setProbability(chance);
+                cell.setActive(true);
             }
             if (ImGui::Button(cell.getIsActive() ? tr("Turn off") : tr("Turn on"))) {
                 cell.toggle();

@@ -1,6 +1,7 @@
 #include "core/Pattern.h"
 
 #include <algorithm>
+#include <random>
 #include <stdexcept>
 #include <utility>
 
@@ -94,11 +95,36 @@ int Pattern::playStep(int step) {
             }
             continue;
         }
+        // 機率格：鼓音軌這一格打開、但沒骰中，這一次就不發聲（旋律音軌照音符播，不用機率）
+        if (!track.isMelody() && track.isStepActive(step) &&
+            !rollChance(track.getStep(step).getProbability())) {
+            continue;
+        }
         if (track.playStep(step)) {
             ++sounded;
         }
     }
     return sounded;
+}
+
+namespace {
+std::mt19937& randomEngine() {
+    static std::mt19937 engine{std::random_device{}()};
+    return engine;
+}
+}  // namespace
+
+void Pattern::setRandomSeed(unsigned int seed) { randomEngine().seed(seed); }
+
+bool Pattern::rollChance(int percent) {
+    if (percent >= Step::kMaxProbability) {
+        return true;   // 100%：不用骰，也不會用掉亂數
+    }
+    if (percent <= 0) {
+        return false;
+    }
+    std::uniform_int_distribution<int> dice(0, Step::kMaxProbability - 1);
+    return dice(randomEngine()) < percent;
 }
 
 void Pattern::stopAll() {
@@ -129,6 +155,7 @@ Pattern Pattern::duplicate(std::string newName) const {
             const Step& s = src.getStep(i);
             dst.setStepActive(i, s.getIsActive());
             dst.getStep(i).setVelocity(s.getVelocity());
+            dst.getStep(i).setProbability(s.getProbability());
         }
         // 旋律音軌（組員 A）：種類、音高範圍、音符也要一起複製
         dst.setKind(src.getKind());

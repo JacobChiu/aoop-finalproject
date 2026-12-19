@@ -284,6 +284,42 @@ void testMuteSolo() {
     copy.stopAll();
 }
 
+void testProbability() {
+    Step s;
+    CHECK(s.getProbability() == 100);
+    s.setProbability(150);
+    CHECK(s.getProbability() == 100);
+    s.setProbability(-5);
+    CHECK(s.getProbability() == 0);
+
+    Pattern p = Pattern::makeDefault("P", kSamples);
+    p.getTrack(0).setStepActive(0, true);
+    p.getTrack(1).setStepActive(0, true);
+    p.getTrack(1).getStep(0).setProbability(0);   // Snare 第 1 格：永遠不響
+    for (int i = 0; i < 50; ++i) CHECK(p.playStep(0) == 1);
+
+    // 50%：播 2000 次，大約一半（固定種子，結果每次都一樣）
+    Pattern::setRandomSeed(1234);
+    p.getTrack(1).getStep(0).setProbability(50);
+    int snareHits = 0;
+    for (int i = 0; i < 2000; ++i) snareHits += p.playStep(0) - 1;
+    CHECK(snareHits > 850 && snareHits < 1150);
+
+    // 同一個種子：同樣的結果
+    Pattern::setRandomSeed(99);
+    std::vector<int> first;
+    for (int i = 0; i < 30; ++i) first.push_back(p.playStep(0));
+    Pattern::setRandomSeed(99);
+    std::vector<int> second;
+    for (int i = 0; i < 30; ++i) second.push_back(p.playStep(0));
+    CHECK(first == second);
+
+    Pattern copy = p.duplicate("Copy");                // 複製也帶著機率
+    CHECK(copy.getTrack(1).getStep(0).getProbability() == 50);
+    p.stopAll();
+    copy.stopAll();
+}
+
 }  // namespace
 
 int main() {
@@ -299,6 +335,7 @@ int main() {
         {"Pattern duplicate", testDuplicate},
         {"Pattern in std::vector", testPatternsInVector},
         {"Pattern mute / solo", testMuteSolo},
+        {"Pattern step probability", testProbability},
     };
 
     for (const auto& [name, fn] : tests) {

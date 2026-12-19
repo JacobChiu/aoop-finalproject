@@ -54,6 +54,15 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
     }
     out["steps"]    = steps;
     out["velocity"] = velocity;
+    std::vector<int> chance;
+    bool             anyChance = false;
+    for (int i = 0; i < Pattern::kStepCount; ++i) {
+        chance.push_back(track.getStep(i).getProbability());
+        anyChance = anyChance || chance.back() < Step::kMaxProbability;
+    }
+    if (anyChance) {
+        out["chance"] = chance;   // 機率格：全部 100% 就不寫
+    }
 
     // 旋律音軌（組員 A）。鼓音軌不寫這些欄位，舊的存檔也能照常讀取。
     if (track.isMelody()) {
@@ -105,6 +114,15 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
         }
         for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(velocity.size()); ++i) {
             track.getStep(i).setVelocity(velocity.at(i).get<int>());   // 超出 0~127 會被夾住
+        }
+    }
+    if (in.contains("chance")) {   // 機率格（沒有這個欄位 = 全部 100%）
+        const json& chance = in.at("chance");
+        if (!chance.is_array()) {
+            throw ProjectFileError("Track \"" + track.getTrackName() + "\" has invalid chance data.");
+        }
+        for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(chance.size()); ++i) {
+            track.getStep(i).setProbability(chance.at(i).get<int>());
         }
     }
 

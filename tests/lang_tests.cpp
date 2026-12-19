@@ -50,16 +50,22 @@ void testMissingFallsBackToEnglish() {
 void testFormatStringsKeepPlaceholders() {
     // 翻譯必須保留一樣的 %d / %s，不然 ImGui::Text(tr(...), n) 會讀錯參數
     const char* keys[] = {"Bar %d/%d  %s  %2d/16", "%d tracks, %d steps on", "Delete \"%s\"?",
-                          "Vol %.0f", "Step %d  %s  velocity %d", "Bar %d: %s"};
+                          "Vol %.0f", "Step %d  %s  velocity %d  chance %d%%", "Bar %d: %s"};
     for (const char* key : keys) {
         CHECK(lang::hasTranslation(key));
+        // 取出所有 %d / %s / %.0f / %%（依序），比較原文和翻譯是否一樣
         auto specs = [](const char* s) {
             std::string out;
-            for (const char* p = s; *p; ++p) {
-                if (*p == '%') {
-                    while (*p && !((*p >= 'a' && *p <= 'z'))) out += *p++;
-                    if (*p) out += *p;
+            for (const char* p = s; *p != '\0'; ++p) {
+                if (*p != '%') continue;
+                if (p[1] == '%') {   // "%%" = 一個百分比符號
+                    out += "%%";
+                    ++p;
+                    continue;
                 }
+                out += *p;
+                while (p[1] != '\0' && !(p[1] >= 'a' && p[1] <= 'z')) out += *++p;
+                if (p[1] != '\0') out += *++p;
             }
             return out;
         };

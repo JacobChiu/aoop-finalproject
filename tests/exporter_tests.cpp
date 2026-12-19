@@ -107,6 +107,7 @@ bool sameContent(const Project& a, const Project& b) {
             }
             for (int s = 0; s < Pattern::kStepCount; ++s) {
                 if (ta.isStepActive(s) != tb.isStepActive(s) ||
+                    ta.getStep(s).getProbability() != tb.getStep(s).getProbability() ||
                     ta.getStep(s).getVelocity() != tb.getStep(s).getVelocity()) {
                     return false;
                 }
@@ -124,6 +125,7 @@ Project makeRichProject() {
     Pattern& first = project.getPattern(0);
     for (int s : {0, 4, 8, 12}) first.getTrack(0).setStepActive(s, true);
     first.getTrack(0).getStep(4).setVelocity(90);
+    first.getTrack(0).getStep(8).setProbability(35);   // 機率格
     first.getTrack(1).setStepActive(4, true);
     first.getTrack(1).setStepActive(12, true);
     first.getTrack(2).setVolume(35.f);
@@ -166,6 +168,8 @@ void testRoundTrip() {
     CHECK(sameContent(original, loaded));
     CHECK(loaded.getBpm() == 133);
     CHECK(loaded.getSwing() == 62);
+    CHECK(loaded.getPattern(0).getTrack(0).getStep(8).getProbability() == 35);
+    CHECK(loaded.getPattern(0).getTrack(1).getStep(8).getProbability() == 100);
     CHECK(loaded.getPattern(1).getTrack(3).isMuted());
     CHECK(loaded.getPattern(1).getTrack(1).isSoloed());
     CHECK(!loaded.getPattern(0).getTrack(3).isMuted());

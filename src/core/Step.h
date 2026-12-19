@@ -11,6 +11,7 @@ public:
     static constexpr int kMinVelocity     = 0;
     static constexpr int kMaxVelocity     = 127;
     static constexpr int kDefaultVelocity = 127;
+    static constexpr int kMaxProbability  = 100;   // 機率格（組員 B 加的）：100% = 每次都響
 
     Step() = default;
     explicit Step(bool active, int velocity = kDefaultVelocity);
@@ -22,7 +23,12 @@ public:
     int  getVelocity() const;
     void setVelocity(int velocity);   // 超出範圍會被夾到 0~127
 
+    // 機率（組員 B 加的，Elektron 風格）：每次播到這一格，有幾 % 的機會真的發聲。0~100，預設 100
+    int  getProbability() const;
+    void setProbability(int percent);   // 超出範圍會被夾到 0~100
+
 private:
     bool isActive = false;
     int  velocity = kDefaultVelocity;
+    int  probability = kMaxProbability;
 };

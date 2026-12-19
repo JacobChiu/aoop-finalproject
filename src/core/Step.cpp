@@ -15,3 +15,7 @@ bool Step::getIsActive() const { return isActive; }
 int Step::getVelocity() const { return velocity; }
 
 void Step::setVelocity(int v) { velocity = std::clamp(v, kMinVelocity, kMaxVelocity); }
+
+int Step::getProbability() const { return probability; }
+
+void Step::setProbability(int percent) { probability = std::clamp(percent, 0, kMaxProbability); }

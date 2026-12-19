@@ -56,6 +56,9 @@ public:
     // 讓每條音軌播放第 step 步，回傳這一步實際發聲的音軌數（給 GUI 做視覺回饋用）。
     // step 必須在 0~15，沒有任何音軌時也會檢查。
     int  playStep(int step);
+
+    // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
+    static void setRandomSeed(unsigned int seed);
     void stopAll();
 
     // ---- 其他 ---------------------------------------------------------------
@@ -73,6 +76,7 @@ public:
 private:
     void        checkTrackIndex(int index) const;
     static void checkStep(int step);
+    static bool rollChance(int percent);   // 有 percent% 的機會回傳 true
 
     std::string                  name;
     std::vector<InstrumentTrack> tracks;
