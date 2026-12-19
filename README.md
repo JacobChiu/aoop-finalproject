@@ -51,7 +51,7 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 16 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 1,970 個檢查。
+共有 17 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 2,000 個檢查。
 Build 完之後在 VS Code 終端機（PowerShell）可以一行全部跑完，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
@@ -111,7 +111,8 @@ src/export/
 ├─ Exporter.h/.cpp         [B] 抽象類別：「把 Project 寫成某種檔案格式」的共同介面
 ├─ JsonExporter.h/.cpp     [B] 繼承 Exporter：存成 .json，也能讀回來
 ├─ MidiExporter.h/.cpp     [B] 繼承 Exporter：匯出標準 MIDI 檔（.mid）
-└─ WavExporter.h/.cpp      [B] 繼承 Exporter：離線混音成 .wav
+├─ WavExporter.h/.cpp      [B] 繼承 Exporter：離線混音成 .wav
+└─ SampleCollector.h/.cpp  [B] 存檔時把匯入的 .wav 收進「專案名稱_sounds」資料夾
 src/platform/
 ├─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
 ├─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗
@@ -131,6 +132,7 @@ tests/midi_tests.cpp       [B] MidiExporter 單元測試（用小小的 MIDI 讀
 tests/wav_tests.cpp        [B] WavExporter 單元測試（和原本的音檔一個取樣點一個取樣點比對）
 tests/sound_tests.cpp      [B] Tune / Decay / Pan / Choke / Ratchet 單元測試（WAV 逐個取樣點比對）
 tests/kit_tests.cpp        [B] 內建鼓組單元測試
+tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走整個資料夾 → 再打開）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 assets/samples/kits/       內建鼓組 808 / 909 / lofi（kick、snare、closed_hat、open_hat、clap、tom）
@@ -257,7 +259,7 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
 | 檔案 | 改了什麼 | 為什麼 |
 |---|---|---|
 | `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set | 機率格、連打 |
-| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製） | Mute / Solo、Tune / Decay / Pan、Choke |
+| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製）；加 `relocateSample()`（只改記住的路徑） | Mute / Solo、Tune / Decay / Pan、Choke、存檔收集音檔 |
 | `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
 | `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
 | `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
@@ -632,6 +634,24 @@ std::vector<std::string> missing;                            // 找不到的音�
 Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDir(), &missing);
 ```
 
+### 自己匯入的音檔：存檔時自動收進專案資料夾（SampleCollector，組員 B）
+
+存檔時，程式會把「自己匯入的 .wav」複製一份到專案檔旁邊的資料夾，.json 裡記相對路徑：
+
+```
+D:/作業/my beat.json
+D:/作業/my beat_sounds/我的大鼓.wav      ← 存檔時自動複製進來
+```
+
+**換電腦、交作業、帶去 demo：把 `.json` 和 `_sounds` 資料夾一起複製就好**，打開就有聲音（像 DAW 的「收集檔案」）。
+
+- 內建音色（預設、808、909、Lo-fi）不複製，本來就跟著程式走。
+- 同一個檔案用在好幾條音軌只複製一次；不同檔案但同名時，第二個變成「kick (2).wav」，不會互相覆蓋。
+- 原本的檔案不動，程式也不會刪除任何檔案；另存新檔到別的地方時，聲音也會複製到新位置。
+- 複製失敗（例如磁碟滿了）會照樣存檔，那條音軌繼續用原本的位置，並跳出提示說是哪個檔案。
+- 以前存的（記完整路徑的）.json 照樣打得開，下次存檔時才收進資料夾。
+- 存檔只改「記住的路徑」，不會重新讀音檔，所以播放中按 Ctrl+S 聲音也不會斷；這個改變也不算一步復原。
+
 ### 檔案格式（.json，第 1 版）
 
 ```json
@@ -647,7 +667,7 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
         { "name": "Kick", "volume": 80.0, "builtinSample": "kick.wav",
           "steps": "x...x...x...x...",
           "velocity": [127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127] },
-        { "name": "My sound", "volume": 70.0, "sampleFile": "D:/sounds/my.wav",
+        { "name": "My sound", "volume": 70.0, "sampleFile": "my beat_sounds/my.wav",
           "steps": "....x.......x...",
           "velocity": [127, 127, 127, 127, 100, 127, 127, 127, 127, 127, 127, 127, 90, 127, 127, 127] },
         { "name": "Bass", "volume": 80.0, "builtinSample": "bass.wav",
@@ -664,7 +684,7 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
 | 欄位 | 說明 |
 |---|---|
 | `builtinSample` | 內建音色（`assets/samples/` 裡的檔案），只記檔名，**換電腦開也找得到** |
-| `sampleFile` | 自己匯入的音色，記完整路徑；沒有音色的音軌兩個都不寫 |
+| `sampleFile` | 自己匯入的音色：在專案資料夾裡（`_sounds`）記相對路徑，其他記完整路徑；沒有音色的音軌兩個都不寫 |
 | `steps` | 16 個字，`x` = 打開、`.` = 關閉，用文字編輯器打開也看得懂 |
 | `velocity` | 每一格的力度 0~127 |
 | `ratchet` | 每一格連打幾下 1~4；全部 1 就不寫 |
