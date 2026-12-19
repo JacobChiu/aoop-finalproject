@@ -139,7 +139,7 @@ tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 assets/samples/kits/<id>/  內建鼓組：kit.json（名稱、年份、介紹、來源、授權、聲音清單）+ 音檔
 tools/audio.py             [B] 產生音檔的共用小工具（讀寫 wav、剪空白、濾波、降精度）
-tools/make_kits.py         [B] 用 NumPy / SciPy 合成的鼓組（808、909…，可重新產生）
+tools/make_kits.py         [B] 用 NumPy / SciPy 合成的鼓組（808、909、Trap、House、Amapiano、Phonk，可重新產生）
 tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓組（Rhythm King、CR-78、LinnDrum、TR-505、原聲鼓、SP-1200 風格、Lo-fi）
 ```
 
@@ -279,7 +279,13 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | Roland TR-505 | 1986 | 14 | 真機錄音（oramics/sampled DM/TR-505） | Public Domain |
 | SP-1200 風格 | 1987 | 16 | 原聲鼓 → 12-bit、26.04 kHz、drop-sample（不是 E-mu 的音色，是模仿它的「髒」） | CC0 |
 | Lo-fi | 2016 | 9 | 原聲鼓 → 22.05 kHz、10-bit、飽和、4.5 kHz 低通，像舊卡帶 | CC0 |
+| Trap | 2010 年代 | 8 | 合成：清脆的拍手、很緊的 hi-hat、短而有力的大鼓。長長的 808 低音放在旋律軌（有音高才能跟調） | 原創 |
+| Modern House | 2010 年代 | 10 | 合成：短而厚的大鼓、有空間感的拍手、沙鈴、邦哥 | 原創 |
+| Amapiano | 2020 年代 | 10 | 合成：圓潤的大鼓、很多沙鈴和木頭聲。招牌的 log drum 是有音高的低音，放在旋律軌 | 原創 |
+| Phonk | 2020 年代 | 7 | 合成：破音的 808 大鼓、推到很髒的 808 cowbell | 原創 |
 | 原聲鼓 Studio Drums | — | 16 | 真的爵士鼓錄音（[Versilian Community Sample Library](https://github.com/sgossner/VCSL)）。VCSL 只有高、低兩顆 Tom，中 Tom 用低的升 4 個半音 | CC0 |
+
+近代的四套沒有「原廠」，年份代表那個風格流行起來的時間，聲音照各風格的常見做法：Amapiano 的 log drum 是有音高的打擊低音，來自 FL Studio 合成器 Fruity DX10 的「Log Drum」音色，由 MDU aka TRP 帶紅（[Mixmag](https://mixmag.net/feature/amapiano-second-wave-black-south-africa-culture-innovation-townships)、[Wikipedia](https://en.wikipedia.org/wiki/Amapiano)）；Phonk 的招牌是破音的 808 cowbell，drift phonk 甚至拿它當旋律（[Wikipedia](https://en.wikipedia.org/wiki/Phonk)、[Native Instruments](https://blog.native-instruments.com/phonk-music/)）。
 
 年份：MRK-2 1971 年（[Reverb](https://reverb.com/news/gear-tribute-the-maestro-rhythm-king-mrk2-sly-stones-favorite-drum-machine)）、CR-78 1978 年（[Roland](https://articles.roland.com/?p=75463)）、TR-808 1980 年、TR-909 1983 年（Wikipedia）、LinnDrum 1982 年（[Wikipedia](https://en.wikipedia.org/wiki/LinnDrum)）、TR-505 1986 年（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-505)）。
 

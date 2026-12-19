@@ -1,0 +1,51 @@
+{
+  "name": "Trap",
+  "maker": "Synthesized",
+  "year": 2012,
+  "about": "Crisp claps and tight hats. Add the 808 Bass melody track for the low end.",
+  "about_zh": "清脆的拍手、很緊的 hi-hat。低音請加旋律軌的 808 Bass。",
+  "source": "tools/make_kits.py (synthesized)",
+  "license": "Original work (no samples)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Rim"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Crash"
+    },
+    {
+      "role": "shaker",
+      "file": "shaker.wav",
+      "name": "Shaker"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "name": "Phonk",
+  "maker": "Synthesized",
+  "year": 2021,
+  "about": "Distorted 808 kick and the signature dirty 808 cowbell.",
+  "about_zh": "破音的 808 大鼓和招牌的髒 808 cowbell。",
+  "source": "tools/make_kits.py (synthesized)",
+  "license": "Original work (no samples)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "cowbell",
+      "file": "cowbell.wav",
+      "name": "Cowbell"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Crash"
+    }
+  ]
+}

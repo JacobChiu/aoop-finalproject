@@ -1,0 +1,61 @@
+{
+  "name": "Modern House",
+  "maker": "Synthesized",
+  "year": 2015,
+  "about": "Thick short kick, roomy clap, shaker and bongos.",
+  "about_zh": "短而厚的大鼓、有空間感的拍手、沙鈴和邦哥鼓。",
+  "source": "tools/make_kits.py (synthesized)",
+  "license": "Original work (no samples)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Rim"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "ride",
+      "file": "ride.wav",
+      "name": "Ride"
+    },
+    {
+      "role": "shaker",
+      "file": "shaker.wav",
+      "name": "Shaker"
+    },
+    {
+      "role": "high_conga",
+      "file": "high_conga.wav",
+      "name": "Bongo Hi"
+    },
+    {
+      "role": "low_conga",
+      "file": "low_conga.wav",
+      "name": "Bongo Lo"
+    }
+  ]
+}
