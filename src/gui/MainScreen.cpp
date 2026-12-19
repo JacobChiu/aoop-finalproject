@@ -2,6 +2,7 @@
 
 #include "core/Lang.h"
 
+#include "core/Kit.h"
 #include "gui/Theme.h"
 #include "gui/Widgets.h"
 
@@ -23,7 +24,7 @@ void centerNextPopup() {
 MainScreen::MenuAction MainScreen::draw(const ImVec2& displaySize, Project& project,
                                         PlaybackEngine& engine, DrumPads& pads) {
     float      menuBarHeight = 0.f;
-    MenuAction action        = drawMenuBar(menuBarHeight);
+    MenuAction action        = drawMenuBar(menuBarHeight, project, engine);
 
     const float top  = menuBarHeight;
     const float bar  = theme::kTopBarHeight;
@@ -57,7 +58,7 @@ MainScreen::MenuAction MainScreen::draw(const ImVec2& displaySize, Project& proj
     return action;
 }
 
-MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
+MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight, Project& project, const PlaybackEngine& engine) {
     MenuAction action = MenuAction::None;
     if (ImGui::BeginMainMenuBar()) {
         if (ImGui::BeginMenu(tr("File"))) {
@@ -99,6 +100,7 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
             }
             ImGui::EndMenu();
         }
+        drawKitMenu(project, engine);
         // 語言選單：選項文字固定用各自的語言寫，切換後還找得到
         if (ImGui::BeginMenu(lang::getLanguage() == lang::Language::Chinese ? "語言 Language###lang"
                                                                             : "Language 語言###lang")) {
@@ -114,6 +116,42 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight) {
         ImGui::EndMainMenuBar();
     }
     return action;
+}
+
+// 鼓組選單：整個專案換成某一套內建鼓組，或把鼓組其他的聲音（Open Hat、Tom）加進目前的 Pattern。
+// 會換音檔，所以播放中不能用（和編輯畫面「載入音色」一樣）。改完可以 Ctrl+Z 復原
+void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
+    if (!ImGui::BeginMenu(tr("Kit"))) {
+        return;
+    }
+    const bool playing = engine.isPlaying();
+    if (playing) {
+        ImGui::TextColored(theme::kAccent, "%s", tr("Stop playback to change the kit."));
+        ImGui::Separator();
+    }
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Use for the whole project:"));
+    for (const kit::KitInfo& info : kit::builtInKits()) {
+        const char* label = std::string(info.id) == "default" ? tr("Default") : info.name;
+        if (ImGui::MenuItem(label, nullptr, false, !playing)) {
+            const int changed = kit::apply(project, info.id);
+            if (std::string(info.id) != "default") {
+                lastKit = info.id;
+            }
+            char text[160];
+            std::snprintf(text, sizeof(text), tr("%d tracks now use the %s kit."), changed, label);
+            showMessage(tr("Kit"), text);
+        }
+    }
+    ImGui::Separator();
+    char addLabel[160];
+    std::snprintf(addLabel, sizeof(addLabel), tr("Add the rest of the %s kit to this pattern"), lastKit.c_str());
+    if (ImGui::MenuItem(addLabel, nullptr, false, !playing)) {
+        const int added = kit::addMissing(project.getCurrentPattern(), project.getSamplesDir(), lastKit);
+        char text[160];
+        std::snprintf(text, sizeof(text), tr("Added %d tracks (open hi-hat and closed hi-hat cut each other off)."), added);
+        showMessage(tr("Kit"), text);
+    }
+    ImGui::EndMenu();
 }
 
 MainScreen::MenuAction MainScreen::drawSaveChangesQuestion() {
