@@ -75,6 +75,8 @@ const KitInfo*              findKit(const std::string& samplesDir, const std::st
 // 這套鼓組裡這個角色的音檔（samplesDir + "/" + 相對路徑）；鼓組沒有這個聲音時回傳空字串
 std::string sampleFor(const std::string& samplesDir, const std::string& kitId, Role role);
 
+// 這條音軌載入的是哪一套鼓組的哪個聲音；不是內建鼓組的音檔回傳 nullptr
+const Sound* findSound(const InstrumentTrack& track, const std::string& samplesDir);
 // 這條音軌是什麼角色（規則見最上面）。旋律音軌一律是 Unknown
 Role roleOfTrack(const InstrumentTrack& track, const std::string& samplesDir);
 
@@ -83,7 +85,20 @@ Role roleOfTrack(const InstrumentTrack& track, const std::string& samplesDir);
 // 回傳換了幾條音軌
 int apply(Project& project, const std::string& kitId);
 
-// 把這套鼓組有、但這個 Pattern 還沒有的聲音加成新的音軌（照 kit.json 的順序）。回傳加了幾條
-int addMissing(Pattern& pattern, const std::string& samplesDir, const std::string& kitId);
+// 換鼓組（鼓組選單用）：讓這個 Pattern 變成這套鼓組的完整組成。
+//  1. 已經有的鼓聲（看音檔認角色）換成新鼓組同一個角色的聲音；步驟、力度、機率都不動。
+//     名字還是原本鼓組的叫法（沒被使用者改過）時，跟著改成新鼓組的叫法（例如 "Sidestick"）
+//  2. 新鼓組有、這個 Pattern 還沒有的聲音，加成新的音軌
+//  3. 新鼓組沒有的內建鼓聲：一個音符都沒有就刪掉；有音符就保留（繼續用原本的聲音）
+//  4. 鼓組的音軌照 kit.json 的順序排在最前面（打擊墊 1 = Kick…），其他音軌（旋律、
+//     自己的音檔）維持原本的相對順序，排在後面
+// 只改這一個 Pattern，其他 Pattern 不動
+struct UseResult {
+    int replaced = 0;   // 換了聲音
+    int added    = 0;   // 新增
+    int removed  = 0;   // 刪掉（新鼓組沒有、又是空的）
+    int kept     = 0;   // 新鼓組沒有、但有音符所以保留
+};
+UseResult useKit(Pattern& pattern, const std::string& samplesDir, const std::string& kitId);
 
 }  // namespace kit

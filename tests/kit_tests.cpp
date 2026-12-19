@@ -127,29 +127,76 @@ void testApply() {
     CHECK(project.getPattern(0).getTrack(2).getWavFilePath() == kSamples + "/hihat.wav");
 }
 
-void testAddMissingAndChoke() {
+int indexOfRole(const Pattern& p, kit::Role role) {
+    for (int i = 0; i < p.getTrackCount(); ++i) {
+        if (kit::roleOfTrack(p.getTrack(i), kSamples) == role) return i;
+    }
+    return -1;
+}
+
+void testUseKitBuildsTheLineup() {
     Project  project(kSamples);
     Pattern& p = project.getPattern(0);
-    const int expected = static_cast<int>(kit::findKit(kSamples, "808")->sounds.size()) - 4;
-    CHECK(kit::addMissing(p, kSamples, "808") == expected);   // 預設四軌以外的全部
-    CHECK(p.getTrackCount() == 4 + expected);
-    int open = -1;
+    p.getTrack(0).setStepActive(0, true);   // 原本的大鼓有一個音符
+    p.getTrack(0).getStep(0).setVelocity(90);
+    const kit::KitInfo* tr808 = kit::findKit(kSamples, "808");
+
+    const kit::UseResult r = kit::useKit(p, kSamples, "808");
+    CHECK(r.replaced == 4);   // Kick / Snare / Hi-Hat / Clap 換成 808 的
+    CHECK(r.added == static_cast<int>(tr808->sounds.size()) - 4);
+    CHECK(r.removed == 0 && r.kept == 0);
+    CHECK(p.getTrackCount() == static_cast<int>(tr808->sounds.size()));
+    // 照 kit.json 的順序排，名字是 808 的叫法
     for (int i = 0; i < p.getTrackCount(); ++i) {
-        if (kit::roleOfTrack(p.getTrack(i), kSamples) == kit::Role::OpenHat) open = i;
+        CHECK(kit::roleOfTrack(p.getTrack(i), kSamples) == tr808->sounds[i].role);
+        CHECK(p.getTrack(i).getTrackName() == tr808->sounds[i].name);
     }
-    CHECK(open >= 4);
-    CHECK(p.getTrack(2).getChokeGroup() == 1 && p.getTrack(open).getChokeGroup() == 1);   // closed / open hat 自動互切
-    CHECK(p.getTrack(0).getChokeGroup() == 0);
-    CHECK(kit::addMissing(p, kSamples, "808") == 0);   // 已經都有了
-    CHECK(kit::addMissing(p, kSamples, "default") == 0);
+    // 步驟和力度不動
+    CHECK(p.getTrack(0).isStepActive(0) && p.getTrack(0).getStep(0).getVelocity() == 90);
+    // closed / open hat 自動互切
+    CHECK(p.getTrack(indexOfRole(p, kit::Role::ClosedHat)).getChokeGroup() == 1);
+    CHECK(p.getTrack(indexOfRole(p, kit::Role::OpenHat)).getChokeGroup() == 1);
+    // 再用一次同一套：什麼都不用換
+    const kit::UseResult again = kit::useKit(p, kSamples, "808");
+    CHECK(again.replaced == 0 && again.added == 0 && again.removed == 0);
+    // 其他 Pattern 不動（addPattern 之後 p 就失效了，所以放最後）
+    project.addPattern("B");
+    CHECK(project.getPattern(1).getTrackCount() == 4);
+    CHECK(project.getPattern(0).getTrackCount() == static_cast<int>(tr808->sounds.size()));
+}
+
+void testUseKitRemovesOnlyEmptyTracks() {
+    Project  project(kSamples);
+    Pattern& p = project.getPattern(0);
+    kit::useKit(p, kSamples, "808");
+    const int cowbell = indexOfRole(p, kit::Role::Cowbell);
+    p.getTrack(cowbell).setStepActive(3, true);   // cowbell 有音符
+    p.getTrack(indexOfRole(p, kit::Role::Kick)).setTrackName("Boom");   // 使用者改過名字
+    InstrumentTrack& mine = p.addTrack("My loop");   // 自己的音檔
+    CHECK(mine.loadWavFile(kSamples + "/bass.wav"));
+    InstrumentTrack& melody = p.addTrack("Bass");
+    melody.setKind(TrackKind::Melody);
+
+    // 預設鼓組只有四個聲音：其他空的鼓聲刪掉，有音符的 cowbell 留著
+    const kit::UseResult r = kit::useKit(p, kSamples, "default");
+    CHECK(r.replaced == 4);
+    CHECK(r.kept == 1);
+    CHECK(r.removed == static_cast<int>(kit::findKit(kSamples, "808")->sounds.size()) - 5);
+    CHECK(p.getTrackCount() == 4 + 1 + 2);   // 四個預設 + cowbell + 自己的 + 旋律
+    CHECK(p.getTrack(0).getTrackName() == "Boom");   // 改過的名字不動
+    CHECK(p.getTrack(0).getWavFilePath() == kSamples + "/kick.wav");
+    CHECK(p.getTrack(2).getTrackName() == "Hi-Hat");
+    CHECK(kit::roleOfTrack(p.getTrack(4), kSamples) == kit::Role::Cowbell);   // 鼓組以外的排在後面，順序不變
+    CHECK(p.getTrack(4).getWavFilePath() == kSamples + "/kits/808/cowbell.wav");
+    CHECK(p.getTrack(5).getTrackName() == "My loop" && p.getTrack(6).getTrackName() == "Bass");
+    CHECK(kit::useKit(p, kSamples, "no-such-kit").replaced == 0);
 
     // 存檔：鼓組的音檔用相對路徑（換一台電腦也找得到）
     std::stringstream file;
     JsonExporter().write(project, file);
-    CHECK(file.str().find("kits/808/open_hat.wav") != std::string::npos);
+    CHECK(file.str().find("kits/808/cowbell.wav") != std::string::npos);
     const Project loaded = JsonExporter().read(file, kSamples);
-    CHECK(loaded.getPattern(0).getTrack(open).getWavFilePath() == kSamples + "/kits/808/open_hat.wav");
-    CHECK(loaded.getPattern(0).getTrack(open).getChokeGroup() == 1);
+    CHECK(loaded.getPattern(0).getTrack(4).getWavFilePath() == kSamples + "/kits/808/cowbell.wav");
 }
 
 }  // namespace
@@ -160,7 +207,8 @@ int main() {
         {"Kit catalog from kit.json", testCatalog},
         {"Role from the loaded sample", testRoleFromSample},
         {"Apply a kit to the project", testApply},
-        {"Add missing sounds, hats choke", testAddMissingAndChoke},
+        {"Use a kit: full lineup in kit order", testUseKitBuildsTheLineup},
+        {"Use a kit: only empty tracks are removed", testUseKitRemovesOnlyEmptyTracks},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

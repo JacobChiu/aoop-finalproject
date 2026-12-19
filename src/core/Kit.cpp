@@ -254,6 +254,20 @@ std::string sampleFor(const std::string& samplesDir, const std::string& kitId, R
     return fs::exists(fs::u8path(path), ec) ? path : "";
 }
 
+// 這條音軌載入的是哪一套鼓組的哪個聲音；不是內建鼓組的音檔回傳 nullptr
+const Sound* findSound(const InstrumentTrack& track, const std::string& samplesDir) {
+    const auto relative = relativeInside(track.getWavFilePath(), samplesDir);
+    if (!relative) {
+        return nullptr;
+    }
+    for (const KitInfo& kit : builtInKits(samplesDir)) {
+        for (const Sound& sound : kit.sounds) {
+            if (sound.relativePath == *relative) return &sound;
+        }
+    }
+    return nullptr;
+}
+
 Role roleOfTrack(const InstrumentTrack& track, const std::string& samplesDir) {
     if (track.isMelody()) {
         return Role::Unknown;
@@ -261,41 +275,83 @@ Role roleOfTrack(const InstrumentTrack& track, const std::string& samplesDir) {
     if (track.getWavFilePath().empty()) {
         return roleOf(track.getTrackName());   // 還沒有音檔：只能看名字
     }
-    const auto relative = relativeInside(track.getWavFilePath(), samplesDir);
-    if (!relative) {
-        return Role::Unknown;   // 使用者自己的音檔：不動
-    }
-    for (const KitInfo& kit : builtInKits(samplesDir)) {
-        for (const Sound& sound : kit.sounds) {
-            if (sound.relativePath == *relative) return sound.role;
-        }
-    }
-    return Role::Unknown;   // 內建資料夾裡、但不是鼓組的聲音（例如 bass.wav）
+    // 內建鼓組的音檔 → 查 kit.json；自己的音檔、或內建資料夾裡不是鼓的聲音（bass.wav）→ Unknown
+    const Sound* sound = findSound(track, samplesDir);
+    return sound != nullptr ? sound->role : Role::Unknown;
 }
 
-int addMissing(Pattern& pattern, const std::string& samplesDir, const std::string& kitId) {
+UseResult useKit(Pattern& pattern, const std::string& samplesDir, const std::string& kitId) {
+    UseResult      result;
     const KitInfo* kit = findKit(samplesDir, kitId);
     if (kit == nullptr) {
-        return 0;
+        return result;
     }
-    int added = 0;
+
+    // 1 + 3：已經有的鼓聲換掉，或（新鼓組沒有時）刪掉 / 保留
+    for (int i = pattern.getTrackCount() - 1; i >= 0; --i) {
+        InstrumentTrack& track = pattern.getTrack(i);
+        const Role       role  = roleOfTrack(track, samplesDir);
+        if (role == Role::Unknown) {
+            continue;   // 旋律、自己的音檔、認不出來的：不動
+        }
+        const Sound* sound = kit->find(role);
+        if (sound == nullptr) {
+            if (track.getActiveStepCount() == 0 && !track.getWavFilePath().empty()) {
+                pattern.removeTrack(i);
+                ++result.removed;
+            } else {
+                ++result.kept;
+            }
+            continue;
+        }
+        const Sound* old = findSound(track, samplesDir);
+        const bool   defaultNamed =
+            track.getTrackName() == defaultName(role) || (old != nullptr && track.getTrackName() == old->name);
+        const std::string path = samplesDir + "/" + sound->relativePath;
+        if (path != track.getWavFilePath() && track.loadWavFile(path)) {
+            ++result.replaced;
+        }
+        if (defaultNamed) {
+            track.setTrackName(sound->name);
+        }
+    }
+
+    // 2：還沒有的聲音加在最後
     for (const Sound& sound : kit->sounds) {
         const bool present = std::any_of(pattern.begin(), pattern.end(), [&](const InstrumentTrack& t) {
             return roleOfTrack(t, samplesDir) == sound.role;
         });
-        const std::string path = sampleFor(samplesDir, kitId, sound.role);
-        if (present || path.empty()) {
+        if (present) {
             continue;
         }
         InstrumentTrack& track = pattern.addTrack(sound.name);
-        if (track.loadWavFile(path)) {
-            ++added;
+        if (track.loadWavFile(samplesDir + "/" + sound.relativePath)) {
+            ++result.added;
         } else {
             pattern.removeTrack(pattern.getTrackCount() - 1);
         }
     }
+
+    // 4：鼓組的音軌照 kit.json 的順序排到最前面（穩定排序：同一個角色有兩條時維持原本先後）
+    auto orderOf = [&](const InstrumentTrack& t) {
+        const Role role = roleOfTrack(t, samplesDir);
+        for (std::size_t k = 0; k < kit->sounds.size(); ++k) {
+            if (kit->sounds[k].role == role) return static_cast<int>(k);
+        }
+        return static_cast<int>(kit->sounds.size());   // 其他音軌排在後面
+    };
+    for (int target = 0; target < pattern.getTrackCount(); ++target) {
+        int best = target;
+        for (int i = target + 1; i < pattern.getTrackCount(); ++i) {
+            if (orderOf(pattern.getTrack(i)) < orderOf(pattern.getTrack(best))) best = i;
+        }
+        if (best != target) {
+            pattern.moveTrack(best, target);
+        }
+    }
+
     chokeHats(pattern, samplesDir);
-    return added;
+    return result;
 }
 
 int apply(Project& project, const std::string& kitId) {

@@ -120,7 +120,8 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight, Project& pr
     return action;
 }
 
-// 鼓組選單：整個專案換成某一套內建鼓組，或把鼓組其他的聲音（Open Hat、Tom）加進目前的 Pattern。
+// 鼓組選單：目前的 Pattern 換成某一套鼓組的完整組成（kit::useKit），
+// 或在子選單裡「每個 Pattern 只換聲音」（kit::apply）。
 // 會換音檔，所以播放中不能用（和編輯畫面「載入音色」一樣）。改完可以 Ctrl+Z 復原
 void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
     if (!ImGui::BeginMenu(tr("Kit"))) {
@@ -131,27 +132,40 @@ void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
         ImGui::TextColored(theme::kAccent, "%s", tr("Stop playback to change the kit."));
         ImGui::Separator();
     }
-    ImGui::TextColored(theme::kMutedText, "%s", tr("Use for the whole project:"));
-    for (const kit::KitInfo& info : kit::builtInKits(project.getSamplesDir())) {
-        const char* label = info.id == "default" ? tr("Default") : info.name.c_str();
-        if (ImGui::MenuItem(label, nullptr, false, !playing)) {
-            const int changed = kit::apply(project, info.id);
+    const std::vector<kit::KitInfo>& kits = kit::builtInKits(project.getSamplesDir());
+    auto label = [](const kit::KitInfo& info) { return info.id == "default" ? tr("Default") : info.name.c_str(); };
+
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Use on this pattern:"));
+    for (const kit::KitInfo& info : kits) {
+        if (ImGui::MenuItem(label(info), nullptr, false, !playing)) {
+            const kit::UseResult r = kit::useKit(project.getCurrentPattern(), project.getSamplesDir(), info.id);
             if (info.id != "default") {
                 lastKit = info.id;
             }
-            char text[160];
-            std::snprintf(text, sizeof(text), tr("%d tracks now use the %s kit."), changed, label);
-            showMessage(tr("Kit"), text);
+            char text[256];
+            std::snprintf(text, sizeof(text), tr("This pattern now uses the %s kit.\n%d sounds replaced, %d added, %d empty tracks removed."),
+                          label(info), r.replaced, r.added, r.removed);
+            std::string message = text;
+            if (r.kept > 0) {
+                std::snprintf(text, sizeof(text), tr("%d tracks with notes were kept with their old sound."), r.kept);
+                message += std::string("\n") + text;
+            }
+            showMessage(tr("Kit"), message.c_str());
         }
+        ImGui::SetItemTooltip("%s", info.description());
     }
     ImGui::Separator();
-    char addLabel[160];
-    std::snprintf(addLabel, sizeof(addLabel), tr("Add the rest of the %s kit to this pattern"), lastKit.c_str());
-    if (ImGui::MenuItem(addLabel, nullptr, false, !playing)) {
-        const int added = kit::addMissing(project.getCurrentPattern(), project.getSamplesDir(), lastKit);
-        char text[160];
-        std::snprintf(text, sizeof(text), tr("Added %d tracks (open hi-hat and closed hi-hat cut each other off)."), added);
-        showMessage(tr("Kit"), text);
+    if (ImGui::BeginMenu(tr("Swap sounds in every pattern"), !playing)) {
+        ImGui::TextColored(theme::kMutedText, "%s", tr("Keeps each pattern's tracks, only changes their sounds."));
+        for (const kit::KitInfo& info : kits) {
+            if (ImGui::MenuItem(label(info))) {
+                const int changed = kit::apply(project, info.id);
+                char text[160];
+                std::snprintf(text, sizeof(text), tr("%d tracks now use the %s kit."), changed, label(info));
+                showMessage(tr("Kit"), text);
+            }
+        }
+        ImGui::EndMenu();
     }
     ImGui::EndMenu();
 }
