@@ -34,7 +34,8 @@ public:
     void draw(const ImVec2& pos, const ImVec2& size, Pattern& pattern, int highlightStep);
 
 private:
-    void drawMuteSolo(InstrumentTrack& track);   // 組員 B 加的
+    void drawMuteSolo(InstrumentTrack& track);
+    void drawEuclidPopup(InstrumentTrack& track);   // 組員 B：Euclidean 節奏產生器   // 組員 B 加的
     void drawHeader(const Pattern& pattern, bool locked);
     void drawTrackTable(Pattern& pattern, int highlightStep, bool locked);
     void drawStepNumberRow();

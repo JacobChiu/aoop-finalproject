@@ -1,5 +1,6 @@
 #include "gui/PatternEditorPanel.h"
 
+#include "core/Euclidean.h"
 #include "core/Lang.h"
 
 #include "gui/Theme.h"
@@ -215,6 +216,14 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - buttons);
         if (ImGui::InputText("##name", nameBuffer, sizeof(nameBuffer))) {
             track.setTrackName(nameBuffer);
+        }
+        // 右鍵音軌名稱：Euclidean 節奏產生器（組員 B 加的，只給鼓音軌）
+        if (!track.isMelody()) {
+            ImGui::SetItemTooltip("%s", tr("Right-click: Euclidean rhythm"));
+            if (ImGui::BeginPopupContextItem("euclid")) {
+                drawEuclidPopup(track);
+                ImGui::EndPopup();
+            }
         }
         // Mute / Solo（組員 B 加的）：播放中也可以按，現場一軌一軌疊上去
         ImGui::SameLine();
@@ -861,6 +870,37 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
             ImGui::SetTooltip(tr("%s  -  step %d"), InstrumentTrack::noteName(track.rowToMidi(row)).c_str(), step + 1);
         } else {
             ImGui::SetTooltip(tr("%s  -  click to listen"), InstrumentTrack::noteName(track.rowToMidi(row)).c_str());
+        }
+    }
+}
+
+// ---- Euclidean 節奏產生器（組員 B 加的）-----------------------------------------
+// 拉滑桿就直接改格子，邊播邊聽；不滿意按 Ctrl+Z 就回到原本的樣子
+
+void PatternEditorPanel::drawEuclidPopup(InstrumentTrack& track) {
+    static int rotation = 0;
+    if (ImGui::IsWindowAppearing()) {
+        rotation = 0;   // 每次打開都從「第 1 格開始」算
+    }
+    ImGui::Text(tr("Euclidean rhythm - %s"), track.getTrackName().c_str());
+    ImGui::TextDisabled("%s", tr("Spread the hits as evenly as possible over 16 steps"));
+    int hits = track.getActiveStepCount();
+    ImGui::SetNextItemWidth(200.f);
+    const bool hitsChanged = ImGui::SliderInt(tr("Hits"), &hits, 0, euclid::kSteps);
+    ImGui::SetNextItemWidth(200.f);
+    const bool rotationChanged = ImGui::SliderInt(tr("Rotate"), &rotation, 0, euclid::kSteps - 1);
+    if (hitsChanged || rotationChanged) {
+        euclid::apply(track, hits, rotation);
+    }
+    // 幾個常見的世界節奏，一按就套用
+    struct Preset { const char* label; int hits; };
+    static constexpr Preset kPresets[] = {{"4", 4}, {"3", 3}, {"5", 5}, {"7", 7}, {"9", 9}};
+    for (const Preset& p : kPresets) {
+        if (&p != kPresets) {
+            ImGui::SameLine();
+        }
+        if (ImGui::SmallButton(p.label)) {
+            euclid::apply(track, p.hits, rotation);
         }
     }
 }
