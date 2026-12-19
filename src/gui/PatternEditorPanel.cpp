@@ -407,6 +407,7 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int index, int hi
         look.beatGroup = step / 4;
         look.playhead  = step == highlightStep;
         look.chance    = cell.getProbability() < Step::kMaxProbability;
+        look.ratchet   = cell.getRatchet();
         if (widgets::stepPad("##step", look, ImVec2(theme::kStepButtonSize, theme::kStepButtonSize))) {
             track.toggleStep(step);
         }
@@ -429,6 +430,16 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int index, int hi
             ImGui::SetNextItemWidth(180.f);
             if (ImGui::SliderInt(tr("Chance"), &chance, 0, Step::kMaxProbability, "%d%%")) {
                 cell.setProbability(chance);
+                cell.setActive(true);
+            }
+            // Ratchet（組員 B 加的）：這一格連打幾下
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(tr("Ratchet"));
+            ImGui::SameLine();
+            static const char* const kRatchetLabels[] = {"x1", "x2", "x3", "x4"};
+            int ratchet = cell.getRatchet() - 1;
+            if (widgets::segmented("ratchet", kRatchetLabels, Step::kMaxRatchet, &ratchet)) {
+                cell.setRatchet(ratchet + 1);
                 cell.setActive(true);
             }
             if (widgets::button(cell.getIsActive() ? tr("Turn off") : tr("Turn on"))) {

@@ -453,6 +453,14 @@ void drawPadSurface(const ImVec2& min, const ImVec2& max, const StepLook& look, 
         draw->AddTriangleFilled(ImVec2(max.x - t, min.y), ImVec2(max.x, min.y), ImVec2(max.x, min.y + t),
                                 theme::u32(ImVec4(1.f, 1.f, 1.f, look.on ? 0.9f : 0.4f)));
     }
+    if (look.ratchet > 1) {   // 連打：底部一排小點，幾個點就是連打幾下
+        const float gap = 4.5f;
+        const float cx  = (min.x + max.x) * 0.5f - gap * static_cast<float>(look.ratchet - 1) * 0.5f;
+        for (int i = 0; i < look.ratchet; ++i) {
+            draw->AddCircleFilled(ImVec2(cx + gap * static_cast<float>(i), max.y - 5.f), 1.4f,
+                                  theme::u32(ImVec4(1.f, 1.f, 1.f, look.on ? 0.9f : 0.45f)), 8);
+        }
+    }
     if (look.playhead) {
         draw->AddRect(min, max, theme::u32(theme::kPlayhead), round, 0, 2.f);
     }

@@ -131,15 +131,21 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 for (int s = 0; s < kSteps; ++s) {
                     const Step& step = track.getStep(s);
                     if (step.getIsActive() && roll(step.getProbability())) {
-                        Hit hit;
-                        hit.buffer = buffer;
-                        hit.start  = at(bar, s);
-                        hit.gain   = volume * static_cast<float>(step.getVelocity()) / Step::kMaxVelocity;
-                        // choke：同一條音軌一定互切；有 choke group 時，同一組的音軌也互切
-                        const int group = track.getChokeGroup();
-                        hit.choke = static_cast<long>(patternIndex) * 1000 + (group > 0 ? 500 + group : t);
-                        applyTrackSound(hit, track);
-                        hits.push_back(hit);
+                        // Ratchet：這一格平均分成幾下；每一下都是一個聲音事件（後一下會 choke 前一下）
+                        const int    hitsInStep = step.getRatchet();
+                        const double stepStartT = at(bar, s);
+                        const double stepLength = at(bar, s + 1) - stepStartT;
+                        for (int k = 0; k < hitsInStep; ++k) {
+                            Hit hit;
+                            hit.buffer = buffer;
+                            hit.start  = stepStartT + stepLength * k / hitsInStep;
+                            hit.gain   = volume * static_cast<float>(step.getVelocity()) / Step::kMaxVelocity;
+                            // choke：同一條音軌一定互切；有 choke group 時，同一組的音軌也互切
+                            const int group = track.getChokeGroup();
+                            hit.choke = static_cast<long>(patternIndex) * 1000 + (group > 0 ? 500 + group : t);
+                            applyTrackSound(hit, track);
+                            hits.push_back(hit);
+                        }
                     }
                 }
                 continue;

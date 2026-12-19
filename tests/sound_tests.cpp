@@ -188,6 +188,26 @@ void testChoke() {
     CHECK(rings);
 }
 
+void testRatchetExport() {
+    Project project = kickProject();
+    project.getPattern(0).getTrack(0).getStep(0).setRatchet(2);   // 第 1 格連打 2 下：0 秒和 0.0625 秒
+    const sf::SoundBuffer kick = loadSample("kick.wav");
+    const std::vector<std::int16_t> pcm = WavExporter().render(project);
+    const auto second = static_cast<std::size_t>(std::llround(0.0625 * kRate));
+    bool restarted = true;   // 第二下從頭開始（choke 掉第一下）
+    for (std::size_t i = 0; i < 1000; ++i) {
+        restarted = restarted && std::abs(left(pcm, second + i) - kick.getSamples()[i]) <= 1;
+    }
+    CHECK(restarted);
+
+    std::stringstream file;
+    JsonExporter().write(project, file);
+    CHECK(file.str().find("\"ratchet\"") != std::string::npos);
+    const Project loaded = JsonExporter().read(file, kSamples);
+    CHECK(loaded.getPattern(0).getTrack(0).getStep(0).getRatchet() == 2);
+    CHECK(loaded.getPattern(0).getTrack(0).getStep(1).getRatchet() == 1);
+}
+
 }  // namespace
 
 int main() {
@@ -199,6 +219,7 @@ int main() {
         {"Decay in WAV export", testDecayInWav},
         {"Saved, loaded and copied", testSavedAndCopied},
         {"Choke groups", testChoke},
+        {"Ratchet in WAV and save file", testRatchetExport},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

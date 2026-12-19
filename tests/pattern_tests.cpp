@@ -320,6 +320,32 @@ void testProbability() {
     copy.stopAll();
 }
 
+void testRatchet() {
+    Step s;
+    CHECK(s.getRatchet() == 1);
+    s.setRatchet(9);
+    CHECK(s.getRatchet() == Step::kMaxRatchet);
+    s.setRatchet(0);
+    CHECK(s.getRatchet() == 1);
+
+    Pattern p = Pattern::makeDefault("P", kSamples);
+    p.getTrack(0).setStepActive(0, true);
+    p.getTrack(0).getStep(0).setRatchet(4);   // 一格連打 4 下：1/4、2/4、3/4 的位置各再響一次
+    CHECK(p.playStep(0) == 1);
+    CHECK(p.playRatchetHits(0, 0.0, 1.0) == 3);
+    CHECK(p.playStep(0) == 1);
+    CHECK(p.playRatchetHits(0, 0.0, 0.5) == 2);   // 0.25、0.5
+    CHECK(p.playRatchetHits(0, 0.5, 1.0) == 1);   // 0.75
+    CHECK(p.playRatchetHits(3, 0.0, 1.0) == 0);   // 別的格子：沒有
+    p.getTrack(0).getStep(0).setProbability(0);   // 第一下沒骰中 → 也不連打
+    CHECK(p.playStep(0) == 0);
+    CHECK(p.playRatchetHits(0, 0.0, 1.0) == 0);
+    Pattern copy = p.duplicate("C");
+    CHECK(copy.getTrack(0).getStep(0).getRatchet() == 4);
+    p.stopAll();
+    copy.stopAll();
+}
+
 }  // namespace
 
 int main() {
@@ -336,6 +362,7 @@ int main() {
         {"Pattern in std::vector", testPatternsInVector},
         {"Pattern mute / solo", testMuteSolo},
         {"Pattern step probability", testProbability},
+        {"Pattern ratchet", testRatchet},
     };
 
     for (const auto& [name, fn] : tests) {

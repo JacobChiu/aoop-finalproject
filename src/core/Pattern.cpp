@@ -40,12 +40,14 @@ InstrumentTrack& Pattern::addTrack(std::string trackName) {
 }
 
 void Pattern::removeTrack(int index) {
+    firedAtStep.clear();   // 音軌的位置變了，上一格的 Ratchet 記錄不再對應
     checkTrackIndex(index);
     tracks[index].stop();
     tracks.erase(tracks.begin() + index);
 }
 
 void Pattern::moveTrack(int from, int to) {
+    firedAtStep.clear();   // 音軌的位置變了，上一格的 Ratchet 記錄不再對應
     checkTrackIndex(from);
     checkTrackIndex(to);
     if (from == to) {
@@ -87,6 +89,7 @@ int Pattern::playStep(int step) {
     int sounded = 0;
     for (int i = 0; i < getTrackCount(); ++i) {
         InstrumentTrack& track = tracks[static_cast<std::size_t>(i)];
+        markFired(i, -1);   // 先當作這一格沒響；真的響了才記下來（Ratchet 只跟著有響的那一下）
         if (!isTrackAudible(i)) {
             if (track.getSoundingNoteCount() > 0) {
                 track.stop();   // 播放中被靜音的旋律：正在響的長音也停掉
@@ -102,6 +105,34 @@ int Pattern::playStep(int step) {
             ++sounded;
             if (!track.isMelody()) {
                 chokeOthers(i);   // 同一組的其他音軌被切掉（同一格裡後面的音軌會再響起來：最後一個贏）
+                markFired(i, step);
+            }
+        }
+    }
+    return sounded;
+}
+
+void Pattern::markFired(int index, int step) {
+    if (static_cast<int>(firedAtStep.size()) < getTrackCount()) {
+        firedAtStep.resize(static_cast<std::size_t>(getTrackCount()), -1);
+    }
+    firedAtStep[static_cast<std::size_t>(index)] = step;
+}
+
+int Pattern::playRatchetHits(int step, double fromFraction, double toFraction) {
+    checkStep(step);
+    int sounded = 0;
+    for (int i = 0; i < getTrackCount() && i < static_cast<int>(firedAtStep.size()); ++i) {
+        InstrumentTrack& track = tracks[static_cast<std::size_t>(i)];
+        if (track.isMelody() || firedAtStep[static_cast<std::size_t>(i)] != step || !isTrackAudible(i)) {
+            continue;
+        }
+        const int hits = track.getStep(step).getRatchet();
+        for (int k = 1; k < hits; ++k) {
+            const double at = static_cast<double>(k) / hits;
+            if (at > fromFraction && at <= toFraction && track.playStep(step)) {
+                chokeOthers(i);
+                ++sounded;
             }
         }
     }

@@ -66,6 +66,11 @@ public:
     std::vector<int> chokeTargets(int index) const;
     void             chokeOthers(int index);   // 真的把它們停掉
 
+    // Ratchet（組員 B）：這一格裡 (fromFraction, toFraction] 這段時間該響的「連打」。
+    // fraction 是這一格走了多少（0~1）；一格連打 n 下，就在 1/n、2/n… 的位置各響一次。
+    // 只有這一格剛才真的有響的音軌（機率骰中了）才會連打。回傳這次響了幾下
+    int playRatchetHits(int step, double fromFraction, double toFraction);
+
     // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
     static void setRandomSeed(unsigned int seed);
     void stopAll();
@@ -88,7 +93,9 @@ private:
     void        checkTrackIndex(int index) const;
     static void checkStep(int step);
     static bool rollChance(int percent);   // 有 percent% 的機會回傳 true
+    void        markFired(int index, int step);
 
     std::string                  name;
     std::vector<InstrumentTrack> tracks;
+    std::vector<int>             firedAtStep;   // 每條音軌上一次在第幾格真的響了（Ratchet 用，-1 = 沒有）
 };

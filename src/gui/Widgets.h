@@ -64,6 +64,7 @@ struct StepLook {
     int    beatGroup = 0;       // 第幾組（0~3），關著的時候帶一點 808 的顏色
     bool   playhead  = false;   // 正在播這一格
     bool   chance    = false;   // 機率低於 100%：右上角小三角形
+    int    ratchet   = 1;       // 連打幾下：2~4 時底部畫幾個小點
 };
 // 回傳 true = 左鍵按下。右鍵選單照常用 ImGui::BeginPopupContextItem() 接在後面
 bool stepPad(const char* id, const StepLook& look, const ImVec2& size);

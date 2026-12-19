@@ -184,8 +184,14 @@ void MidiExporter::write(const Project& project, std::ostream& out) const {
                 for (int s = 0; s < Pattern::kStepCount; ++s) {
                     const Step& step = track.getStep(s);
                     if (step.getIsActive() && step.getProbability() > 0) {
-                        addNote(drums, kDrumChannel, note, step.getVelocity(), at(bar, s),
-                                at(bar, s) + kTicksPerStep / 2);
+                        // Ratchet：一格平均分成幾下，每一下一個音符
+                        const int hits   = step.getRatchet();
+                        const int start  = at(bar, s);
+                        const int length = at(bar, s + 1) - start;
+                        for (int k = 0; k < hits; ++k) {
+                            const int t = start + length * k / hits;
+                            addNote(drums, kDrumChannel, note, step.getVelocity(), t, t + std::max(1, length / hits / 2));
+                        }
                     }
                 }
                 continue;

@@ -63,6 +63,7 @@ public:
     int getPlayingBar() const;             // Song 模式播放中：正在播歌曲的第幾小節；其他情況 -1
     // 這一格已經走了多少（0 = 剛播出這一格，接近 1 = 快到下一格）。即時錄音對齊格子用。
     double getStepProgress() const;
+    int    getRatchetHitCount() const;   // 開始播放以來的 Ratchet 連打數（測試用）
 
     // 節拍器（打開後每一拍響一聲）
     Metronome&       getMetronome();
@@ -88,6 +89,8 @@ private:
     int      lastSoundedCount   = 0;
     int      songBar            = -1;    // Song 模式正在播的小節
     int      soundingPattern    = -1;    // 上一格實際發聲的 Pattern（用來偵測「換 Pattern 了」）
+    int      lastRatchetCount   = 0;     // 開始播放以來響了幾下 Ratchet 連打（測試用）
+    void     playRatchets(double fromFraction, double toFraction);
     double   elapsedInStep      = 0.0;   // 這一格已經過了幾秒
     Metronome metronome;
 };

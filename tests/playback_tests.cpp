@@ -431,6 +431,30 @@ void testSwing() {
     engine.stop();
 }
 
+// Ratchet：一格連打 3 下，在這一格的 1/3、2/3 各再響一次；一次跳很多也不會漏掉
+void testRatchetTiming() {
+    Project project(kSamples);
+    project.getPattern(0).getTrack(0).setStepActive(0, true);
+    project.getPattern(0).getTrack(0).getStep(0).setRatchet(3);
+    PlaybackEngine engine(project);
+    engine.play();
+    CHECK(engine.getRatchetHitCount() == 0);
+    engine.update(kStep120 * 0.30);                 // 還沒到 1/3
+    CHECK(engine.getRatchetHitCount() == 0);
+    engine.update(kStep120 * 0.05);                 // 過了 1/3
+    CHECK(engine.getRatchetHitCount() == 1);
+    engine.update(kStep120 * 0.40);                 // 過了 2/3
+    CHECK(engine.getRatchetHitCount() == 2);
+    engine.update(kStep120 * 0.30);                 // 到下一格：第 1 格沒有連打
+    CHECK(engine.getCurrentStep() == 1 && engine.getRatchetHitCount() == 2);
+    engine.stop();
+
+    engine.play();                                  // 一次跳過整格：兩下都要補上
+    engine.update(kStep120 * 0.99);
+    CHECK(engine.getRatchetHitCount() == 2);
+    engine.stop();
+}
+
 }  // namespace
 
 int main() {
@@ -451,6 +475,7 @@ int main() {
         {"PlaybackEngine song changed while playing", testSongChangedWhilePlaying},
         {"PlaybackEngine switching pattern stops melody tails", testSwitchingPatternStopsMelodyTails},
         {"PlaybackEngine swing", testSwing},
+        {"Ratchet timing", testRatchetTiming},
     };
 
     for (const auto& [name, fn] : tests) {

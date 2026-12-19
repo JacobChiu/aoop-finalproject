@@ -73,6 +73,15 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
         chance.push_back(track.getStep(i).getProbability());
         anyChance = anyChance || chance.back() < Step::kMaxProbability;
     }
+    std::vector<int> ratchet;
+    bool             anyRatchet = false;
+    for (int i = 0; i < Pattern::kStepCount; ++i) {
+        ratchet.push_back(track.getStep(i).getRatchet());
+        anyRatchet = anyRatchet || ratchet.back() > 1;
+    }
+    if (anyRatchet) {
+        out["ratchet"] = ratchet;   // 連打：全部 1 下就不寫
+    }
     if (anyChance) {
         out["chance"] = chance;   // 機率格：全部 100% 就不寫
     }
@@ -131,6 +140,15 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
         }
         for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(velocity.size()); ++i) {
             track.getStep(i).setVelocity(velocity.at(i).get<int>());   // 超出 0~127 會被夾住
+        }
+    }
+    if (in.contains("ratchet")) {   // 連打（沒有這個欄位 = 每格 1 下）
+        const json& ratchet = in.at("ratchet");
+        if (!ratchet.is_array()) {
+            throw ProjectFileError("Track \"" + track.getTrackName() + "\" has invalid ratchet data.");
+        }
+        for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(ratchet.size()); ++i) {
+            track.getStep(i).setRatchet(ratchet.at(i).get<int>());
         }
     }
     if (in.contains("chance")) {   // 機率格（沒有這個欄位 = 全部 100%）

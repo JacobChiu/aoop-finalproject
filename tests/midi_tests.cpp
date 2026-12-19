@@ -280,6 +280,17 @@ void testMelody() {
     CHECK(std::find(m.programs.begin(), m.programs.end(), 33) != m.programs.end());   // 頻道 0、Electric Bass
 }
 
+void testRatchet() {
+    Project project(kSamples);
+    project.getPattern(0).getTrack(0).setStepActive(4, true);
+    project.getPattern(0).getTrack(0).getStep(4).setRatchet(4);   // 一格 24 tick 分成 4 下：每 6 tick 一下
+    const auto kicks = notesWithKey(exportAndParse(project), 36);
+    CHECK(kicks.size() == 4);
+    for (std::size_t k = 0; k < kicks.size(); ++k) {
+        CHECK(kicks[k].start == 4 * 24 + static_cast<int>(k) * 6);
+    }
+}
+
 void testSaveToFile() {
     Project project(kSamples);
     project.getPattern(0).getTrack(0).setStepActive(0, true);
@@ -306,6 +317,7 @@ int main() {
         {"MIDI mute / solo / probability", testMuteSoloAndProbability},
         {"MIDI swing", testSwing},
         {"MIDI melody tracks", testMelody},
+        {"MIDI ratchet", testRatchet},
         {"MIDI save to file", testSaveToFile},
     };
     for (const auto& [name, fn] : tests) {

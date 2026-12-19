@@ -15,6 +15,7 @@ void PlaybackEngine::play() {
     elapsedInStep   = 0.0;
     songBar         = 0;    // Song 模式從第一小節開始
     soundingPattern = -1;
+    lastRatchetCount = 0;
     playingPattern  = (mode == Mode::PlayAll) ? 0 : project->getCurrentPatternIndex();
     triggerCurrentStep();   // 按下播放的瞬間就要聽到第一拍
 }
@@ -56,7 +57,15 @@ int PlaybackEngine::update(double deltaSeconds) {
     if (!playing || deltaSeconds <= 0.0) {
         return 0;
     }
+    const double before = elapsedInStep;
     elapsedInStep += deltaSeconds;
+
+    // Ratchet（組員 B）：這一格裡的連打，照「這一格走到哪裡」補上
+    if (elapsedInStep < currentStepDuration()) {
+        playRatchets(before / currentStepDuration(), elapsedInStep / currentStepDuration());
+        return 0;
+    }
+    playRatchets(before / currentStepDuration(), 1.0);   // 這一格剩下的連打
 
     // 每一格都重新讀 BPM 和 Swing，播放中調整會立刻生效。
     // 剩下的零頭留給下一格，長時間播放才不會越跑越偏。
@@ -66,9 +75,8 @@ int PlaybackEngine::update(double deltaSeconds) {
         advanceOneStep();
         ++stepsAdvanced;
     }
-    if (stepsAdvanced > 0) {
-        triggerCurrentStep();   // 落後好幾格時只播最後一格
-    }
+    triggerCurrentStep();   // 落後好幾格時只播最後一格
+    playRatchets(0.0, elapsedInStep / currentStepDuration());
     return stepsAdvanced;
 }
 
@@ -125,6 +133,15 @@ void PlaybackEngine::triggerCurrentStep() {
 Metronome& PlaybackEngine::getMetronome() { return metronome; }
 
 const Metronome& PlaybackEngine::getMetronome() const { return metronome; }
+
+void PlaybackEngine::playRatchets(double fromFraction, double toFraction) {
+    if (soundingPattern < 0 || soundingPattern >= project->getPatternCount() || toFraction <= fromFraction) {
+        return;
+    }
+    lastRatchetCount += project->getPattern(soundingPattern).playRatchetHits(currentStep, fromFraction, toFraction);
+}
+
+int PlaybackEngine::getRatchetHitCount() const { return lastRatchetCount; }
 
 void PlaybackEngine::stopMelodyTails(int patternIndex) {
     if (patternIndex < 0 || patternIndex >= project->getPatternCount()) {

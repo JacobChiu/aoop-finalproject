@@ -19,3 +19,7 @@ void Step::setVelocity(int v) { velocity = std::clamp(v, kMinVelocity, kMaxVeloc
 int Step::getProbability() const { return probability; }
 
 void Step::setProbability(int percent) { probability = std::clamp(percent, 0, kMaxProbability); }
+
+int Step::getRatchet() const { return ratchet; }
+
+void Step::setRatchet(int hits) { ratchet = std::clamp(hits, 1, kMaxRatchet); }
