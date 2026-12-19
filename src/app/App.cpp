@@ -74,6 +74,7 @@ App::App()
     if (!ImGui::SFML::UpdateFontTexture()) {
         throw std::runtime_error("ImGui-SFML font texture creation failed");
     }
+    engine.getMetronome().load(samplesDir);   // 節拍器的聲音（metronome_hi / lo.wav）
     snapshotter.setIncludeSelection(false);   // 只是點選別的 Pattern 不算修改
     history.reset(takeSnapshot());
     updateWindowTitle();

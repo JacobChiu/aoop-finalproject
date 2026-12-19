@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Metronome.h"
 #include "core/Project.h"
 
 // =============================================================================
@@ -63,6 +64,10 @@ public:
     // 這一格已經走了多少（0 = 剛播出這一格，接近 1 = 快到下一格）。即時錄音對齊格子用。
     double getStepProgress() const;
 
+    // 節拍器（打開後每一拍響一聲）
+    Metronome&       getMetronome();
+    const Metronome& getMetronome() const;
+
     // 某個 BPM 下一格的秒數 = 60 / BPM / 4
     static double stepDurationSeconds(int bpm);
     // 加上 Swing 之後第 step 格的秒數：偶數格（1、3、5…拍點）變長，奇數格變短，兩格加起來不變
@@ -84,4 +89,5 @@ private:
     int      songBar            = -1;    // Song 模式正在播的小節
     int      soundingPattern    = -1;    // 上一格實際發聲的 Pattern（用來偵測「換 Pattern 了」）
     double   elapsedInStep      = 0.0;   // 這一格已經過了幾秒
+    Metronome metronome;
 };

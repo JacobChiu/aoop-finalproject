@@ -4,6 +4,8 @@
 
 #include "gui/Theme.h"
 
+#include <cstdio>
+
 namespace {
 
 constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
@@ -32,16 +34,38 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     ImGui::SetItemTooltip("%s", tr("Space"));
 
     // ---- BPM -----------------------------------------------------------------
-    ImGui::SameLine(0.f, 24.f);
+    ImGui::SameLine(0.f, 16.f);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("BPM");
     ImGui::SameLine();
     int bpm = project.getBpm();
-    ImGui::SetNextItemWidth(160.f);
+    ImGui::SetNextItemWidth(130.f);
     if (ImGui::SliderInt("##bpm", &bpm, Project::kMinBpm, Project::kMaxBpm)) {
         project.setBpm(bpm);
     }
     ImGui::SetItemTooltip("%s", tr("Drag to change tempo, Ctrl+click to type a value"));
+
+    // ---- Tap tempo：按鈕或 T 鍵 -----------------------------------------------------
+    ImGui::SameLine();
+    const ImGuiIO& io     = ImGui::GetIO();
+    const bool     tapKey = !io.WantCaptureKeyboard && !io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_T, false);
+    if (ImGui::Button("Tap") || tapKey) {
+        if (const int tapped = tapTempo.tap(ImGui::GetTime()); tapped > 0) {
+            project.setBpm(tapped);
+        }
+    }
+    ImGui::SetItemTooltip("%s", tr("Tap tempo (T): tap along with the beat a few times to set the BPM"));
+
+    // ---- 節拍器 ----------------------------------------------------------------
+    ImGui::SameLine();
+    Metronome& metronome = engine.getMetronome();
+    const bool clickOn   = metronome.isEnabled();
+    theme::pushButtonColors(clickOn ? theme::kPlayButton : ImGui::GetStyleColorVec4(ImGuiCol_Button));
+    if (ImGui::Button(tr("Click"))) {
+        metronome.setEnabled(!clickOn);
+    }
+    ImGui::PopStyleColor(3);
+    ImGui::SetItemTooltip("%s", tr("Metronome: a click on every beat, higher on the first beat"));
 
     // ---- Swing ---------------------------------------------------------------
     ImGui::SameLine(0.f, 16.f);
@@ -56,7 +80,7 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     ImGui::SetItemTooltip("%s", tr("Swing: delays every second step for a shuffled groove. 50% = straight"));
 
     // ---- 播放模式 ---------------------------------------------------------------
-    ImGui::SameLine(0.f, 24.f);
+    ImGui::SameLine(0.f, 16.f);
     const PlaybackEngine::Mode mode = engine.getMode();
     if (ImGui::RadioButton(tr("Loop pattern"), mode == PlaybackEngine::Mode::LoopPattern)) {
         engine.setMode(PlaybackEngine::Mode::LoopPattern);
@@ -84,25 +108,41 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     }
 
     // ---- 目前位置 ---------------------------------------------------------------
-    ImGui::SameLine(0.f, 28.f);
-    drawStepLights(engine);
-
-    ImGui::SameLine(0.f, 14.f);
-    ImGui::AlignTextToFramePadding();
+    // 先組好狀態文字，量好寬度：放得下才畫 16 個小燈（視窗窄或中文字比較長時只顯示文字）
+    char status[160];
     if (playing) {
         const Pattern& now = project.getPattern(engine.getPlayingPatternIndex());
         const int      bar = engine.getPlayingBar();
         if (bar >= 0) {   // Song 模式：多顯示第幾小節
-            ImGui::Text(tr("Bar %d/%d  %s  %2d/16"), bar + 1, project.getSong().getBarCount(),
-                        now.getName().c_str(), engine.getCurrentStep() + 1);
+            std::snprintf(status, sizeof(status), tr("Bar %d/%d  %s  %2d/16"), bar + 1,
+                          project.getSong().getBarCount(), now.getName().c_str(), engine.getCurrentStep() + 1);
         } else {
-            ImGui::Text("%s  %2d/16", now.getName().c_str(), engine.getCurrentStep() + 1);
+            std::snprintf(status, sizeof(status), "%s  %2d/16", now.getName().c_str(),
+                          engine.getCurrentStep() + 1);
         }
     } else {
-        ImGui::TextColored(theme::kMutedText, "%s", tr("Stopped"));
+        std::snprintf(status, sizeof(status), "%s", tr("Stopped"));
+    }
+    constexpr float kGapBeforeLights = 20.f;
+    constexpr float kGapBeforeText   = 12.f;
+    ImGui::SameLine(0.f, kGapBeforeLights);
+    const float room = ImGui::GetContentRegionAvail().x;
+    if (room >= stepLightsWidth() + kGapBeforeText + ImGui::CalcTextSize(status).x) {
+        drawStepLights(engine);
+        ImGui::SameLine(0.f, kGapBeforeText);
+    }
+    ImGui::AlignTextToFramePadding();
+    if (playing) {
+        ImGui::TextUnformatted(status);
+    } else {
+        ImGui::TextColored(theme::kMutedText, "%s", status);
     }
 
     ImGui::End();
+}
+
+float TopBar::stepLightsWidth() {
+    return 16.f * (12.f + 3.f) + 3.f * 7.f;   // 跟 drawStepLights 的尺寸一樣
 }
 
 // 16 個小燈：播放中那一格亮橘色；每拍第一格稍微亮一點，方便看拍子

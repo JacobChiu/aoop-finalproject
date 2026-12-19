@@ -116,7 +116,12 @@ void PlaybackEngine::triggerCurrentStep() {
         soundingPattern = playingPattern;
     }
     lastSoundedCount = project->getPattern(playingPattern).playStep(currentStep);
+    metronome.onStep(currentStep);
 }
+
+Metronome& PlaybackEngine::getMetronome() { return metronome; }
+
+const Metronome& PlaybackEngine::getMetronome() const { return metronome; }
 
 void PlaybackEngine::stopMelodyTails(int patternIndex) {
     if (patternIndex < 0 || patternIndex >= project->getPatternCount()) {
