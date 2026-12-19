@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/DrumPads.h"
 #include "core/PlaybackEngine.h"
 #include "core/Project.h"
 #include "export/JsonExporter.h"
@@ -17,7 +18,7 @@
 //       JsonExporter（存檔 / 讀檔）。
 //
 // 主迴圈每個畫面做的事：
-//   1. 處理事件（關視窗、空白鍵播放 / 停止、Ctrl+N / O / S 快捷鍵）
+//   1. 處理事件（關視窗、空白鍵播放 / 停止、打擊墊按鍵、Ctrl+N / O / S / R 快捷鍵）
 //   2. 算出距離上一個畫面經過的時間 → 交給播放引擎 update()
 //   3. 用 ImGui 畫出整個畫面（MainScreen），拿到使用者在 File 選單選的動作
 //   4. 執行檔案動作（開檔 / 存檔視窗、JsonExporter）
@@ -52,6 +53,7 @@ private:
     Project                project;
     PlaybackEngine         engine;
     MainScreen             screen;
+    DrumPads               pads;
     JsonExporter           exporter;
     std::string            currentFile;   // 目前專案的檔案路徑（UTF-8）；還沒存過是空字串
     sf::Clock              frameClock;

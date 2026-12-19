@@ -18,7 +18,7 @@ void centerNextPopup() {
 }  // namespace
 
 MainScreen::FileAction MainScreen::draw(const ImVec2& displaySize, Project& project,
-                                        PlaybackEngine& engine) {
+                                        PlaybackEngine& engine, DrumPads& pads) {
     float      menuBarHeight = 0.f;
     FileAction action        = drawMenuBar(menuBarHeight);
 
@@ -28,7 +28,10 @@ MainScreen::FileAction MainScreen::draw(const ImVec2& displaySize, Project& proj
     const float rest = displaySize.y - top - bar;
 
     topBar.draw(ImVec2(0.f, top), ImVec2(displaySize.x, bar), project, engine);
-    patternList.draw(ImVec2(0.f, top + bar), ImVec2(side, rest), project, engine);
+    // 左邊：上面是 Pattern 列表，下面是打擊墊
+    const float padsHeight = PadPanel::preferredHeight();
+    patternList.draw(ImVec2(0.f, top + bar), ImVec2(side, rest - padsHeight), project, engine);
+    padPanel.draw(ImVec2(0.f, top + bar + rest - padsHeight), ImVec2(side, padsHeight), pads, project, engine);
 
     // 目前編輯的 Pattern 正在播放時，才在編輯畫面上畫出播放位置
     const bool editingIsPlaying =

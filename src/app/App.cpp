@@ -34,6 +34,18 @@ sf::VideoMode windowMode() {
     return sf::VideoMode({std::max(width, 640u), std::max(height, 480u)});
 }
 
+// SFML 的按鍵 → 鍵盤上的字（只處理字母和上排數字；其他鍵回傳 0）
+char keyToChar(sf::Keyboard::Key code) {
+    using Key = sf::Keyboard::Key;
+    if (code >= Key::A && code <= Key::Z) {
+        return static_cast<char>('A' + (static_cast<int>(code) - static_cast<int>(Key::A)));
+    }
+    if (code >= Key::Num0 && code <= Key::Num9) {
+        return static_cast<char>('0' + (static_cast<int>(code) - static_cast<int>(Key::Num0)));
+    }
+    return 0;
+}
+
 std::string fileNameOf(const std::string& utf8Path) {
     return std::filesystem::u8path(utf8Path).filename().u8string();
 }
@@ -46,6 +58,7 @@ App::App()
       project(samplesDir),
       engine(project) {
     window.setFramerateLimit(kFrameRate);
+    window.setKeyRepeatEnabled(false);   // 按住不放不要一直重複敲打擊墊
 
     if (!ImGui::SFML::Init(window, /*loadDefaultFont=*/false)) {
         throw std::runtime_error("ImGui-SFML initialisation failed");
@@ -79,8 +92,9 @@ int App::run() {
         const sf::Time elapsed = frameClock.restart();
         ImGui::SFML::Update(window, elapsed);
         engine.update(elapsed.asSeconds());   // 播放引擎：時間到了就播下一格
+        pads.update(elapsed.asSeconds());     // 打擊墊燈慢慢變暗
 
-        MainScreen::FileAction action = screen.draw(ImGui::GetIO().DisplaySize, project, engine);
+        MainScreen::FileAction action = screen.draw(ImGui::GetIO().DisplaySize, project, engine, pads);
         if (action == MainScreen::FileAction::None) {
             action = pendingAction;   // 快捷鍵要求的動作
         }
@@ -116,10 +130,15 @@ void App::processEvents() {
                     pendingAction = FileAction::Open;
                 } else if (key->code == Key::S) {
                     pendingAction = key->shift ? FileAction::SaveAs : FileAction::Save;
+                } else if (key->code == Key::R) {
+                    pads.setRecording(!pads.isRecording());   // Ctrl+R：錄音開關
                 }
-            } else if (key->code == Key::Space && !ImGui::GetIO().WantCaptureKeyboard) {
-                // 空白鍵：播放 / 停止。正在輸入文字（例如改 Pattern 名稱）時不算
-                engine.togglePlay();
+            } else if (ImGui::GetIO().WantCaptureKeyboard || key->alt || key->system) {
+                // 正在輸入文字（例如改 Pattern 名稱）時，按鍵是打字，不是播放 / 打擊墊
+            } else if (key->code == Key::Space) {
+                engine.togglePlay();   // 空白鍵：播放 / 停止
+            } else if (const int pad = DrumPads::padForKey(keyToChar(key->code)); pad >= 0) {
+                pads.hit(pad, project, engine);   // 打擊墊：1~4、Q~R、A~F、Z~V
             }
         }
     }
