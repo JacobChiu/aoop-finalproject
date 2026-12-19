@@ -105,6 +105,21 @@ void testMelodyLines() {
     CHECK(lowest == 31 && highest == 39);
     CHECK(bass.getNotes()[0].step == 0 && bass.getNotes()[0].length == 6);
     CHECK(trap.getTrack(0).getWavFilePath() == kSamples + "/kits/trap/kick.wav");   // 範本自己的鼓組
+
+    // 每個音符都有放進 piano roll（音域超過預設八度的會換八度，不會被丟掉）
+    const std::vector<std::pair<const char*, int>> expected = {{"disco", 8}, {"funk", 6}, {"techno", 10}, {"ukgarage", 4}};
+    for (const auto& [id, count] : expected) {
+        Project   other(kSamples);
+        const int index  = templates::load(other, id);
+        const Pattern& p = other.getPattern(index);
+        const InstrumentTrack& line = p.getTrack(p.getTrackCount() - 1);
+        CHECK(line.isMelody() && static_cast<int>(line.getNotes().size()) == count);
+    }
+    // Disco 的貝斯：C2 和 C3 交替（差一個八度）
+    Project disco(kSamples);
+    const Pattern& d    = disco.getPattern(templates::load(disco, "disco"));
+    const InstrumentTrack& discoBass = d.getTrack(d.getTrackCount() - 1);
+    CHECK(discoBass.rowToMidi(discoBass.getNotes()[0].row) == 36 && discoBass.rowToMidi(discoBass.getNotes()[1].row) == 48);
 }
 
 }  // namespace

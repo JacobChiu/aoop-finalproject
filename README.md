@@ -250,7 +250,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
-| **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow），並設定該風格的 BPM 和 Swing。每個風格用自己的鼓組（Boom bap = SP-1200 風格、Trap = Trap 鼓組…，選單右邊有寫），取消勾選「用每個風格自己的鼓組」就用上一次選的鼓組。有些範本附旋律音軌（Trap 的 808 低音）。原本的 Pattern 不會被動到 |
+| **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow）、Disco、Funk、Techno、UK Garage、Drum & Bass，並設定該風格的 BPM 和 Swing。每個風格用自己的鼓組（Boom bap = SP-1200 風格、Trap = Trap 鼓組…，選單右邊有寫），取消勾選「用每個風格自己的鼓組」就用上一次選的鼓組。有些範本附旋律音軌（Trap 的 808 低音、Disco 的八度貝斯、Funk 的 Clavi、Techno 的 acid 低音、UK Garage 的和弦打擊）。原本的 Pattern 不會被動到 |
 | **內建鼓組** | 「鼓組」選單 | 選一套鼓組，目前的 Pattern 就變成那台鼓機的完整組成（例如 808 的 15 個聲音），打擊墊 1 = Kick。有音符的音軌一定保留；自己匯入的音色不會被動到；Open Hat 自動和 Hi-Hat 互切 |
 
 ### 這些功能怎麼做的
@@ -314,8 +314,8 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 聲音被切掉時的淡出 | 20 ms | 同一軌再打一下、Choke、旋律音符結束時，前一個聲音不是瞬間停（會「喀」一聲），而是 20 ms 內淡出。取樣器的常見預設值，例如 HISE 的 voice fade time 預設 20 ms（[HISE 文件](https://docs.hise.audio/working-with-hise/hise-interface/sampler-workspace/sample-settings.html)）；808 低音只要 1~2 ms 就能消掉大部分的喀聲，20 ms 比較保險又聽不出來 |
 | 每一下要響多久 | 響到自己結束，或同一軌的下一下 / Choke 才淡出 | 真的鼓機（TR-808、MPC 的 one-shot）都是這樣：一下打出去就響完 |
 | Swing 範圍 | 50% ~ 75% | MPC3000 說明書：50% 沒有搖擺、66% 是三連音、75% 最大（[說明書](https://www.manualslib.com/manual/207365/Akai-Mpc-3000.html?page=63)）。延後的是每拍裡第 2、4 個十六分音符，和 Roger Linn 的做法一樣 |
-| 範本的 Swing | House 54%、Boom bap 58%、Trap / Reggaeton 50% | Roger Linn（MPC 的設計者）：54% 是「幾乎直的、帶一點點搖擺」，58% 是「鬆而自然」（[MusicRadar 訪問](https://www.musicradar.com/news/music-tech-legend-roger-linn-i-rarely-listen-to-anything-with-drum-machines-in-it)）。Boom bap 原本設 62%，查完改成 58%（90 年代 MPC hip-hop 最常見的值） |
-| 範本的 BPM | House 124、Boom bap 90、Trap 140、Reggaeton 95 | 各風格常見範圍的中間：House 120~128、Boom bap 85~95、Trap 130~150（聽起來是半速）、Reggaeton 90~100（[整理](https://audio.com/blog/bpm-by-genre)） |
+| 範本的 Swing | House / Funk 54%、Boom bap / UK Garage 58%，其他 50% | Roger Linn（MPC 的設計者）：54% 是「幾乎直的、帶一點點搖擺」，58% 是「鬆而自然」（[MusicRadar 訪問](https://www.musicradar.com/news/music-tech-legend-roger-linn-i-rarely-listen-to-anything-with-drum-machines-in-it)）。Boom bap 原本設 62%，查完改成 58%（90 年代 MPC hip-hop 最常見的值） |
+| 範本的 BPM | House 124、Boom bap 90、Trap 140、Reggaeton 95、Disco 120、Funk 100、Techno 130、UK Garage 132、Drum & Bass 174 | 各風格常見範圍的中間：House 120~128、Boom bap 85~95、Trap 130~170（聽起來是半速）、Reggaeton 90~100、Disco 110~130、Techno 125~140、UK Garage 130~135、Drum & Bass 170~175（[audio.com 整理](https://audio.com/blog/bpm-by-genre)）；Funk 90~110（[mixgraph](https://www.mixgraph.io/tools/edm-genre-chart)） |
 | 808 鼓組的頻率 | 大鼓 56 Hz；小鼓 238 / 476 Hz；Tom 90 / 135 / 185 Hz；Conga 185 / 400 Hz；Rim shot 455 + 1667 Hz；Claves 2500 Hz；Cowbell 540 + 800 Hz；Hi-hat / 銅鈸 六個方波 205.3 / 304.4 / 369.6 / 522.7 / 540 / 800 Hz | Roland TR-808 Service Notes（1981）裡每個聲音電路的振盪頻率（[整理](https://scrapbox.io/0b5vr/TR-808)）；六個方波的頻率見 Werner、Abel、Smith〈The TR-808 Cymbal〉（ICMC 2014，[論文](https://speech.di.uoa.gr/ICMC-SMC-2014/images/VOL_2/1453.pdf)）。原本的 hi-hat 把頻率乘了 2，已改回原廠值 |
 | 909 鼓組的 hi-hat 和銅鈸 | 合成後降成 6-bit | 909 的大鼓、小鼓、Tom 是類比電路，hi-hat、crash、ride 是 6-bit 取樣（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-909)），所以只有這幾個聲音做 6-bit |
 | SP-1200 風格 | 12-bit、26.04 kHz、drop-sample | E-mu SP-1200 的規格（[Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200)、Rossum 復刻版的[規格表](https://www.rossum-electro.com/products/sp-1200/)）：它的「粗糙、溫暖」來自低取樣率和 12-bit。drop-sample = 重複同一個取樣值、不做內插，跟原機變調的方式一樣，會有疊頻 |

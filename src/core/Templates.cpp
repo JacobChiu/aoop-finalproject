@@ -68,6 +68,45 @@ const std::vector<Recipe>& recipes() {
           {Role::Snare, "...x..x....x..x."},
           {Role::ClosedHat, "x.x.x.x.x.x.x.x."},
           {Role::Tom, "..........?....."}}},
+        // Disco：四拍大鼓、反拍 open hat，貝斯在八度之間跳（C → F，I–IV）
+        {"disco",
+         {{Role::Kick, "X...x...X...x..."},
+          {Role::Snare, "....X.......X..."},
+          {Role::ClosedHat, "x...x...x...x..."},
+          {Role::OpenHat, "..x...x...x...x."},
+          {Role::Clap, "....x.......x..."}},
+         {{"bass", {{0, "C2", 1}, {2, "C3", 1}, {4, "C2", 1}, {6, "C3", 1},
+                    {8, "F2", 1}, {10, "F3", 1}, {12, "F2", 1}, {14, "F3", 1}}}}},
+        // Funk：切分的大鼓、小鼓旁邊很多 ghost note、16 分音符的 hi-hat 有輕有重，Clavi 打短短的和弦音
+        {"funk",
+         {{Role::Kick, "X.x.......x..x.."},
+          {Role::Snare, "....X..g.g..X..g"},
+          {Role::ClosedHat, "xgxgxgxgxgxgxgxg"}},
+         {{"clavi", {{2, "C4", 1, 110}, {3, "Eb4", 1, 80}, {6, "C4", 1, 110}, {10, "G3", 1, 100},
+                     {11, "Bb3", 1, 80}, {14, "C4", 1, 110}}}}},
+        // Techno：909 的四拍大鼓、反拍 open hat、其他格子都是很輕的 closed hat，303 風格的 acid 低音
+        {"techno",
+         {{Role::Kick, "X...X...X...X..."},
+          {Role::Clap, "....x.......x..."},
+          {Role::ClosedHat, "gg.ggg.ggg.ggg.g"},
+          {Role::OpenHat, "..x...x...x...x."},
+          {Role::Ride, "x.x.x.x.x.x.x.x."}},
+         {{"acid_bass", {{0, "C2", 1, 127}, {2, "C2", 1}, {3, "C3", 1, 110}, {5, "C2", 1}, {6, "Eb2", 1},
+                         {8, "C2", 1, 127}, {10, "G2", 1}, {11, "C2", 1}, {13, "Bb2", 1}, {14, "C3", 2, 120}}}}},
+        // UK Garage：2-step——第 3 拍不打大鼓，大鼓在第 1 拍和第 3 拍的後半；搖擺的 16 分音符，和弦打擊
+        {"ukgarage",
+         {{Role::Kick, "X.........x....."},
+          {Role::Clap, "....X.......X..."},
+          {Role::ClosedHat, "x.gx.gx.gx.gx.g."},
+          {Role::Shaker, "gxgxgxgxgxgxgxgx"},
+          {Role::Rim, "...x......x...x."}},
+         {{"chord_stab", {{3, "C4", 1}, {6, "C4", 1}, {11, "Bb3", 1}, {14, "Bb3", 1}}}}},
+        // Drum & Bass：快的 two-step——大鼓在第 1 拍和第 3 拍的後半，小鼓在 2、4 拍，加 ghost note
+        {"dnb",
+         {{Role::Kick, "X.........x....."},
+          {Role::Snare, "....X..g....X.g."},
+          {Role::ClosedHat, "x.x.x.x.x.x.x.x."},
+          {Role::Ride, "x...x...x...x..."}}},
     };
     return list;
 }
@@ -139,13 +178,20 @@ void addLine(Pattern& pattern, const Line& line, const std::string& samplesDir) 
 // - Swing 用 Roger Linn（MPC 的設計者）的說法：50% 沒有搖擺、54% 只有一點點、
 //   58% 鬆而自然（90 年代 MPC hip-hop 的經典值）、66% 是三連音。
 //   Trap / Reggaeton 是直的 16 分音符，所以 50%。
-// - 鼓組：選那個風格最有代表性的聲音（Boom bap = SP-1200、Reggaeton = 808…）
+//   Disco 110~130、Funk 90~110、Techno 125~140、UK Garage 130~135、Drum & Bass 170~175
+//   （audio.com、mixgraph 的整理）。Funk 帶一點點搖擺（54%），UK Garage 的 2-step 是搖擺的 16 分音符（58%）。
+// - 鼓組：選那個風格最有代表性的聲音（Boom bap = SP-1200、Techno = 909、Disco / Funk = 真鼓…）
 const std::vector<Template>& all() {
     static const std::vector<Template> list = {
         {"house", "House", 124, 54, "house", "Four on the floor, off-beat open hats"},
         {"boombap", "Boom bap", 90, 58, "sp1200", "90s hip-hop: loose kick, classic MPC swing"},
         {"trap", "Trap", 140, 50, "trap", "Half-time snare, hi-hat rolls (ratchets) and an 808 bass"},
         {"reggaeton", "Reggaeton", 95, 50, "808", "The dembow rhythm (3 + 3 + 2)"},
+        {"disco", "Disco", 120, 50, "acoustic", "Four on the floor, open hats and an octave-jumping bass"},
+        {"funk", "Funk", 100, 54, "acoustic", "Syncopated kick, ghost notes and clavi stabs"},
+        {"techno", "Techno", 130, 50, "909", "909 kick, off-beat hats and an acid bass line"},
+        {"ukgarage", "UK Garage", 132, 58, "house", "Shuffled 2-step: no kick on beat 3, chord stabs"},
+        {"dnb", "Drum & Bass", 174, 50, "acoustic", "Fast two-step breakbeat with ghost snares"},
     };
     return list;
 }
