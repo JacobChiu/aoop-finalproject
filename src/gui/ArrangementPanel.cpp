@@ -1,5 +1,7 @@
 #include "gui/ArrangementPanel.h"
 
+#include "core/Lang.h"
+
 #include "core/Project.h"
 #include "gui/Theme.h"
 
@@ -43,21 +45,21 @@ void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& 
                             int playingBar, bool locked) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin("Song", nullptr, kFixedPanel);
+    ImGui::Begin(tr("Song"), nullptr, kFixedPanel);
 
-    ImGui::TextUnformatted("Song");
+    ImGui::TextUnformatted(tr("Song"));
     ImGui::SameLine();
     if (locked) {
-        ImGui::TextColored(theme::kAccent, "  Playing: song editing is locked.");
+        ImGui::TextColored(theme::kAccent, "%s", tr("  Playing: song editing is locked."));
     } else {
         ImGui::TextColored(theme::kMutedText,
-                           "  %d bars  -  click a bar: use the selected pattern,  drag: reorder,  right-click: remove",
+                           tr("  %d bars  -  click a bar: use the selected pattern,  drag: reorder,  right-click: remove"),
                            song.getBarCount());
     }
 
     // 右邊的按鈕先算好寬度，左邊的小節列用剩下的空間
     const ImGuiStyle& style   = ImGui::GetStyle();
-    const float       buttons = ImGui::CalcTextSize("+ Add bar").x + ImGui::CalcTextSize("Clear").x +
+    const float       buttons = ImGui::CalcTextSize(tr("+ Add bar")).x + ImGui::CalcTextSize(tr("Clear")).x +
                           style.FramePadding.x * 4.f + style.ItemSpacing.x * 2.f;
     const float barsWidth = std::fmax(ImGui::GetContentRegionAvail().x - buttons, 100.f);
     const float barsHeight = theme::kStepButtonSize + style.ScrollbarSize + 6.f;
@@ -68,17 +70,17 @@ void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& 
 
     ImGui::SameLine();
     ImGui::BeginDisabled(locked || song.isFull());
-    if (ImGui::Button("+ Add bar")) {
+    if (ImGui::Button(tr("+ Add bar"))) {
         song.appendBar(project.getCurrentPatternIndex());
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("Add \"%s\" (the selected pattern) at the end of the song",
+        ImGui::SetTooltip(tr("Add \"%s\" (the selected pattern) at the end of the song"),
                           project.getCurrentPattern().getName().c_str());
     }
     ImGui::SameLine();
     ImGui::BeginDisabled(locked || song.isEmpty());
-    if (ImGui::Button("Clear")) {
+    if (ImGui::Button(tr("Clear"))) {
         song.clear();
     }
     ImGui::EndDisabled();
@@ -90,7 +92,7 @@ void ArrangementPanel::draw(const ImVec2& pos, const ImVec2& size, Arrangement& 
 void ArrangementPanel::drawBars(Arrangement& song, const Project& project, int playingBar, bool locked) {
     if (song.isEmpty()) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(theme::kMutedText, "No bars yet - select a pattern on the left, then press + Add bar.");
+        ImGui::TextColored(theme::kMutedText, "%s", tr("No bars yet - select a pattern on the left, then press + Add bar."));
         return;
     }
 
@@ -120,7 +122,7 @@ void ArrangementPanel::drawBars(Arrangement& song, const Project& project, int p
         // 拖曳調整順序
         if (ImGui::BeginDragDropSource()) {
             ImGui::SetDragDropPayload(kDragType, &bar, sizeof(int));
-            ImGui::Text("Bar %d: %s", bar + 1, name.c_str());
+            ImGui::Text(tr("Bar %d: %s"), bar + 1, name.c_str());
             ImGui::EndDragDropSource();
         }
         if (ImGui::BeginDragDropTarget()) {
@@ -136,7 +138,7 @@ void ArrangementPanel::drawBars(Arrangement& song, const Project& project, int p
             pendingRemove = bar;
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            ImGui::SetTooltip("Bar %d: %s", bar + 1, name.c_str());
+            ImGui::SetTooltip(tr("Bar %d: %s"), bar + 1, name.c_str());
         }
 
         // 小節編號、播放頭

@@ -1,5 +1,7 @@
 #include "gui/PatternEditorPanel.h"
 
+#include "core/Lang.h"
+
 #include "gui/Theme.h"
 #include "platform/Paths.h"
 #include "platform/WavPicker.h"
@@ -80,7 +82,7 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
                               int highlightStep) {
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin("Pattern editor", nullptr, kFixedPanel);
+    ImGui::Begin(tr("Pattern editor"), nullptr, kFixedPanel);
 
     // 這個 Pattern 正在播放 → 鎖住會改變音軌結構的操作
     const bool locked = highlightStep >= 0;
@@ -95,13 +97,13 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
 
     // 對話框跟按鈕在同一個視窗裡開啟 / 繪製，ID 範圍才會一致
     if (requestDeletePopup) {
-        ImGui::OpenPopup(kDeletePopupId);
+        ImGui::OpenPopup(tr(kDeletePopupId));
         requestDeletePopup = false;
     }
     drawDeletePopup(pattern, locked);
     applyPendingLoad(pattern, locked);
     if (requestPathPopup) {
-        ImGui::OpenPopup(kPathPopupId);
+        ImGui::OpenPopup(tr(kPathPopupId));
         requestPathPopup = false;
     }
     drawPathPopup(pattern, locked);
@@ -116,11 +118,11 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
 void PatternEditorPanel::drawHeader(const Pattern& pattern, bool locked) {
     ImGui::TextUnformatted(pattern.getName().c_str());
     ImGui::SameLine();
-    ImGui::TextColored(theme::kMutedText, "  %d tracks  -  left-click a square: on / off,  right-click: velocity",
+    ImGui::TextColored(theme::kMutedText, tr("  %d tracks  -  left-click a square: on / off,  right-click: velocity"),
                        pattern.getTrackCount());
     if (locked) {
-        ImGui::TextColored(theme::kAccent,
-                           "Playing: adding, deleting, moving and loading tracks is locked. Steps and volume stay live.");
+        ImGui::TextColored(theme::kAccent, "%s",
+                           tr("Playing: adding, deleting, moving and loading tracks is locked. Steps and volume stay live."));
     }
     ImGui::Spacing();
 }
@@ -130,7 +132,7 @@ void PatternEditorPanel::drawHeader(const Pattern& pattern, bool locked) {
 // =============================================================================
 void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep, bool locked) {
     if (pattern.getTrackCount() == 0) {
-        ImGui::TextColored(theme::kMutedText, "This pattern has no tracks yet. Add one below.");
+        ImGui::TextColored(theme::kMutedText, "%s", tr("This pattern has no tracks yet. Add one below."));
         return;
     }
 
@@ -145,10 +147,10 @@ void PatternEditorPanel::drawTrackTable(Pattern& pattern, int highlightStep, boo
         return;
     }
     ImGui::TableSetupScrollFreeze(1, 1);   // 捲動時第一欄（名稱）和標題列固定不動
-    ImGui::TableSetupColumn("Track", ImGuiTableColumnFlags_WidthFixed, kNameColWidth);
-    ImGui::TableSetupColumn("Sound", ImGuiTableColumnFlags_WidthFixed, kSoundColWidth);
-    ImGui::TableSetupColumn("Volume", ImGuiTableColumnFlags_WidthFixed, kVolumeColWidth);
-    ImGui::TableSetupColumn("Steps", ImGuiTableColumnFlags_WidthFixed, stepsColumnWidth());
+    ImGui::TableSetupColumn(tr("Track"), ImGuiTableColumnFlags_WidthFixed, kNameColWidth);
+    ImGui::TableSetupColumn(tr("Sound"), ImGuiTableColumnFlags_WidthFixed, kSoundColWidth);
+    ImGui::TableSetupColumn(tr("Volume"), ImGuiTableColumnFlags_WidthFixed, kVolumeColWidth);
+    ImGui::TableSetupColumn(tr("Steps"), ImGuiTableColumnFlags_WidthFixed, stepsColumnWidth());
     ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
     drawStepNumberRow();
 
@@ -217,12 +219,12 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
     // ---- 音色 ----------------------------------------------------------------
     ImGui::TableSetColumnIndex(1);
     ImGui::BeginDisabled(locked);
-    if (ImGui::Button("Load")) {
+    if (ImGui::Button(tr("Load"))) {
         requestWavFor(index);
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("Choose a .wav file for this track");
+        ImGui::SetTooltip("%s", tr("Choose a .wav file for this track"));
     }
     ImGui::SameLine();
     if (track.hasSample()) {
@@ -230,7 +232,7 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         ImGui::TextUnformatted(fileNameOf(track.getWavFilePath()).c_str());
         if (ImGui::IsItemHovered()) {
             if (track.isMelody()) {
-                ImGui::SetTooltip("%s\n%.2f s\nRecorded pitch: %s", track.getWavFilePath().c_str(),
+                ImGui::SetTooltip(tr("%s\n%.2f s\nRecorded pitch: %s"), track.getWavFilePath().c_str(),
                                   track.getSampleDuration(), InstrumentTrack::noteName(track.getRootNote()).c_str());
             } else {
                 ImGui::SetTooltip("%s\n%.2f s", track.getWavFilePath().c_str(), track.getSampleDuration());
@@ -242,7 +244,7 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         }
     } else {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(theme::kMutedText, "(no sound)");
+        ImGui::TextColored(theme::kMutedText, "%s", tr("(no sound)"));
     }
 
     // ---- 音量 ----------------------------------------------------------------
@@ -251,7 +253,7 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         float volume = track.getVolume();
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::SliderFloat("##volume", &volume, InstrumentTrack::kMinVolume,
-                               InstrumentTrack::kMaxVolume, "Vol %.0f")) {
+                               InstrumentTrack::kMaxVolume, tr("Vol %.0f"))) {
             track.setVolume(volume);
         }
     }
@@ -267,13 +269,13 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
     // ---- 操作 ----------------------------------------------------------------
     ImGui::TableSetColumnIndex(4);
     if (track.isMelody()) {
-        if (ImGui::Button("Notes")) {
+        if (ImGui::Button(tr("Notes"))) {
             openPianoRoll(pattern, index);
         }
         ImGui::SameLine();
     }
     ImGui::BeginDisabled(!track.hasSample());   // 試聽不改資料，播放中也可以按
-    if (ImGui::Button("Preview")) {
+    if (ImGui::Button(tr("Preview"))) {
         track.preview();
     }
     ImGui::EndDisabled();
@@ -293,7 +295,7 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Delete")) {
+    if (ImGui::Button(tr("Delete"))) {
         pendingDelete        = index;
         pendingDeletePattern = &pattern;
         requestDeletePopup   = true;
@@ -334,18 +336,18 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
         }
 
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Step %d  %s  velocity %d", step + 1, on ? "on" : "off", cell.getVelocity());
+            ImGui::SetTooltip(tr("Step %d  %s  velocity %d"), step + 1, on ? tr("on") : tr("off"), cell.getVelocity());
         }
         // 右鍵：調整這一步的力度
         if (ImGui::BeginPopupContextItem("velocity")) {
-            ImGui::Text("%s - step %d", track.getTrackName().c_str(), step + 1);
+            ImGui::Text(tr("%s - step %d"), track.getTrackName().c_str(), step + 1);
             int velocity = cell.getVelocity();
             ImGui::SetNextItemWidth(180.f);
-            if (ImGui::SliderInt("Velocity", &velocity, Step::kMinVelocity, Step::kMaxVelocity)) {
+            if (ImGui::SliderInt(tr("Velocity"), &velocity, Step::kMinVelocity, Step::kMaxVelocity)) {
                 cell.setVelocity(velocity);
                 cell.setActive(true);   // 調了力度就代表要這一步發聲
             }
-            if (ImGui::Button(cell.getIsActive() ? "Turn off" : "Turn on")) {
+            if (ImGui::Button(cell.getIsActive() ? tr("Turn off") : tr("Turn on"))) {
                 cell.toggle();
             }
             ImGui::EndPopup();
@@ -360,20 +362,20 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int highlightStep
 void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
     ImGui::BeginDisabled(locked);
     ImGui::SetNextItemWidth(170.f);
-    const bool enter = ImGui::InputTextWithHint("##newTrack", "New track name", newTrackName.data(),
+    const bool enter = ImGui::InputTextWithHint("##newTrack", tr("New track name"), newTrackName.data(),
                                                 newTrackName.size(), ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    if (ImGui::Button("+ Add track") || enter) {
+    if (ImGui::Button(tr("+ Add track")) || enter) {
         const InstrumentTrack& added = pattern.addTrack(newTrackName.data());   // 空白會自動叫 Track N
-        setStatus("Added \"" + added.getTrackName() + "\". Click Load to give it a sound.", false);
+        setStatus(tr("Added \"") + added.getTrackName() + tr("\". Click Load to give it a sound."), false);
         newTrackName[0] = '\0';
     }
     ImGui::SameLine();
-    if (ImGui::Button("+ Add track from .wav...")) {
+    if (ImGui::Button(tr("+ Add track from .wav..."))) {
         requestWavFor(kNewTrackTarget);
     }
     ImGui::SameLine();
-    if (ImGui::Button("+ Add melody track")) {
+    if (ImGui::Button(tr("+ Add melody track"))) {
         ImGui::OpenPopup(kAddMelodyMenu);
     }
     ImGui::EndDisabled();
@@ -381,9 +383,9 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
 
     ImGui::SameLine();
     ImGui::BeginDisabled(pattern.getTrackCount() == 0);
-    if (ImGui::Button("Clear all steps")) {
+    if (ImGui::Button(tr("Clear all steps"))) {
         pattern.clearAllSteps();
-        setStatus("Cleared every step in \"" + pattern.getName() + "\".", false);
+        setStatus(tr("Cleared every step in \"") + pattern.getName() + tr("\"."), false);
     }
     ImGui::EndDisabled();
 
@@ -402,7 +404,7 @@ void PatternEditorPanel::setStatus(std::string text, bool isError) {
 // =============================================================================
 void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    if (!ImGui::BeginPopupModal(kDeletePopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (!ImGui::BeginPopupModal(tr(kDeletePopupId), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
 
@@ -416,12 +418,12 @@ void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
     }
 
     const std::string name = pattern.getTrack(pendingDelete).getTrackName();
-    ImGui::Text("Delete track \"%s\"?", name.c_str());
-    ImGui::TextColored(theme::kMutedText, "Its sound, volume and all 16 steps will be removed.");
+    ImGui::Text(tr("Delete track \"%s\"?"), name.c_str());
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Its sound, volume and all 16 steps will be removed."));
     ImGui::Spacing();
 
     theme::pushButtonColors(theme::kStopButton);
-    const bool confirmed = ImGui::Button("Delete", ImVec2(110.f, 0.f));
+    const bool confirmed = ImGui::Button(tr("Delete"), ImVec2(110.f, 0.f));
     ImGui::PopStyleColor(3);
     if (confirmed) {
         pattern.removeTrack(pendingDelete);
@@ -432,12 +434,12 @@ void PatternEditorPanel::drawDeletePopup(Pattern& pattern, bool locked) {
                 --pianoRollTrack;
             }
         }
-        setStatus("Deleted \"" + name + "\".", false);
+        setStatus(tr("Deleted \"") + name + tr("\"."), false);
         pendingDelete = -1;
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+    if (ImGui::Button(tr("Cancel"), ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         pendingDelete = -1;
         ImGui::CloseCurrentPopup();
     }
@@ -484,10 +486,10 @@ void PatternEditorPanel::applyPendingLoad(Pattern& pattern, bool locked) {
 
 void PatternEditorPanel::loadInto(InstrumentTrack& track, const std::string& path) {
     if (track.loadWavFile(path)) {
-        setStatus("Loaded \"" + fileNameOf(path) + "\" into \"" + track.getTrackName() + "\".", false);
+        setStatus(tr("Loaded \"") + fileNameOf(path) + tr("\" into \"") + track.getTrackName() + tr("\"."), false);
         track.preview();   // 換好音色馬上聽一次
     } else {
-        setStatus("Could not load \"" + fileNameOf(path) + "\". Is it a valid .wav file?", true);
+        setStatus(tr("Could not load \"") + fileNameOf(path) + tr("\". Is it a valid .wav file?"), true);
     }
 }
 
@@ -496,22 +498,23 @@ void PatternEditorPanel::addTrackFromFile(Pattern& pattern, const std::string& p
     if (track.loadWavFile(path)) {
         if (melody) {
             track.setKind(TrackKind::Melody);   // 取樣音高預設 C4，不對的話在 piano roll 改
-            setStatus("Added melody track \"" + track.getTrackName() + "\". Its sample is treated as C4 - "
-                      "change \"Sample pitch\" in the piano roll if it is another note.", false);
+            setStatus(tr("Added melody track \"") + track.getTrackName() +
+                      tr("\". Its sample is treated as C4 - change \"Sample pitch\" in the piano roll if it is another note."),
+                      false);
         } else {
-            setStatus("Added \"" + track.getTrackName() + "\" from \"" + fileNameOf(path) + "\".", false);
+            setStatus(tr("Added \"") + track.getTrackName() + tr("\" from \"") + fileNameOf(path) + tr("\"."), false);
         }
         track.preview();
     } else {
         pattern.removeTrack(pattern.getTrackCount() - 1);   // 載入失敗：把剛加的空音軌刪掉
-        setStatus("Could not load \"" + fileNameOf(path) + "\". Is it a valid .wav file?", true);
+        setStatus(tr("Could not load \"") + fileNameOf(path) + tr("\". Is it a valid .wav file?"), true);
     }
 }
 
 // 非 Windows 平台沒有檔案視窗：用這個小視窗輸入 .wav 的路徑
 void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    if (!ImGui::BeginPopupModal(kPathPopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (!ImGui::BeginPopupModal(tr(kPathPopupId), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
     const bool valid = pathTarget == kNewTrackTarget || pathTarget == kNewMelodyTarget ||
@@ -522,11 +525,11 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
         ImGui::EndPopup();
         return;
     }
-    ImGui::TextUnformatted("Path to a .wav file:");
+    ImGui::TextUnformatted(tr("Path to a .wav file:"));
     ImGui::SetNextItemWidth(420.f);
     const bool enter = ImGui::InputText("##path", pathBuffer.data(), pathBuffer.size(),
                                         ImGuiInputTextFlags_EnterReturnsTrue);
-    if (ImGui::Button("Load", ImVec2(110.f, 0.f)) || enter) {
+    if (ImGui::Button(tr("Load"), ImVec2(110.f, 0.f)) || enter) {
         const std::string path = pathBuffer.data();
         if (pathTarget == kNewTrackTarget) {
             addTrackFromFile(pattern, path, false);
@@ -540,7 +543,7 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+    if (ImGui::Button(tr("Cancel"), ImVec2(110.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         pathTarget    = -1;
         pathBuffer[0] = '\0';
         ImGui::CloseCurrentPopup();
@@ -586,7 +589,7 @@ void PatternEditorPanel::drawMelodyStrip(const Pattern& pattern, InstrumentTrack
     }
 
     if (hovered) {
-        ImGui::SetTooltip("%d notes, %s - %s\nClick to edit in the piano roll", static_cast<int>(track.getNotes().size()),
+        ImGui::SetTooltip(tr("%d notes, %s - %s\nClick to edit in the piano roll"), static_cast<int>(track.getNotes().size()),
                           InstrumentTrack::noteName(track.getLowestNote()).c_str(),
                           InstrumentTrack::noteName(track.getLowestNote() + InstrumentTrack::kNoteRows - 1).c_str());
     }
@@ -599,21 +602,21 @@ void PatternEditorPanel::drawAddMelodyMenu(Pattern& pattern) {
     if (!ImGui::BeginPopup(kAddMelodyMenu)) {
         return;
     }
-    ImGui::TextColored(theme::kMutedText, "Built-in sounds");
-    if (ImGui::Selectable("Bass     (C2 - B3)")) {
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Built-in sounds"));
+    if (ImGui::Selectable(tr("Bass     (C2 - B3)"))) {
         addMelodyPreset(pattern, "Bass", "bass.wav", 48, 2);
     }
-    if (ImGui::Selectable("Guitar   (C3 - B4)")) {
+    if (ImGui::Selectable(tr("Guitar   (C3 - B4)"))) {
         addMelodyPreset(pattern, "Guitar", "guitar.wav", 60, 3);
     }
     ImGui::Separator();
-    if (ImGui::Selectable("From a single-note .wav...")) {
+    if (ImGui::Selectable(tr("From a single-note .wav..."))) {
         requestWavFor(kNewMelodyTarget);
     }
-    if (ImGui::Selectable("Empty (load a sound later)")) {
+    if (ImGui::Selectable(tr("Empty (load a sound later)"))) {
         InstrumentTrack& track = pattern.addTrack("Melody");
         track.setKind(TrackKind::Melody);
-        setStatus("Added an empty melody track. Click Load to give it a sound.", false);
+        setStatus(tr("Added an empty melody track. Click Load to give it a sound."), false);
     }
     ImGui::EndPopup();
 }
@@ -628,10 +631,10 @@ void PatternEditorPanel::addMelodyPreset(Pattern& pattern, const char* name, con
     // 跟組員 B 的 Pattern::makeDefault 一樣用「資料夾 + "/" + 檔名」，存檔時才認得是內建音色
     const std::string path = platform::samplesDirectory() + "/" + file;
     if (track.loadWavFile(path)) {
-        setStatus(std::string("Added \"") + name + "\". Click Notes to open the piano roll.", false);
+        setStatus(std::string(tr("Added \"")) + name + tr("\". Click Notes to open the piano roll."), false);
         track.preview();
     } else {
-        setStatus(std::string("Added \"") + name + "\", but the built-in sound " + file + " was not found.", true);
+        setStatus(std::string(tr("Added \"")) + name + tr("\", but the built-in sound ") + file + tr(" was not found."), true);
     }
 }
 
@@ -666,7 +669,7 @@ void PatternEditorPanel::drawPianoRoll(Pattern& pattern, int highlightStep) {
 
     // "###pianoRoll"：標題會跟著音軌名稱變，但視窗 ID 固定
     char title[128];
-    std::snprintf(title, sizeof(title), "Piano roll - %s###pianoRoll", track.getTrackName().c_str());
+    std::snprintf(title, sizeof(title), tr("Piano roll - %s###pianoRoll"), track.getTrackName().c_str());
     bool open = true;
     if (ImGui::Begin(title, &open,
                      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
@@ -676,30 +679,30 @@ void PatternEditorPanel::drawPianoRoll(Pattern& pattern, int highlightStep) {
         std::snprintf(rangeLabel, sizeof(rangeLabel), "%s - %s", InstrumentTrack::noteName(track.getLowestNote()).c_str(),
                       InstrumentTrack::noteName(track.getLowestNote() + InstrumentTrack::kNoteRows - 1).c_str());
         ImGui::SetNextItemWidth(130.f);
-        if (ImGui::SliderInt("Range", &octave, InstrumentTrack::kMinOctave, InstrumentTrack::kMaxOctave, rangeLabel)) {
+        if (ImGui::SliderInt(tr("Range"), &octave, InstrumentTrack::kMinOctave, InstrumentTrack::kMaxOctave, rangeLabel)) {
             track.setOctave(octave);   // 整條音軌一起移調，音符位置不變
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Moves the whole two-octave range (and every note) up or down");
+            ImGui::SetTooltip("%s", tr("Moves the whole two-octave range (and every note) up or down"));
         }
         ImGui::SameLine();
         int root = track.getRootNote();
         ImGui::SetNextItemWidth(110.f);
-        if (ImGui::SliderInt("Sample pitch", &root, 24, 96, InstrumentTrack::noteName(root).c_str())) {
+        if (ImGui::SliderInt(tr("Sample pitch"), &root, 24, 96, InstrumentTrack::noteName(root).c_str())) {
             track.setRootNote(root);
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Which note the loaded .wav plays by itself.\nBuilt-in: Bass = C3, Guitar = C4");
+            ImGui::SetTooltip("%s", tr("Which note the loaded .wav plays by itself.\nBuilt-in: Bass = C3, Guitar = C4"));
         }
         ImGui::SameLine();
-        if (ImGui::Button("Clear notes")) {
+        if (ImGui::Button(tr("Clear notes"))) {
             track.clearNotes();
             dragNote = -1;
         }
-        ImGui::TextColored(theme::kMutedText,
-                           "Left-click: add a note, drag right: longer, right-click: delete, click a key: listen");
+        ImGui::TextColored(theme::kMutedText, "%s",
+                           tr("Left-click: add a note, drag right: longer, right-click: delete, click a key: listen"));
         if (!track.hasSample()) {
-            ImGui::TextColored(theme::kStopButton, "This track has no sound yet - click Load in the editor.");
+            ImGui::TextColored(theme::kStopButton, "%s", tr("This track has no sound yet - click Load in the editor."));
         }
 
         drawPianoRollGrid(track, highlightStep);
@@ -833,9 +836,9 @@ void PatternEditorPanel::drawPianoRollGrid(InstrumentTrack& track, int highlight
             const float y0 = rowTop(row);
             drawList->AddRect(ImVec2(origin.x + rollX(step), y0), ImVec2(origin.x + rollX(step) + kCellWidth, y0 + kRowHeight - 1.f),
                               ImGui::GetColorU32(theme::kPlayhead), 2.f);
-            ImGui::SetTooltip("%s  -  step %d", InstrumentTrack::noteName(track.rowToMidi(row)).c_str(), step + 1);
+            ImGui::SetTooltip(tr("%s  -  step %d"), InstrumentTrack::noteName(track.rowToMidi(row)).c_str(), step + 1);
         } else {
-            ImGui::SetTooltip("%s  -  click to listen", InstrumentTrack::noteName(track.rowToMidi(row)).c_str());
+            ImGui::SetTooltip(tr("%s  -  click to listen"), InstrumentTrack::noteName(track.rowToMidi(row)).c_str());
         }
     }
 }
