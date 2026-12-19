@@ -54,7 +54,7 @@ inline constexpr ImGuiWindowFlags kHeaderlessPanel = ImGuiWindowFlags_NoTitleBar
 bool knob(const char* id, float* value, float min, float max, float defaultValue, const char* format,
           const ImVec4& color, bool bipolar = false, float radius = 0.f);
 bool knobInt(const char* id, int* value, int min, int max, int defaultValue, const char* format,
-             const ImVec4& color, float radius = 0.f);
+             const ImVec4& color, float radius = 0.f, bool bipolar = false);
 
 // 一個步進格子的外觀
 struct StepLook {

@@ -394,7 +394,7 @@ bool knob(const char* id, float* value, float min, float max, float defaultValue
 }
 
 bool knobInt(const char* id, int* value, int min, int max, int defaultValue, const char* format,
-             const ImVec4& color, float radius) {
+             const ImVec4& color, float radius, bool bipolar) {
     // 拖曳時保留小數，放開後才四捨五入，慢慢拖也轉得動
     ImGuiStorage* storage = ImGui::GetStateStorage();
     const ImGuiID key     = ImGui::GetID(id) + 1;
@@ -403,7 +403,7 @@ bool knobInt(const char* id, int* value, int min, int max, int defaultValue, con
         precise = static_cast<float>(*value);   // 值被別的地方改了（例如 Tap tempo）
     }
     const bool changed = knob(id, &precise, static_cast<float>(min), static_cast<float>(max),
-                              static_cast<float>(defaultValue), "%.0f", color, false, radius);
+                              static_cast<float>(defaultValue), "%.0f", color, bipolar, radius);
     storage->SetFloat(key, precise);
     if (ImGui::IsItemActive() || ImGui::IsItemHovered()) {
         ImGui::SetTooltip(format, static_cast<int>(std::lround(precise)));

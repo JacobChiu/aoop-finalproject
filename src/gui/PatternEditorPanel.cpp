@@ -26,7 +26,7 @@ constexpr float kBeatGap        = 10.f;   // 每 4 格（一拍）之間多空�
 // 組員 B（介面改版）：音色欄和音量欄合併成「旋鈕」欄，換音色、上移下移、刪除收進每列最右邊的「⋯」選單
 constexpr float kNameColWidth   = 190.f;   // 色條 + 試聽 + 名稱 + M / S
 constexpr float kKnobSlot       = 40.f;    // 每個旋鈕佔的寬度
-constexpr int   kKnobCount      = 1;       // VOL
+constexpr int   kKnobCount      = 4;       // VOL / TUNE / DECAY / PAN（TR-808 面板上的叫法）
 constexpr float kKnobsColWidth  = kKnobSlot * kKnobCount;
 constexpr float kMoreColWidth   = 28.f;
 constexpr float kRowHeight      = 36.f;
@@ -195,7 +195,7 @@ void PatternEditorPanel::drawStepNumberRow() {
 
     ImGui::TableSetColumnIndex(1);
     {
-        static const char* const kLabels[kKnobCount] = {"VOL"};
+        static const char* const kLabels[kKnobCount] = {"VOL", "TUNE", "DECAY", "PAN"};
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         for (int i = 0; i < kKnobCount; ++i) {
             const float w = small->CalcTextSizeA(small->FontSize, FLT_MAX, 0.f, kLabels[i]).x;
@@ -273,17 +273,42 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         drawMuteSolo(track);
     }
 
-    // ---- 旋鈕：音量（組員 B 改外觀：滑桿 → 旋鈕） ------------------------------------
+    // ---- 旋鈕：VOL / TUNE / DECAY / PAN（組員 B：音量滑桿改成旋鈕，再加上音色調整） --------------
+    // 上下拖曳，按住 Shift 微調，雙擊回到預設值；播放中也可以轉，聲音馬上改變
     ImGui::TableSetColumnIndex(1);
     {
         centerIn(theme::kKnobRadius * 2.f + 8.f);
-        const float  left = ImGui::GetCursorPosX();
-        const float  knob = theme::kKnobRadius * 2.f + 8.f;
-        ImGui::SetCursorPosX(left + (kKnobSlot - knob) * 0.5f);
+        const float left = ImGui::GetCursorPosX();
+        const float knob = theme::kKnobRadius * 2.f + 8.f;
+        auto        slot = [&](int i) {
+            if (i > 0) {
+                ImGui::SameLine(0.f, 0.f);
+            }
+            ImGui::SetCursorPosX(left + kKnobSlot * static_cast<float>(i) + (kKnobSlot - knob) * 0.5f);
+        };
+        slot(0);
         float volume = track.getVolume();
         if (widgets::knob("##volume", &volume, InstrumentTrack::kMinVolume, InstrumentTrack::kMaxVolume,
                           InstrumentTrack::kDefaultVolume, tr("Vol %.0f"), color)) {
             track.setVolume(volume);
+        }
+        slot(1);
+        int tune = track.getTune();
+        if (widgets::knobInt("##tune", &tune, InstrumentTrack::kMinTune, InstrumentTrack::kMaxTune, 0,
+                             tr("Tune %+d semitones"), color, 0.f, true)) {
+            track.setTune(tune);
+        }
+        slot(2);
+        int decay = track.getDecay();
+        if (widgets::knobInt("##decay", &decay, InstrumentTrack::kMinDecay, InstrumentTrack::kMaxDecay,
+                             InstrumentTrack::kMaxDecay, tr("Decay %d%% of the sound"), color)) {
+            track.setDecay(decay);
+        }
+        slot(3);
+        int pan = track.getPan();
+        if (widgets::knobInt("##pan", &pan, InstrumentTrack::kMinPan, InstrumentTrack::kMaxPan, 0,
+                             tr("Pan %d  (left -100 ... right +100)"), color, 0.f, true)) {
+            track.setPan(pan);
         }
     }
 
