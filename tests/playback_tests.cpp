@@ -409,6 +409,28 @@ void testSwitchingPatternStopsMelodyTails() {
     engine.stop();
 }
 
+void testSwing() {
+    // 120 BPM、Swing 75%：每兩格 0.25 秒，第一格 0.1875、第二格 0.0625
+    CHECK(PlaybackEngine::swungStepDuration(120, 75, 0) == 0.1875);
+    CHECK(PlaybackEngine::swungStepDuration(120, 75, 1) == 0.0625);
+    CHECK(PlaybackEngine::swungStepDuration(120, 50, 0) == kStep120);   // 50% = 沒有搖擺
+    CHECK(PlaybackEngine::swungStepDuration(120, 50, 1) == kStep120);
+    CHECK(PlaybackEngine::swungStepDuration(120, 99, 0) == 0.1875);     // 超出範圍會被夾住
+
+    Project project(kSamples);
+    project.setSwing(75);
+    PlaybackEngine engine(project);
+    engine.play();
+    CHECK(engine.update(0.125) == 0);    // 第 1 格變長：0.125 秒還不夠
+    CHECK(engine.update(0.0625) == 1);   // 0.1875 才走到第 2 格
+    CHECK(engine.getCurrentStep() == 1);
+    CHECK(engine.update(0.0625) == 1);   // 第 2 格很短
+    CHECK(engine.getCurrentStep() == 2);
+    CHECK(engine.update(16 * kStep120) == 16);   // 一小節的總長度不變
+    CHECK(engine.getCurrentStep() == 2);
+    engine.stop();
+}
+
 }  // namespace
 
 int main() {
@@ -428,6 +450,7 @@ int main() {
         {"PlaybackEngine song empty acts like loop", testSongEmptyActsLikeLoop},
         {"PlaybackEngine song changed while playing", testSongChangedWhilePlaying},
         {"PlaybackEngine switching pattern stops melody tails", testSwitchingPatternStopsMelodyTails},
+        {"PlaybackEngine swing", testSwing},
     };
 
     for (const auto& [name, fn] : tests) {

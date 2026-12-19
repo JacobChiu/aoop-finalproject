@@ -14,6 +14,10 @@ int Project::getBpm() const { return bpm; }
 
 void Project::setBpm(int newBpm) { bpm = std::clamp(newBpm, kMinBpm, kMaxBpm); }
 
+int Project::getSwing() const { return swing; }
+
+void Project::setSwing(int percent) { swing = std::clamp(percent, kMinSwing, kMaxSwing); }
+
 // ---- 內部工具 ---------------------------------------------------------------
 
 void Project::checkPatternIndex(int index) const {

@@ -55,20 +55,29 @@ int PlaybackEngine::update(double deltaSeconds) {
     }
     elapsedInStep += deltaSeconds;
 
-    // 每次都重新讀 BPM，播放中調整速度會立刻生效
-    const double stepDuration = stepDurationSeconds(project->getBpm());
-    if (elapsedInStep < stepDuration) {
-        return 0;
-    }
-
-    const int stepsToAdvance = static_cast<int>(elapsedInStep / stepDuration);
-    elapsedInStep -= stepsToAdvance * stepDuration;   // 剩下的零頭留給下一格，長時間播放才不會越跑越偏
-
-    for (int i = 0; i < stepsToAdvance; ++i) {
+    // 每一格都重新讀 BPM 和 Swing，播放中調整會立刻生效。
+    // 剩下的零頭留給下一格，長時間播放才不會越跑越偏。
+    int stepsAdvanced = 0;
+    while (elapsedInStep >= currentStepDuration() && stepsAdvanced < 100000) {
+        elapsedInStep -= currentStepDuration();
         advanceOneStep();
+        ++stepsAdvanced;
     }
-    triggerCurrentStep();   // 落後好幾格時只播最後一格
-    return stepsToAdvance;
+    if (stepsAdvanced > 0) {
+        triggerCurrentStep();   // 落後好幾格時只播最後一格
+    }
+    return stepsAdvanced;
+}
+
+double PlaybackEngine::currentStepDuration() const {
+    return swungStepDuration(project->getBpm(), project->getSwing(), currentStep);
+}
+
+double PlaybackEngine::swungStepDuration(int bpm, int swingPercent, int step) {
+    // 每兩格一組（總長 = 兩格）：第一格佔 swing%，第二格佔剩下的。50% = 平均，沒有搖擺
+    const double pair  = 2.0 * stepDurationSeconds(bpm);
+    const double swing = std::clamp(swingPercent, Project::kMinSwing, Project::kMaxSwing) / 100.0;
+    return step % 2 == 0 ? pair * swing : pair * (1.0 - swing);
 }
 
 void PlaybackEngine::advanceOneStep() {
@@ -136,7 +145,7 @@ double PlaybackEngine::getStepProgress() const {
     if (!playing) {
         return 0.0;
     }
-    return std::clamp(elapsedInStep / stepDurationSeconds(project->getBpm()), 0.0, 1.0);
+    return std::clamp(elapsedInStep / currentStepDuration(), 0.0, 1.0);
 }
 
 int PlaybackEngine::getPlayingBar() const {

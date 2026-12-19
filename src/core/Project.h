@@ -26,6 +26,8 @@ public:
     static constexpr int kMinBpm     = 40;
     static constexpr int kMaxBpm     = 300;
     static constexpr int kDefaultBpm = 120;
+    static constexpr int kMinSwing   = 50;   // Swing：50% = 沒有搖擺
+    static constexpr int kMaxSwing   = 75;
 
     // samplesFolder：新增 Pattern 時預設鼓組的音檔資料夾（相對於執行檔）。
     explicit Project(std::string samplesFolder = "assets/samples");
@@ -38,6 +40,8 @@ public:
     // ---- 速度 ---------------------------------------------------------------
     int  getBpm() const;
     void setBpm(int newBpm);   // 超出 40~300 會被夾住
+    int  getSwing() const;     // Swing 百分比 50~75（播放引擎用）
+    void setSwing(int percent);
 
     // ---- Pattern 管理 -------------------------------------------------------
     int            getPatternCount() const;
@@ -83,7 +87,8 @@ private:
     std::string makeUniqueName(const std::string& wanted) const; // 重複時加上 " 2"、" 3"…
 
     std::string          samplesDir;
-    int                  bpm = kDefaultBpm;
+    int                  bpm   = kDefaultBpm;
+    int                  swing = kMinSwing;
     std::vector<Pattern> patterns;
     int                  currentIndex = 0;
     Arrangement          song;

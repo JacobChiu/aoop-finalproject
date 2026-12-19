@@ -253,6 +253,17 @@ void testSongFollowsPatternChanges() {
     CHECK(project.getPattern(song.getPatternAt(1)).getName() == "C");
 }
 
+void testSwingSetting() {
+    Project project(kSamples);
+    CHECK(project.getSwing() == 50);
+    project.setSwing(66);
+    CHECK(project.getSwing() == 66);
+    project.setSwing(10);
+    CHECK(project.getSwing() == Project::kMinSwing);
+    project.setSwing(100);
+    CHECK(project.getSwing() == Project::kMaxSwing);
+}
+
 }  // namespace
 
 int main() {
@@ -266,6 +277,7 @@ int main() {
         {"Project selectPattern", testSelectPattern},
         {"Project many patterns still play", testManyPatternsStillPlay},
         {"Project song follows pattern changes", testSongFollowsPatternChanges},
+        {"Project swing setting", testSwingSetting},
     };
 
     for (const auto& [name, fn] : tests) {

@@ -90,7 +90,7 @@ Project fromJson(const std::string& text, const std::string& samplesDir = kSampl
 bool sameContent(const Project& a, const Project& b) {
     if (a.getBpm() != b.getBpm() || a.getPatternCount() != b.getPatternCount() ||
         a.getCurrentPatternIndex() != b.getCurrentPatternIndex() ||
-        a.getSong().getBars() != b.getSong().getBars()) {
+        a.getSong().getBars() != b.getSong().getBars() || a.getSwing() != b.getSwing()) {
         return false;
     }
     for (int p = 0; p < a.getPatternCount(); ++p) {
@@ -119,6 +119,7 @@ bool sameContent(const Project& a, const Project& b) {
 Project makeRichProject() {
     Project project(kSamples);
     project.setBpm(133);
+    project.setSwing(62);
     Pattern& first = project.getPattern(0);
     for (int s : {0, 4, 8, 12}) first.getTrack(0).setStepActive(s, true);
     first.getTrack(0).getStep(4).setVelocity(90);
@@ -161,6 +162,7 @@ void testRoundTrip() {
     CHECK(missing.empty());
     CHECK(sameContent(original, loaded));
     CHECK(loaded.getBpm() == 133);
+    CHECK(loaded.getSwing() == 62);
     CHECK(loaded.getCurrentPattern().getName() == "Chorus");
     // 內建音色的路徑字串要和 Pattern::makeDefault 建立的一模一樣（Windows 上曾經出現 '\\' 和 '/' 兩種寫法）
     CHECK(loaded.getPattern(0).getTrack(0).getWavFilePath() ==

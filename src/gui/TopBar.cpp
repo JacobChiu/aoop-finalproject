@@ -37,11 +37,23 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     ImGui::TextUnformatted("BPM");
     ImGui::SameLine();
     int bpm = project.getBpm();
-    ImGui::SetNextItemWidth(200.f);
+    ImGui::SetNextItemWidth(160.f);
     if (ImGui::SliderInt("##bpm", &bpm, Project::kMinBpm, Project::kMaxBpm)) {
         project.setBpm(bpm);
     }
     ImGui::SetItemTooltip("%s", tr("Drag to change tempo, Ctrl+click to type a value"));
+
+    // ---- Swing ---------------------------------------------------------------
+    ImGui::SameLine(0.f, 16.f);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Swing");
+    ImGui::SameLine();
+    int swing = project.getSwing();
+    ImGui::SetNextItemWidth(90.f);
+    if (ImGui::SliderInt("##swing", &swing, Project::kMinSwing, Project::kMaxSwing, "%d%%")) {
+        project.setSwing(swing);
+    }
+    ImGui::SetItemTooltip("%s", tr("Swing: delays every second step for a shuffled groove. 50% = straight"));
 
     // ---- 播放模式 ---------------------------------------------------------------
     ImGui::SameLine(0.f, 24.f);

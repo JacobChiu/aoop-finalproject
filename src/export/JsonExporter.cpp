@@ -135,6 +135,7 @@ void JsonExporter::write(const Project& project, std::ostream& out) const {
     root["app"]            = kAppId;
     root["version"]        = kFormatVersion;
     root["bpm"]            = project.getBpm();
+    root["swing"]          = project.getSwing();
     if (includeSelection) {
         root["currentPattern"] = project.getCurrentPatternIndex();
     }
@@ -205,6 +206,7 @@ Project JsonExporter::read(std::istream& in, const std::string& samplesDir,
         }
 
         project.setBpm(root.value("bpm", Project::kDefaultBpm));
+        project.setSwing(root.value("swing", Project::kMinSwing));   // 舊檔案沒有：不搖擺
         const int current = root.value("currentPattern", 0);
         project.selectPattern(current >= 0 && current < project.getPatternCount() ? current : 0);
         return project;

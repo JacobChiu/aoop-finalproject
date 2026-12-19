@@ -9,6 +9,8 @@
 //
 // 一格的時間 = 60 / BPM / 4 秒（16 格 = 4 拍 = 一小節，所以一格是 1/4 拍）。
 //   例：120 BPM → 每格 0.125 秒，一小節 2 秒。
+// Swing（MPC 的招牌功能）：每兩格一組，第一格拉長、第二格縮短，反拍晚一點出來，節奏有搖擺感。
+//   50% = 平均（沒有搖擺），66% ≈ 三連音的感覺，最多 75%。
 //
 // 用法：主程式的迴圈每一個畫面呼叫一次 update(經過的秒數)，引擎會自己判斷時間到了沒。
 // 這樣不需要開執行緒，也不會跟 GUI 同時改到資料。
@@ -63,11 +65,14 @@ public:
 
     // 某個 BPM 下一格的秒數 = 60 / BPM / 4
     static double stepDurationSeconds(int bpm);
+    // 加上 Swing 之後第 step 格的秒數：偶數格（1、3、5…拍點）變長，奇數格變短，兩格加起來不變
+    static double swungStepDuration(int bpm, int swingPercent, int step);
 
 private:
     void advanceOneStep();
     void triggerCurrentStep();
-    int  resolvePatternToPlay();          // 依照模式決定這一格要播哪個 Pattern
+    int    resolvePatternToPlay();
+    double currentStepDuration() const;          // 依照模式決定這一格要播哪個 Pattern
     void stopMelodyTails(int patternIndex);
 
     Project* project;
