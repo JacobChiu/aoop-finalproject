@@ -1,0 +1,216 @@
+#include "export/WavExporter.h"
+
+#include "core/PlaybackEngine.h"
+#include "core/Project.h"
+
+#include <SFML/Audio/SoundBuffer.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <map>
+#include <random>
+
+namespace {
+
+// 一個「聲音事件」：哪個取樣、從第幾秒開始、最晚第幾秒要停、多大聲、變調多少
+struct Hit {
+    const sf::SoundBuffer* buffer = nullptr;
+    double                 start  = 0.0;
+    double                 end    = std::numeric_limits<double>::infinity();
+    float                  gain   = 1.f;
+    float                  pitch  = 1.f;
+    long                   choke  = -1;   // 同一個 choke 號碼：後一下切掉前一下（-1 = 不切）
+};
+
+// 這個取樣用 pitch 播放，自然響完要幾秒
+double naturalLength(const Hit& hit) {
+    const auto frames = static_cast<double>(hit.buffer->getSampleCount() / hit.buffer->getChannelCount());
+    return frames / static_cast<double>(hit.buffer->getSampleRate()) / hit.pitch;
+}
+
+void putLE(std::ostream& out, std::uint32_t value, int bytes) {
+    for (int i = 0; i < bytes; ++i) {
+        out.put(static_cast<char>((value >> (8 * i)) & 0xFF));
+    }
+}
+
+}  // namespace
+
+std::string WavExporter::formatName() const { return "WAV audio"; }
+
+std::string WavExporter::fileExtension() const { return "wav"; }
+
+void WavExporter::setRandomSeed(unsigned int newSeed) {
+    seed      = newSeed;
+    seedIsSet = true;
+}
+
+std::vector<std::int16_t> WavExporter::render(const Project& project) const {
+    const std::vector<int> bars  = barsToExport(project);
+    const int              bpm   = project.getBpm();
+    const int              swing = project.getSwing();
+    constexpr int          kSteps = Pattern::kStepCount;
+
+    // ---- 1. 每一格從第幾秒開始（和 PlaybackEngine 用同一個 swing 公式）----
+    std::vector<double> stepStart;   // 第 bar * 16 + step 格
+    double              time = 0.0;
+    for (std::size_t bar = 0; bar < bars.size(); ++bar) {
+        for (int s = 0; s < kSteps; ++s) {
+            stepStart.push_back(time);
+            time += PlaybackEngine::swungStepDuration(bpm, swing, s);
+        }
+    }
+    const double songEnd = time;
+    stepStart.push_back(songEnd);
+    auto at = [&](std::size_t bar, int step) {
+        return stepStart[std::min(bar * kSteps + static_cast<std::size_t>(step), stepStart.size() - 1)];
+    };
+
+    // ---- 2. 讀音色（同一個檔案只讀一次）----
+    std::map<std::string, sf::SoundBuffer> buffers;
+    auto bufferFor = [&](const InstrumentTrack& track) -> const sf::SoundBuffer* {
+        if (!track.hasSample()) {
+            return nullptr;
+        }
+        const std::string& path = track.getWavFilePath();
+        auto               it   = buffers.find(path);
+        if (it == buffers.end()) {
+            sf::SoundBuffer buffer;
+            if (!buffer.loadFromFile(path) || buffer.getSampleCount() == 0) {
+                return nullptr;   // 讀不到：這條音軌就沒有聲音，和播放時一樣
+            }
+            it = buffers.emplace(path, std::move(buffer)).first;
+        }
+        return &it->second;
+    };
+
+    // ---- 3. 列出每一個聲音事件 ----
+    std::mt19937                       rng(seedIsSet ? seed : std::random_device{}());
+    std::uniform_int_distribution<int> dice(0, Step::kMaxProbability - 1);
+    auto roll = [&](int percent) {
+        if (percent >= Step::kMaxProbability) return true;
+        if (percent <= 0) return false;
+        return dice(rng) < percent;
+    };
+
+    std::vector<Hit> hits;
+    for (std::size_t bar = 0; bar < bars.size(); ++bar) {
+        const int      patternIndex = bars[bar];
+        const Pattern& pattern      = project.getPattern(patternIndex);
+        for (int t = 0; t < pattern.getTrackCount(); ++t) {
+            const InstrumentTrack& track = pattern.getTrack(t);
+            if (!pattern.isTrackAudible(t)) {
+                continue;
+            }
+            const sf::SoundBuffer* buffer = bufferFor(track);
+            if (buffer == nullptr) {
+                continue;
+            }
+            const float volume = track.getVolume() / 100.f;   // SFML 的音量 0~100
+            if (!track.isMelody()) {
+                for (int s = 0; s < kSteps; ++s) {
+                    const Step& step = track.getStep(s);
+                    if (step.getIsActive() && roll(step.getProbability())) {
+                        Hit hit;
+                        hit.buffer = buffer;
+                        hit.start  = at(bar, s);
+                        hit.gain   = volume * static_cast<float>(step.getVelocity()) / Step::kMaxVelocity;
+                        hit.choke  = static_cast<long>(patternIndex) * 1000 + t;
+                        hits.push_back(hit);
+                    }
+                }
+                continue;
+            }
+            for (const Note& note : track.getNotes()) {
+                Hit hit;
+                hit.buffer = buffer;
+                hit.start  = at(bar, note.step);
+                hit.end    = at(bar, note.step + note.length);   // 音符多長就響多長
+                hit.gain   = volume * static_cast<float>(note.velocity) / Step::kMaxVelocity;
+                hit.pitch  = std::pow(2.f, static_cast<float>(track.rowToMidi(note.row) - track.getRootNote()) / 12.f);
+                hits.push_back(hit);
+            }
+        }
+    }
+
+    // ---- 4. choke：同一條鼓音軌，下一下開始時前一下停止 ----
+    std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.start < b.start; });
+    std::map<long, Hit*> lastHit;
+    for (Hit& hit : hits) {
+        if (hit.choke < 0) {
+            continue;
+        }
+        if (auto it = lastHit.find(hit.choke); it != lastHit.end()) {
+            it->second->end = std::min(it->second->end, hit.start);
+        }
+        lastHit[hit.choke] = &hit;
+    }
+
+    // ---- 5. 總長度：歌曲結束後讓聲音響完，最多 kTailSeconds 秒 ----
+    double length = songEnd;
+    for (const Hit& hit : hits) {
+        length = std::max(length, std::min(hit.end, hit.start + naturalLength(hit)));
+    }
+    length = std::min(length, songEnd + kTailSeconds);
+    const auto frames = static_cast<std::size_t>(std::ceil(length * kSampleRate));
+
+    // ---- 6. 混音：每一個事件加進去（線性內插，處理變調與不同的取樣率）----
+    std::vector<float> mix(frames * kChannels, 0.f);
+    for (const Hit& hit : hits) {
+        const sf::SoundBuffer& buffer    = *hit.buffer;
+        const std::int16_t*    samples   = buffer.getSamples();
+        const unsigned         srcCh     = buffer.getChannelCount();
+        const std::size_t      srcFrames = static_cast<std::size_t>(buffer.getSampleCount()) / srcCh;
+        const double           step      = static_cast<double>(buffer.getSampleRate()) / kSampleRate * hit.pitch;
+        const auto             first     = static_cast<std::size_t>(std::llround(hit.start * kSampleRate));
+        const double           stopAt    = std::min(hit.end, length);
+        const auto             last      = static_cast<std::size_t>(std::llround(stopAt * kSampleRate));
+        double                 pos       = 0.0;
+        for (std::size_t f = first; f < std::min(last, frames); ++f, pos += step) {
+            const auto i = static_cast<std::size_t>(pos);
+            if (i + 1 >= srcFrames) {
+                break;   // 取樣播完了
+            }
+            const float frac = static_cast<float>(pos - static_cast<double>(i));
+            for (unsigned c = 0; c < kChannels; ++c) {
+                const unsigned    sc = std::min(c, srcCh - 1);   // 單聲道取樣：左右一樣
+                const float       a  = samples[i * srcCh + sc];
+                const float       b  = samples[(i + 1) * srcCh + sc];
+                mix[f * kChannels + c] += hit.gain * (a + (b - a) * frac);
+            }
+        }
+    }
+
+    std::vector<std::int16_t> pcm(mix.size());
+    std::transform(mix.begin(), mix.end(), pcm.begin(), [](float v) {
+        return static_cast<std::int16_t>(std::clamp(std::lround(v), -32768L, 32767L));   // 太大聲就削掉
+    });
+    return pcm;
+}
+
+void WavExporter::write(const Project& project, std::ostream& out) const {
+    const std::vector<std::int16_t> pcm       = render(project);
+    const auto                      dataBytes = static_cast<std::uint32_t>(pcm.size() * sizeof(std::int16_t));
+
+    // WAV = "RIFF" 標頭 + "fmt " 區塊（格式）+ "data" 區塊（聲音），數字都是小端序
+    out.write("RIFF", 4);
+    putLE(out, 36 + dataBytes, 4);
+    out.write("WAVE", 4);
+    out.write("fmt ", 4);
+    putLE(out, 16, 4);                                  // fmt 區塊長度
+    putLE(out, 1, 2);                                   // 1 = PCM（沒有壓縮）
+    putLE(out, kChannels, 2);
+    putLE(out, kSampleRate, 4);
+    putLE(out, kSampleRate * kChannels * 2, 4);         // 每秒幾個位元組
+    putLE(out, kChannels * 2, 2);                       // 每個取樣點幾個位元組
+    putLE(out, 16, 2);                                  // 16-bit
+    out.write("data", 4);
+    putLE(out, dataBytes, 4);
+    for (std::int16_t sample : pcm) {
+        putLE(out, static_cast<std::uint16_t>(sample), 2);
+    }
+    if (!out) {
+        throw ProjectFileError("Could not write the WAV file.");
+    }
+}

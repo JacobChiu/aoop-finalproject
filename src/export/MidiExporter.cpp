@@ -120,14 +120,6 @@ std::string MidiExporter::formatName() const { return "Standard MIDI file"; }
 
 std::string MidiExporter::fileExtension() const { return "mid"; }
 
-std::vector<int> MidiExporter::barsToExport(const Project& project) {
-    const std::vector<int>& song = project.getSong().getBars();
-    if (!song.empty()) {
-        return song;
-    }
-    return {project.getCurrentPatternIndex()};
-}
-
 int MidiExporter::drumNoteFor(const std::string& trackName, int position) {
     const std::string name = lowercase(trackName);
     if (contains(name, "kick") || contains(name, "bd") || contains(name, "bass drum")) return 36;

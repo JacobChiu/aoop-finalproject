@@ -3,6 +3,7 @@
 #include <ostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 class Project;
 
@@ -14,7 +15,9 @@ class Project;
 //            Exporter（抽象類別）
 //               △
 //               │ 繼承
-//          JsonExporter      （之後也可以加 MidiExporter、CsvExporter…）
+//     ┌─────────┼──────────┐
+//  JsonExporter  MidiExporter  WavExporter
+//   (.json 專案)  (.mid 音符)   (.wav 混好的聲音)
 //
 // 使用的人只需要拿著 Exporter&，不用知道實際是哪一種格式（多型）：
 //
@@ -39,6 +42,10 @@ public:
     // 開啟檔案（UTF-8 路徑，中文也可以）→ 呼叫 write() → 檢查有沒有寫成功。
     // 失敗時丟出 ProjectFileError，訊息裡會說明原因。
     void saveToFile(const Project& project, const std::string& utf8Path) const;
+
+    // MIDI / WAV 匯出「一首歌」時要播哪些小節（每一小節是第幾個 Pattern）：
+    // 有排歌曲就照歌曲，沒有就只有目前選取的 Pattern 一小節
+    static std::vector<int> barsToExport(const Project& project);
 
 protected:
     Exporter()                           = default;

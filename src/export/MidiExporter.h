@@ -30,9 +30,6 @@ public:
     std::string fileExtension() const override;
     void        write(const Project& project, std::ostream& out) const override;
 
-    // 要匯出哪些小節（每一小節播第幾個 Pattern）：有歌曲用歌曲，沒有就是目前的 Pattern
-    static std::vector<int> barsToExport(const Project& project);
-
     // 鼓音軌名稱 → General MIDI 鼓組音符；認不出來的名稱用第 position 條音軌的預設值
     static int drumNoteFor(const std::string& trackName, int position);
 
