@@ -2,6 +2,8 @@
 
 #include "export/Exporter.h"
 
+#include "core/Kit.h"
+
 #include <string>
 #include <vector>
 
@@ -31,6 +33,8 @@ public:
     std::string fileExtension() const override;
     void        write(const Project& project, std::ostream& out) const override;
 
+    // 鼓的角色 → General MIDI 鼓組音符（Kick 36、Snare 38、Low Tom 45…）；Unknown 回傳 -1
+    static int drumNoteFor(kit::Role role);
     // 鼓音軌名稱 → General MIDI 鼓組音符；認不出來的名稱用第 position 條音軌的預設值
     static int drumNoteFor(const std::string& trackName, int position);
 

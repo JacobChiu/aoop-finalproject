@@ -634,7 +634,7 @@ while (window.isOpen()) {
 |---|---|---|
 | 內容 | 音符（什麼時候、哪個音、多大力） | 混好的聲音 |
 | 用途 | 拖進 FL Studio、Ableton、GarageBand、MuseScore 繼續編輯、換音色 | 直接放給別人聽、上傳 |
-| 鼓 | 全部放在第 10 頻道（General MIDI 鼓組），依名稱對應：Kick 36、Snare 38、Clap 39、Hi-Hat 42、Open Hat 46… | 用每條音軌自己的音色 |
+| 鼓 | 全部放在第 10 頻道（General MIDI 鼓組）。內建鼓組的聲音看角色對應（GM 鼓組音符表）：Kick 36、Rim 37、Snare 38、Clap 39、Hi-Hat 42、Low Tom 45、Open Hat 46、Mid Tom 47、Crash 49、High Tom 50、Ride 51、Cowbell 56、Conga 63 / 64、Shaker 70、Clave 75；自己的音檔看名字，認不出來照位置 | 用每條音軌自己的音色 |
 | 旋律 | 每條旋律音軌各一軌、各一個頻道，音高照 piano roll；Bass、Guitar 會自動選對應的 GM 音色 | 用變調做出音高，音符多長就響多長 |
 | 機率格 | MIDI 沒有「機率」：機率不是 0% 的格子都匯出 | 照機率擲骰子，就像錄下一次現場播放 |
 

@@ -2,6 +2,7 @@
 //
 // 測試裡有一個很小的 MIDI 讀取器：把匯出的檔案讀回來，檢查每一個音符的
 // 頻道、音高、力度、開始與結束的 tick 是不是我們想要的。
+#include "core/Kit.h"
 #include "core/Project.h"
 #include "export/MidiExporter.h"
 
@@ -189,12 +190,38 @@ void testDrumNotes() {
     CHECK(notesWithKey(m, 42).size() == 1 && notesWithKey(m, 42)[0].start == 15 * 24);
 }
 
+void testDrumRoleFromSample() {
+    Project  project(kSamples);
+    Pattern& p = project.getPattern(0);
+    kit::useKit(p, kSamples, "808");   // 808 的完整組成
+    for (int i = 0; i < p.getTrackCount(); ++i) {
+        p.getTrack(i).setTrackName("Track " + std::to_string(i));   // 名字全部改掉：只能靠音檔認
+        p.getTrack(i).setStepActive(0, true);
+    }
+    const ParsedMidi m = exportAndParse(project);
+    CHECK(m.ok);
+    const kit::KitInfo* tr808 = kit::findKit(kSamples, "808");
+    CHECK(static_cast<int>(m.notes.size()) == p.getTrackCount());
+    for (const kit::Sound& sound : tr808->sounds) {   // 每個聲音都在自己的 GM 音符上
+        CHECK(notesWithKey(m, MidiExporter::drumNoteFor(sound.role)).size() == 1);
+    }
+}
+
 void testDrumNames() {
     CHECK(MidiExporter::drumNoteFor("Kick", 5) == 36);
     CHECK(MidiExporter::drumNoteFor("SNARE 2", 0) == 38);
     CHECK(MidiExporter::drumNoteFor("Open Hat", 0) == 46);
     CHECK(MidiExporter::drumNoteFor("Hi-Hat", 0) == 42);
     CHECK(MidiExporter::drumNoteFor("Clap", 0) == 39);
+    CHECK(MidiExporter::drumNoteFor("Low Tom", 0) == 45);
+    CHECK(MidiExporter::drumNoteFor("Cabasa", 0) == 70);
+    CHECK(MidiExporter::drumNoteFor(kit::Role::HighConga) == 63);
+    CHECK(MidiExporter::drumNoteFor(kit::Role::Unknown) == -1);
+    for (int i = 0; i < kit::kRoleCount; ++i) {   // 16 種角色都有對應的音符，而且不重複
+        for (int j = i + 1; j < kit::kRoleCount; ++j) {
+            CHECK(MidiExporter::drumNoteFor(static_cast<kit::Role>(i)) != MidiExporter::drumNoteFor(static_cast<kit::Role>(j)));
+        }
+    }
     CHECK(MidiExporter::drumNoteFor("我的聲音", 0) == 36);   // 認不出來：照位置
     CHECK(MidiExporter::drumNoteFor("我的聲音", 2) == 42);
     CHECK(MidiExporter::drumNoteFor("???", 99) == MidiExporter::drumNoteFor("???", 15));
@@ -312,6 +339,7 @@ int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"MIDI header and tempo", testHeaderAndTempo},
         {"MIDI drum notes", testDrumNotes},
+        {"MIDI drum notes from the kit role", testDrumRoleFromSample},
         {"MIDI drum names", testDrumNames},
         {"MIDI song bars", testSongBars},
         {"MIDI mute / solo / probability", testMuteSoloAndProbability},

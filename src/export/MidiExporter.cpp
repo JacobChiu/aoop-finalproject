@@ -1,5 +1,6 @@
 #include "export/MidiExporter.h"
 
+#include "core/Kit.h"
 #include "core/Pattern.h"
 #include "core/Project.h"
 
@@ -120,20 +121,36 @@ std::string MidiExporter::formatName() const { return "Standard MIDI file"; }
 
 std::string MidiExporter::fileExtension() const { return "mid"; }
 
+// General MIDI 鼓組的音符（GM Level 1 Percussion Key Map）
+int MidiExporter::drumNoteFor(kit::Role role) {
+    switch (role) {
+        case kit::Role::Kick: return 36;        // Bass Drum 1
+        case kit::Role::Snare: return 38;       // Acoustic Snare
+        case kit::Role::Rim: return 37;         // Side Stick
+        case kit::Role::Clap: return 39;        // Hand Clap
+        case kit::Role::ClosedHat: return 42;   // Closed Hi-Hat
+        case kit::Role::OpenHat: return 46;     // Open Hi-Hat
+        case kit::Role::Crash: return 49;       // Crash Cymbal 1
+        case kit::Role::Ride: return 51;        // Ride Cymbal 1
+        case kit::Role::LowTom: return 45;      // Low Tom
+        case kit::Role::Tom: return 47;         // Low-Mid Tom
+        case kit::Role::HighTom: return 50;     // High Tom
+        case kit::Role::Cowbell: return 56;     // Cowbell
+        case kit::Role::HighConga: return 63;   // Open Hi Conga
+        case kit::Role::LowConga: return 64;    // Low Conga
+        case kit::Role::Shaker: return 70;      // Maracas
+        case kit::Role::Clave: return 75;       // Claves
+        case kit::Role::Unknown: break;
+    }
+    return -1;
+}
+
 int MidiExporter::drumNoteFor(const std::string& trackName, int position) {
-    const std::string name = lowercase(trackName);
-    if (contains(name, "kick") || contains(name, "bd") || contains(name, "bass drum")) return 36;
-    if (contains(name, "snare") || contains(name, "sd")) return 38;
-    if (contains(name, "rim")) return 37;
-    if (contains(name, "clap")) return 39;
-    if (contains(name, "open")) return 46;   // 要在 "hat" 之前判斷：Open Hat
-    if (contains(name, "hat") || contains(name, "hh")) return 42;
-    if (contains(name, "crash")) return 49;
-    if (contains(name, "ride")) return 51;
-    if (contains(name, "tom")) return 47;
-    if (contains(name, "cow")) return 56;
-    if (contains(name, "tamb")) return 54;
-    if (contains(name, "shake")) return 70;
+    // 名字認得出來（Kick、Open Hat、Low Tom、Cabasa…）就用同一套角色表
+    const int byName = drumNoteFor(kit::roleOf(trackName));
+    if (byName >= 0) {
+        return byName;
+    }
     // 認不出來：照音軌的位置給一個不重複的鼓組音符
     static constexpr std::array<int, 16> kByPosition = {36, 38, 42, 39, 46, 45, 47, 50,
                                                         49, 51, 37, 56, 54, 70, 75, 76};
@@ -180,7 +197,9 @@ void MidiExporter::write(const Project& project, std::ostream& out) const {
             }
             const InstrumentTrack& track = pattern.getTrack(t);
             if (!track.isMelody()) {
-                const int note = drumNoteFor(track.getTrackName(), t);
+                // 內建鼓組的聲音看音檔認角色（改了名字也對）；自己的音檔才看名字 / 位置
+                const kit::Role role = kit::roleOfTrack(track, project.getSamplesDir());
+                const int       note = role != kit::Role::Unknown ? drumNoteFor(role) : drumNoteFor(track.getTrackName(), t);
                 for (int s = 0; s < Pattern::kStepCount; ++s) {
                     const Step& step = track.getStep(s);
                     if (step.getIsActive() && step.getProbability() > 0) {
