@@ -14,14 +14,18 @@
   * D. Smolken 的低音大提琴撥奏（sfzinstruments/dsmolken.double-bass）—— CC0
   * Jeff Learman 的 Rhodes（sfzinstruments/jlearman.jRhodes3d）—— 音檔是 CC BY 4.0，
     要標作者，README 有寫
+
+合成的樂器（原創，沒有取樣）：808 Bass、Acid Bass、Log Drum、808 Cowbell、Synth Lead、Pad、
+Pluck、Drawbar Organ、FM Bell、Chord Stab。做法寫在每個函式旁邊。
 """
 
 import json
 from pathlib import Path
 
 import numpy as np
+from scipy.signal import butter, sosfilt
 
-from audio import ASSETS, RATE, load, trim, write
+from audio import ASSETS, RATE, env, filt, load, saturate, t_axis, trim, write
 from import_kits import fetch
 
 FOLDER = ASSETS / "instruments"
@@ -152,8 +156,189 @@ def recorded_instruments():
     return out
 
 
+# ---- 合成的樂器 -------------------------------------------------------------------
+# 每個都直接在 root 的頻率上合成，所以不用量音高
+
+def hz(midi):
+    return 440.0 * 2 ** ((midi - 69) / 12)
+
+
+def saw(freq, t, detune_cents=0.0):
+    f = freq * 2 ** (detune_cents / 1200)
+    return 2 * ((f * t) % 1.0) - 1
+
+
+def adsr(t, attack, release_start, release):
+    """起音 attack 秒線性上去、維持、release_start 秒後 release 秒內淡出"""
+    up = np.clip(t / max(attack, 1e-4), 0, 1)
+    down = np.clip(1 - (t - release_start) / release, 0, 1)
+    return up * down
+
+
+def bass_808(root):
+    """808 Bass：拉長的 808 大鼓，音高一開始高一點、很快落到 root，再加一點飽和讓小喇叭也聽得到"""
+    t = t_axis(2.5)
+    f = hz(root)
+    freq = f + f * 0.5 * np.exp(-t / 0.03)
+    x = np.sin(2 * np.pi * np.cumsum(freq) / RATE) * env(t, 1.2)
+    return saturate(x, 2.0)
+
+
+def acid_bass(root):
+    """Acid Bass：鋸齒波 + 有共振的低通，濾波器很快關起來（TB-303 那種「嘰嘰」的聲音）"""
+    t = t_axis(1.0)
+    x = saw(hz(root), t)
+    out = np.zeros_like(x)
+    # 二階低通，截止頻率每 64 個取樣更新一次（從 3 kHz 往 300 Hz 掉），濾波器狀態接著用才不會有爆音
+    block = 64
+    zi = np.zeros((1, 2))
+    for i in range(0, len(x), block):
+        cutoff = 300 + 2700 * np.exp(-t[i] / 0.12)
+        sos = butter(2, cutoff / (RATE / 2), btype="lowpass", output="sos")
+        out[i:i + block], zi = sosfilt(sos, x[i:i + block], zi=zi)
+    # 共振：把第 3~6 泛音附近補強，聽起來像濾波器在「叫」
+    peak = filt(out, "bandpass", [hz(root) * 3, hz(root) * 6])
+    return saturate((out + 0.8 * peak) * env(t, 0.5), 1.5)
+
+
+def log_drum(root):
+    """Log Drum：兩個運算子的 FM（跟 FL Studio 的 DX10 一樣是 FM 合成），
+    調變量很快消失 → 開頭是木頭敲擊的「咚」，後面是圓圓的低音；音高開頭稍微往下滑"""
+    t = t_axis(1.2)
+    f = hz(root)
+    freq = f * (1 + 0.25 * np.exp(-t / 0.02))
+    phase = 2 * np.pi * np.cumsum(freq) / RATE
+    index = 3.0 * np.exp(-t / 0.035)
+    x = np.sin(phase + index * np.sin(phase * 1.0))
+    return saturate(x * env(t, 0.45), 1.4)
+
+
+def cowbell_808(root):
+    """808 Cowbell（可以彈旋律）：808 的兩個方波（540 : 800 Hz 的比例）+ 帶通，
+    低的那個方波放在 root 上。Phonk 拿它當主旋律"""
+    t = t_axis(0.9)
+    f1 = hz(root)
+    f2 = f1 * 800 / 540
+    x = np.sign(np.sin(2 * np.pi * f1 * t)) + np.sign(np.sin(2 * np.pi * f2 * t))
+    x = filt(x, "bandpass", [f1 * 0.85, f2 * 1.6])
+    return saturate(x * (0.6 * env(t, 0.06) + 0.4 * env(t, 0.35)), 1.8)
+
+
+def synth_lead(root):
+    """Synth Lead：兩個稍微走音的鋸齒波 + 一個方波，低通讓它不刺耳"""
+    t = t_axis(3.0)
+    f = hz(root)
+    x = saw(f, t, -7) + saw(f, t, 7) + 0.4 * np.sign(np.sin(2 * np.pi * f * t))
+    x = filt(x, "lowpass", 4500)
+    return x * adsr(t, 0.01, 2.85, 0.15)
+
+
+def pad(root):
+    """Pad：七個稍微走音的鋸齒波疊在一起（supersaw），慢慢進來，低通讓它柔和"""
+    t = t_axis(3.0)
+    f = hz(root)
+    detunes = [-24, -15, -7, 0, 7, 15, 24]
+    x = sum(saw(f, t, d) for d in detunes) / len(detunes)
+    x = filt(x, "lowpass", 2500)
+    return x * adsr(t, 0.35, 2.6, 0.4)
+
+
+def pluck(root):
+    """Pluck：Karplus-Strong 撥弦——一小段雜訊在延遲線裡一直被平均，高頻慢慢消失，像撥一根弦"""
+    n = int(1.6 * RATE)
+    period = RATE / hz(root)
+    length = int(period)
+    frac = period - length
+    rng = np.random.default_rng(60)
+    buf = list(rng.uniform(-1, 1, length + 2))
+    out = np.zeros(n)
+    for i in range(n):
+        a = buf[i]
+        b = buf[i + 1]
+        c = buf[i + 2] if i + 2 < len(buf) else b
+        sample = (1 - frac) * a + frac * b   # 小數長度：內插讓音高準確
+        out[i] = sample
+        buf.append(0.996 * 0.5 * (sample + ((1 - frac) * b + frac * c)))
+    return filt(out, "highpass", 40)
+
+
+def drawbar_organ(root):
+    """Drawbar Organ：Hammond 拉桿 16'、5⅓'、8' 全拉（888000000），也就是基音的 1/2、3/2、1 倍的正弦波，
+    加上一點點按鍵的「喀」聲"""
+    t = t_axis(3.0)
+    f = hz(root)
+    x = sum(np.sin(2 * np.pi * f * r * t) for r in (0.5, 1.5, 1.0))
+    click = filt(np.random.default_rng(7).uniform(-1, 1, len(t)), "highpass", 2000) * env(t, 0.004)
+    return (x / 3 + 0.15 * click) * adsr(t, 0.005, 2.9, 0.1)
+
+
+def fm_bell(root):
+    """FM Bell：載波 : 調變 = 1 : 3.5 的 FM（不是整數倍，所以有鐘的金屬感），調變量隨時間變小"""
+    t = t_axis(2.5)
+    f = hz(root)
+    index = 4.0 * env(t, 0.6)
+    x = np.sin(2 * np.pi * f * t + index * np.sin(2 * np.pi * f * 3.5 * t))
+    return x * env(t, 0.9)
+
+
+def chord_stab(root):
+    """Chord Stab：小七和弦（根音、小三度、五度、小七度）一起彈，濾波器很快關起來，
+    House 和 90 年代 rave 常用的「和弦打擊」。每個音符就是一整個和弦"""
+    t = t_axis(1.0)
+    f = hz(root)
+    x = sum(saw(f * 2 ** (n / 12), t) for n in (0, 3, 7, 10)) / 4
+    out = np.zeros_like(x)
+    block = 128
+    for i in range(0, len(x), block):
+        cutoff = 500 + 5000 * np.exp(-t[i] / 0.08)
+        out[i:i + block] = filt(x[max(0, i - 512):i + block], "lowpass", cutoff)[-len(x[i:i + block]):]
+    return out * env(t, 0.25)
+
+
+SYNTH_LICENSE = "Original work (synthesized by tools/make_instruments.py)"
+
+
+def synth_instruments():
+    def e(fn, **kw):
+        kw.update(source="Synthesized", license=SYNTH_LICENSE)
+        write(FOLDER / kw["file"], fn(kw["root"]), 0.9)
+        print(f"wrote {kw['id']:14s} root {kw['root']} (synthesized)")
+        return kw
+
+    return [
+        e(bass_808, id="bass_808", name="808 Bass", category="bass", file="bass_808.wav", root=36, octave=1,
+          gm_program=38, about="Long booming 808 bass. Trap, drill, phonk.",
+          about_zh="長長的 808 低音。Trap、Drill、Phonk。"),
+        e(acid_bass, id="acid_bass", name="Acid Bass", category="bass", file="acid_bass.wav", root=36, octave=1,
+          gm_program=39, about="Squelchy saw bass with a resonant filter, in the style of the TB-303.",
+          about_zh="帶共振濾波的鋸齒波低音，TB-303 的那種「嘰嘰」聲。"),
+        e(log_drum, id="log_drum", name="Log Drum", category="bass", file="log_drum.wav", root=36, octave=1,
+          gm_program=116, about="Woody FM bass that plays the bassline in amapiano.",
+          about_zh="木頭敲擊感的 FM 低音，Amapiano 的低音線。"),
+        e(drawbar_organ, id="drawbar_organ", name="Drawbar Organ", category="keys", file="drawbar_organ.wav", root=60,
+          octave=3, gm_program=16, about="Hammond-style organ, drawbars 888000000.",
+          about_zh="Hammond 風格的電風琴（拉桿 888000000）。"),
+        e(fm_bell, id="fm_bell", name="FM Bell", category="mallets", file="fm_bell.wav", root=72, octave=4,
+          gm_program=14, about="Glassy FM bell (1 : 3.5 ratio).", about_zh="透亮的 FM 鐘聲（1 : 3.5）。"),
+        e(pad, id="pad", name="Pad", category="synth", file="pad.wav", root=60, octave=3, gm_program=90,
+          about="Soft supersaw pad that fades in. Holds as long as the note.",
+          about_zh="柔和的 supersaw 鋪底，慢慢進來，音符多長就響多久。"),
+        e(pluck, id="pluck", name="Pluck", category="synth", file="pluck.wav", root=60, octave=3, gm_program=46,
+          about="Plucked string made with Karplus-Strong synthesis.",
+          about_zh="用 Karplus-Strong 合成的撥弦聲。"),
+        e(chord_stab, id="chord_stab", name="Chord Stab", category="synth", file="chord_stab.wav", root=60,
+          octave=3, gm_program=62, about="A whole minor-7 chord on every note. House and rave stabs.",
+          about_zh="每個音符就是一整個小七和弦。House、Rave 的和弦打擊。"),
+        e(synth_lead, id="synth_lead", name="Synth Lead", category="lead", file="synth_lead.wav", root=60, octave=4,
+          gm_program=81, about="Bright detuned saw lead.", about_zh="明亮、稍微走音的鋸齒波主旋律。"),
+        e(cowbell_808, id="cowbell_808", name="808 Cowbell", category="lead", file="cowbell_808.wav", root=72,
+          octave=4, gm_program=113, about="The 808 cowbell, playable as a melody. Phonk.",
+          about_zh="可以彈旋律的 808 cowbell。Phonk。"),
+    ]
+
+
 def main():
-    entries = ORIGINAL + recorded_instruments()
+    entries = ORIGINAL + recorded_instruments() + synth_instruments()
     (FOLDER / "instruments.json").write_text(
         json.dumps({"instruments": entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("wrote instruments.json with", len(entries), "instruments")

@@ -304,6 +304,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | Keys | Grand Piano、FM Piano（Yamaha TX81Z）、Clavi（TX81Z）、Pipe Organ | [VCSL](https://github.com/sgossner/VCSL) | CC0 |
 | Mallets & plucks | Vibraphone、Marimba、Glockenspiel、Kalimba | VCSL | CC0 |
 | Lead & other | Guitar（原本的）、Tenor Sax | 專案原本的音檔；VCSL | 原創；CC0 |
+| 合成（原創） | **Bass**：808 Bass、Acid Bass（TB-303 風格）、Log Drum（Amapiano 的 FM 低音）；**Keys**：Drawbar Organ（Hammond 拉桿 888000000）；**Mallets**：FM Bell（1 : 3.5 的 FM）；**Synth**：Pad（7 個鋸齒波的 supersaw）、Pluck（Karplus-Strong 撥弦）、Chord Stab（一個音符 = 一個小七和弦）；**Lead**：Synth Lead、808 Cowbell（808 的 540 : 800 Hz 兩個方波，可以彈旋律） | `tools/make_instruments.py` | 原創 |
 
 ### 聲音的參數怎麼來的（查資料，不是隨便選）
 
