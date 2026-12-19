@@ -75,7 +75,8 @@ src/core/
 ├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
 ├─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
-└─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（對齊最近的格子）
+├─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（對齊最近的格子）
+└─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 src/main.cpp               [B] 程式進入點：建立 App 並執行
 src/app/
 └─ App.h/.cpp              [B] SFML 視窗 + 主迴圈：事件（空白鍵播放）、呼叫播放引擎、畫畫面
@@ -102,6 +103,7 @@ tests/project_tests.cpp    [B] Project 單元測試
 tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
 tests/exporter_tests.cpp   [B] Exporter / JsonExporter 單元測試
 tests/pads_tests.cpp       [B] DrumPads 單元測試（按鍵對應、錄音對齊）
+tests/history_tests.cpp    [B] UndoHistory 單元測試（含快照讀回來完全一樣）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 ```
 
@@ -135,10 +137,12 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 
 | 操作 | 說明 |
 |---|---|
-| **File → New project**（Ctrl+N） | 開新專案（會先確認，因為沒存的東西會不見） |
+| **File → New project**（Ctrl+N） | 開新專案 |
 | **File → Open...**（Ctrl+O） | 開啟 `.json` 專案檔 |
 | **File → Save**（Ctrl+S） | 存檔；還沒存過的話會先問要存在哪裡 |
 | **File → Save as...**（Ctrl+Shift+S） | 另存新檔 |
+| **Edit → Undo**（Ctrl+Z） | 復原上一個修改（最多 100 步）：點格子、改音量、排歌曲、錄音……全部都可以 |
+| **Edit → Redo**（Ctrl+Y 或 Ctrl+Shift+Z） | 重做 |
 | **Play / Stop**、鍵盤 **空白鍵** | 播放 / 停止（在輸入框打字時空白鍵不會觸發） |
 | **BPM** 滑桿 | 拖曳改速度 40~300；**Ctrl + 點一下**可以直接輸入數字 |
 | **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
@@ -155,6 +159,8 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 
 - 介面文字是英文：ImGui 內建字型沒有中文字，中文會顯示成「?」。之後如果要中文介面，可以在 `src/gui/Theme.cpp` 的 `loadFonts()` 載入中文字型（例如 `C:/Windows/Fonts/msjh.ttc`，並使用 `GetGlyphRangesChineseFull()`）。
 - 畫面更新率設在 120 FPS（`src/app/App.cpp`），播放引擎計時誤差每格最多約 8 毫秒。
+- **沒存檔提醒**：有沒存的修改時，視窗標題後面會有 `*`；這時開新專案、開檔、離開（或按視窗的 X）會先問「Save / Don't save / Cancel」。
+- **復原怎麼做的**：`UndoHistory`（`src/core/`）在每次操作結束後，把整個專案存成一份 JSON 文字（跟存檔同一個格式，但不含「選取哪個 Pattern」），復原就是讀回上一份。所以任何修改都自動能復原，不用每個功能各寫一次。拖曳滑桿、打字的途中不記，放開 / 打完才算一步。
 
 ## 打擊墊與即時錄音（DrumPads，組員 B）
 
