@@ -140,6 +140,7 @@ tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走�
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 assets/samples/instruments/ 內建旋律樂器：instruments.json + 音檔
+tools/make_instruments.py  [B] 產生旋律樂器的音檔（下載公開授權的錄音、量音高、修到準）和 instruments.json
 assets/samples/kits/<id>/  內建鼓組：kit.json（名稱、年份、介紹、來源、授權、聲音清單）+ 音檔
 tools/audio.py             [B] 產生音檔的共用小工具（讀寫 wav、剪空白、濾波、降精度）
 tools/make_kits.py         [B] 用 NumPy / SciPy 合成的鼓組（808、909、Trap、House、Amapiano、Phonk，可重新產生）
@@ -291,6 +292,18 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 近代的四套沒有「原廠」，年份代表那個風格流行起來的時間，聲音照各風格的常見做法：Amapiano 的 log drum 是有音高的打擊低音，來自 FL Studio 合成器 Fruity DX10 的「Log Drum」音色，由 MDU aka TRP 帶紅（[Mixmag](https://mixmag.net/feature/amapiano-second-wave-black-south-africa-culture-innovation-townships)、[Wikipedia](https://en.wikipedia.org/wiki/Amapiano)）；Phonk 的招牌是破音的 808 cowbell，drift phonk 甚至拿它當旋律（[Wikipedia](https://en.wikipedia.org/wiki/Phonk)、[Native Instruments](https://blog.native-instruments.com/phonk-music/)）。
 
 年份：MRK-2 1971 年（[Reverb](https://reverb.com/news/gear-tribute-the-maestro-rhythm-king-mrk2-sly-stones-favorite-drum-machine)）、CR-78 1978 年（[Roland](https://articles.roland.com/?p=75463)）、TR-808 1980 年、TR-909 1983 年（Wikipedia）、LinnDrum 1982 年（[Wikipedia](https://en.wikipedia.org/wiki/LinnDrum)）、TR-505 1986 年（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-505)）。
+
+### 內建旋律樂器一覽
+
+「新增旋律音軌」選單依分類列出。每個樂器只錄一個音（root），其他音高用變調做出來，所以 `tools/make_instruments.py` 寫檔前會量一次音高：跟 root 差超過半個半音就報錯，差一點點就重新取樣修到剛好（例如卡林巴本來就不是十二平均律，原本高了 21 音分），跟別的樂器一起彈才不會走音。
+
+| 分類 | 樂器 | 來源 | 授權 |
+|---|---|---|---|
+| Bass | Bass（原本的）、Upright Bass（低音大提琴撥奏） | 專案原本的音檔；[D. Smolken](https://github.com/sfzinstruments/dsmolken.double-bass) | 原創；CC0 |
+| Keys | Rhodes | [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d)，作者 Jeff Learman | **CC BY 4.0**（要標作者，就是這一行） |
+| Keys | Grand Piano、FM Piano（Yamaha TX81Z）、Clavi（TX81Z）、Pipe Organ | [VCSL](https://github.com/sgossner/VCSL) | CC0 |
+| Mallets & plucks | Vibraphone、Marimba、Glockenspiel、Kalimba | VCSL | CC0 |
+| Lead & other | Guitar（原本的）、Tenor Sax | 專案原本的音檔；VCSL | 原創；CC0 |
 
 ### 聲音的參數怎麼來的（查資料，不是隨便選）
 
