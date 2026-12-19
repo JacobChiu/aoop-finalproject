@@ -58,6 +58,8 @@ public:
     int getPlayingPatternIndex() const;    // 正在播哪一個 Pattern（播放中才有意義；保證是有效的 index）
     int getLastSoundedTrackCount() const;  // 最近一格有幾條音軌發聲
     int getPlayingBar() const;             // Song 模式播放中：正在播歌曲的第幾小節；其他情況 -1
+    // 這一格已經走了多少（0 = 剛播出這一格，接近 1 = 快到下一格）。即時錄音對齊格子用。
+    double getStepProgress() const;
 
     // 某個 BPM 下一格的秒數 = 60 / BPM / 4
     static double stepDurationSeconds(int bpm);

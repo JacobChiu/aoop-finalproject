@@ -132,6 +132,13 @@ int PlaybackEngine::getPlayingPatternIndex() const {
 
 int PlaybackEngine::getLastSoundedTrackCount() const { return lastSoundedCount; }
 
+double PlaybackEngine::getStepProgress() const {
+    if (!playing) {
+        return 0.0;
+    }
+    return std::clamp(elapsedInStep / stepDurationSeconds(project->getBpm()), 0.0, 1.0);
+}
+
 int PlaybackEngine::getPlayingBar() const {
     const Arrangement& song = project->getSong();
     if (!playing || mode != Mode::Song || song.isEmpty()) {
