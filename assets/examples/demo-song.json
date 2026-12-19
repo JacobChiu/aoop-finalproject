@@ -1,0 +1,363 @@
+{
+  "app": "16-step-drum-machine",
+  "bpm": 96,
+  "currentPattern": 0,
+  "patterns": [
+    {
+      "name": "Verse",
+      "tracks": [
+        {
+          "builtinSample": "kick.wav",
+          "name": "Kick",
+          "steps": "x.....x....x....",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "snare.wav",
+          "name": "Snare",
+          "steps": "....x.......x...",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "hihat.wav",
+          "chance": [
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35
+          ],
+          "name": "Hi-Hat",
+          "steps": "xxxxxxxxxxxxxxxx",
+          "velocity": [
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "clap.wav",
+          "name": "Clap",
+          "steps": "................",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "bass.wav",
+          "kind": "melody",
+          "name": "Bass",
+          "notes": [
+            {
+              "length": 3,
+              "row": 12,
+              "step": 0,
+              "velocity": 120
+            },
+            {
+              "length": 2,
+              "row": 12,
+              "step": 6,
+              "velocity": 100
+            },
+            {
+              "length": 2,
+              "row": 15,
+              "step": 10,
+              "velocity": 110
+            },
+            {
+              "length": 4,
+              "row": 17,
+              "step": 12,
+              "velocity": 110
+            }
+          ],
+          "octave": 2,
+          "rootNote": 48,
+          "steps": "................",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        }
+      ]
+    },
+    {
+      "name": "Chorus",
+      "tracks": [
+        {
+          "builtinSample": "kick.wav",
+          "name": "Kick",
+          "steps": "x...x..x..x..x..",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "snare.wav",
+          "name": "Snare",
+          "steps": "....x.......x...",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "hihat.wav",
+          "chance": [
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35,
+            100,
+            35
+          ],
+          "name": "Hi-Hat",
+          "steps": "xxxxxxxxxxxxxxxx",
+          "velocity": [
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70,
+            127,
+            70
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "clap.wav",
+          "name": "Clap",
+          "steps": "....x.......x...",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        },
+        {
+          "builtinSample": "bass.wav",
+          "kind": "melody",
+          "name": "Bass",
+          "notes": [
+            {
+              "length": 3,
+              "row": 12,
+              "step": 0,
+              "velocity": 120
+            },
+            {
+              "length": 2,
+              "row": 12,
+              "step": 6,
+              "velocity": 100
+            },
+            {
+              "length": 2,
+              "row": 15,
+              "step": 10,
+              "velocity": 110
+            },
+            {
+              "length": 4,
+              "row": 17,
+              "step": 12,
+              "velocity": 110
+            }
+          ],
+          "octave": 2,
+          "rootNote": 48,
+          "steps": "................",
+          "velocity": [
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127,
+            127
+          ],
+          "volume": 80.0
+        }
+      ]
+    }
+  ],
+  "song": [
+    0,
+    0,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1
+  ],
+  "swing": 58,
+  "version": 1
+}

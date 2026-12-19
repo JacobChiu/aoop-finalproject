@@ -356,6 +356,17 @@ void testSong() {
     CHECK(fromJson(many + "]}").getSong().getBarCount() == Arrangement::kMaxBars);
 }
 
+// assets/examples/demo-song.json（上台 demo 的備案）一定要開得起來，而且音色都找得到
+void testExampleSongLoads() {
+    std::vector<std::string> missing;
+    const Project project = JsonExporter().loadFromFile(std::string(DRUM_ASSETS_DIR) + "/examples/demo-song.json",
+                                                        kSamples, &missing);
+    CHECK(missing.empty());
+    CHECK(project.getPatternCount() == 2);
+    CHECK(project.getSong().getBarCount() == 8);
+    CHECK(project.getSwing() > 50);
+}
+
 }  // namespace
 
 int main() {
@@ -371,6 +382,7 @@ int main() {
         {"JsonExporter lenient values", testLenientValues},
         {"Open replaces project under the engine", testOpenReplacesProjectUnderEngine},
         {"JsonExporter song", testSong},
+        {"Example demo song loads", testExampleSongLoads},
     };
 
     for (const auto& [name, fn] : tests) {
