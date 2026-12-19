@@ -1,5 +1,7 @@
 # 16-Step Drum Machine & Pattern Manager
 
+[![Windows build & tests](https://github.com/JacobChiu/aoop-finalproject/actions/workflows/windows.yml/badge.svg)](https://github.com/JacobChiu/aoop-finalproject/actions/workflows/windows.yml)
+
 AOOP 期末專題 — 113511166 徐偉瀞（組員 A）、112511121 邱禹峰（組員 B）
 
 C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0 · nlohmann/json 3.12.0
@@ -52,6 +54,16 @@ ctest --test-dir build -C Debug --output-on-failure
 ```
 
 > VS Code 預設用的是 Visual Studio 內建的 CMake，它沒有加進 PATH，所以終端機打 `ctest` 會說找不到，這是正常的，直接執行上面的 .exe 就好。
+
+## 自動測試與下載（GitHub Actions）
+
+每次 push 到 main，GitHub 會自動開一台 Windows 電腦（`.github/workflows/windows.yml`）：
+
+1. **Build (Debug) and run unit tests**：用 Visual Studio 編譯整個專案（含主程式），跑全部單元測試。
+2. **Package the app (Release)**：編出 Release 版 `DrumMachine.exe`（C++ 執行階段靜態連結），連同 `assets/` 打包。
+
+- 結果看 README 最上面的徽章，或 repo 的 **Actions** 分頁（綠勾 = 全部通過，紅叉 = 有錯，點進去看哪一步）。
+- **不用自己編譯就能下載程式**：Actions → 點最新一次成功的執行 → 最下面 **Artifacts** → `DrumMachine-windows`，解壓縮後直接執行 `DrumMachine.exe`（demo 電腦也可以這樣拿）。下載需要登入 GitHub，保留 30 天。
 
 ## 目前的程式結構
 
