@@ -81,6 +81,7 @@ Pattern& Project::duplicatePattern(int index) {
     checkPatternIndex(index);
     Pattern copy = patterns[index].duplicate(makeUniqueName(patterns[index].getName() + " copy"));
     patterns.insert(patterns.begin() + index + 1, std::move(copy));
+    song.onPatternInserted(index + 1);   // 歌曲裡 index+1 以後的編號往後移
     currentIndex = index + 1;
     return patterns[currentIndex];
 }
@@ -92,6 +93,7 @@ bool Project::removePattern(int index) {
     }
     patterns[index].stopAll();
     patterns.erase(patterns.begin() + index);
+    song.onPatternRemoved(index);        // 歌曲裡用到它的小節一起刪掉
 
     // 讓「目前選取」繼續指向同一個 Pattern；被刪的剛好是選取的那個，就改選原本位置（或最後一個）
     if (index < currentIndex) {
@@ -114,6 +116,7 @@ void Project::movePattern(int from, int to) {
     } else {
         std::rotate(first + to, first + from, first + from + 1);
     }
+    song.onPatternMoved(from, to);       // 歌曲裡的編號跟著搬
 
     // 「目前選取」跟著原本那個 Pattern 走
     if (currentIndex == from) {
@@ -145,6 +148,12 @@ std::vector<Pattern>::iterator Project::end() { return patterns.end(); }
 std::vector<Pattern>::const_iterator Project::begin() const { return patterns.begin(); }
 
 std::vector<Pattern>::const_iterator Project::end() const { return patterns.end(); }
+
+// ---- 歌曲 -------------------------------------------------------------------
+
+Arrangement& Project::getSong() { return song; }
+
+const Arrangement& Project::getSong() const { return song; }
 
 // ---- 其他 -------------------------------------------------------------------
 

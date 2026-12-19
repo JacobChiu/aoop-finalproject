@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Arrangement.h"
 #include "core/Pattern.h"
 
 #include <string>
@@ -8,7 +9,7 @@
 // =============================================================================
 // Project —— 整個專案（負責人：組員 B 邱禹峰）
 //
-// 一個 Project = 好幾個 Pattern + 目前選取的 Pattern + 速度 (BPM)。
+// 一個 Project = 好幾個 Pattern + 目前選取的 Pattern + 速度 (BPM) + 一首歌（Arrangement）。
 // GUI 的「單一 Pattern 編輯畫面」編輯的就是 getCurrentPattern()；
 // 播放引擎 (PlaybackEngine) 也從這裡讀 BPM 和要播放的 Pattern。
 //
@@ -66,6 +67,11 @@ public:
     std::vector<Pattern>::const_iterator begin() const;
     std::vector<Pattern>::const_iterator end() const;
 
+    // ---- 歌曲（Song 模式用）--------------------------------------------------
+    // 歌曲記的是 Pattern 的 index；刪除 / 移動 / 複製 Pattern 時，Project 會自動讓歌曲跟著更新。
+    Arrangement&       getSong();
+    const Arrangement& getSong() const;
+
     // ---- 其他 ---------------------------------------------------------------
     void               stopAll();   // 所有 Pattern 的所有音軌停止發聲
     const std::string& getSamplesDir() const;
@@ -80,4 +86,5 @@ private:
     int                  bpm = kDefaultBpm;
     std::vector<Pattern> patterns;
     int                  currentIndex = 0;
+    Arrangement          song;
 };

@@ -223,6 +223,36 @@ void testManyPatternsStillPlay() {
     project.stopAll();
 }
 
+// Pattern 的 index 變動時，歌曲（Song）要跟著同步
+void testSongFollowsPatternChanges() {
+    using Bars = std::vector<int>;
+    Project project = makeProject({"A", "B", "C"});
+    CHECK(project.getSong().isEmpty());          // 新專案沒有歌曲
+
+    Arrangement& song = project.getSong();
+    for (int p : {0, 0, 1, 0, 2}) song.appendBar(p);   // A A B A C
+    CHECK((song.getBars() == Bars{0, 0, 1, 0, 2}));
+
+    project.duplicatePattern(1);                 // B copy 插在 index 2：原本的 C 變成 3
+    CHECK((names(project) == Names{"A", "B", "B copy", "C"}));
+    CHECK((song.getBars() == Bars{0, 0, 1, 0, 3}));
+
+    project.movePattern(3, 0);                   // C 移到最前面：C A B (B copy)
+    CHECK((names(project) == Names{"C", "A", "B", "B copy"}));
+    CHECK((song.getBars() == Bars{1, 1, 2, 1, 0}));   // 還是 A A B A C
+
+    project.removePattern(1);                    // 刪掉 A：用到 A 的小節一起刪掉
+    CHECK((names(project) == Names{"C", "B", "B copy"}));
+    CHECK((song.getBars() == Bars{1, 0}));            // 剩下 B C
+
+    project.addPattern("D");                     // 加在最後，不影響歌曲
+    CHECK((song.getBars() == Bars{1, 0}));
+
+    // 每一小節對到的 Pattern 名稱都要正確
+    CHECK(project.getPattern(song.getPatternAt(0)).getName() == "B");
+    CHECK(project.getPattern(song.getPatternAt(1)).getName() == "C");
+}
+
 }  // namespace
 
 int main() {
@@ -235,6 +265,7 @@ int main() {
         {"Project movePattern", testMovePattern},
         {"Project selectPattern", testSelectPattern},
         {"Project many patterns still play", testManyPatternsStillPlay},
+        {"Project song follows pattern changes", testSongFollowsPatternChanges},
     };
 
     for (const auto& [name, fn] : tests) {
