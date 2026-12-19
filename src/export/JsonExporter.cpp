@@ -124,6 +124,8 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
 
 // ---- Exporter 介面 ----------------------------------------------------------
 
+void JsonExporter::setIncludeSelection(bool include) { includeSelection = include; }
+
 std::string JsonExporter::formatName() const { return "Drum machine project (JSON)"; }
 
 std::string JsonExporter::fileExtension() const { return "json"; }
@@ -133,7 +135,9 @@ void JsonExporter::write(const Project& project, std::ostream& out) const {
     root["app"]            = kAppId;
     root["version"]        = kFormatVersion;
     root["bpm"]            = project.getBpm();
-    root["currentPattern"] = project.getCurrentPatternIndex();
+    if (includeSelection) {
+        root["currentPattern"] = project.getCurrentPatternIndex();
+    }
     root["patterns"]       = json::array();
     for (const Pattern& pattern : project) {
         json jsonPattern;

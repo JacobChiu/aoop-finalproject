@@ -35,6 +35,10 @@ class JsonExporter : public Exporter {
 public:
     static constexpr int kFormatVersion = 1;
 
+    // 要不要把「目前選取哪個 Pattern」寫進去（預設要）。
+    // 復原 / 「有沒有沒存的修改」用的快照不寫：只是點選別的 Pattern 不算修改。
+    void setIncludeSelection(bool include);
+
     std::string formatName() const override;
     std::string fileExtension() const override;
     void        write(const Project& project, std::ostream& out) const override;
@@ -50,4 +54,7 @@ public:
     // 開啟檔案（UTF-8 路徑）再呼叫 read()。
     Project loadFromFile(const std::string& utf8Path, const std::string& samplesDir,
                          std::vector<std::string>* missingSamples = nullptr) const;
+
+private:
+    bool includeSelection = true;
 };
