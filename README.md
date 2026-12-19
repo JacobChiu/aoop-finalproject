@@ -6,6 +6,23 @@ AOOP 期末專題 — 113511166 徐偉瀞（組員 A）、112511121 邱禹峰（
 
 C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0 · nlohmann/json 3.12.0
 
+一台照真正鼓機（Roland TR、Akai MPC、Elektron）設計的 16 步進鼓機：做節奏、寫旋律、編成一首歌、匯出。
+
+| 做節奏 | 寫旋律、編曲 | 現場演奏 | 存檔與匯出 |
+|---|---|---|---|
+| 16 格步進、力度 | 旋律音軌 + 鋼琴捲軸 | 4×4 鍵盤打擊墊 | 專案檔 .json |
+| Swing | 多個 Pattern、複製 | 即時錄音（自動對齊） | 匯出 MIDI (.mid) |
+| 機率格 | 歌曲（Song）編排 | Mute / Solo | 匯出音檔 (.wav) |
+| Euclidean 節奏產生器 | 循環 / 全部 / 歌曲三種播放 | 節拍器、Tap tempo | 復原 / 重做、未存檔提醒 |
+
+介面預設中文，可切換英文。
+
+**文件**
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 分層、UML 類別圖、播放流程、用到的物件導向觀念
+- [docs/PROCESS.md](docs/PROCESS.md) —— 分工、時間軸、怎麼測試、AI 的角色
+- [docs/DEMO.md](docs/DEMO.md) —— 上台 5 分鐘 demo 腳本（附備案歌曲 `assets/examples/demo-song.json`）
+- 下面是建置方式與各個類別的使用說明
+
 ## 建置與執行（Windows + VS Code）
 
 第三方函式庫由 CMake 在第一次設定時自動下載，**不需要手動安裝 SFML / ImGui / JSON 函式庫**。
@@ -34,18 +51,14 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 7 個測試程式：`track_tests`、`melody_tests`、`arrangement_tests`、`pattern_tests`、`project_tests`、`playback_tests`、`exporter_tests`。
-Build 完之後在 VS Code 終端機（PowerShell）直接執行，每個最後都應該顯示 `0 failure(s)`：
+共有 14 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 1,850 個檢查。
+Build 完之後在 VS Code 終端機（PowerShell）可以一行全部跑完，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
-.\build\bin\Debug\track_tests.exe
-.\build\bin\Debug\melody_tests.exe
-.\build\bin\Debug\arrangement_tests.exe
-.\build\bin\Debug\pattern_tests.exe
-.\build\bin\Debug\project_tests.exe
-.\build\bin\Debug\playback_tests.exe
-.\build\bin\Debug\exporter_tests.exe
+Get-ChildItem .\build\bin\Debug\*_tests.exe | ForEach-Object { Write-Host "== $($_.Name)"; & $_.FullName | Select-Object -Last 1 }
 ```
+
+或是單獨跑一個，例如 `.\build\bin\Debug\pattern_tests.exe`。
 
 如果電腦有另外安裝 CMake（終端機打得出 `ctest`），也可以一次跑全部：
 
@@ -132,18 +145,19 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 ## 主程式畫面（DrumMachine）
 
 ```
-┌ File ────────────────────────────────────────────────────────────────────────────────────────┐
-├ [Play]  BPM [==|====] 120   (•) Loop pattern ( ) Play all ( ) Song   ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯  Bar 1/5  Pattern 1  1/16 ┤
-├ Patterns ────────────────┬ Pattern editor ──────────────────────────────────────────────────────┤
-│ [New] [Copy] [Delete]    │ Pattern 1                                                             │
-│ [Move up] [Move down]    │          1   2   3   4    5   6   7   8    9 ...                     │
-│ ▶ Pattern 1              │ Kick    ■   □   □   □    □   □   □   □    ■ ...                     │
-│   Chorus                 │ Snare   □   □   □   □    ■   □   □   □    □ ...                     │
-│                          │ ...                                                                   │
-│ ─ Selected pattern ───── │                                                                       │
-│ [Pattern 1          ]    │                                                                       │
-│ 4 tracks, 12 steps on    │                                                                       │
-└──────────────────────────┴───────────────────────────────────────────────────────────────────────┘
+┌ 檔案  編輯  語言 Language ───────────────────────────────────────────────────────────────────┐
+├ [播放] BPM [==|==] 120 [Tap] [節拍器] Swing [|==] 50%  (•)循環 Pattern ( )全部播放 ( )歌曲  ▮▯▯▯ ▯▯▯▯ … ┤
+├ Pattern 列表 ────────────┬ 歌曲 ─────────────────────────────────────────────────────────────────┤
+│ [新增] [複製] [刪除]      │ [1][1][Chorus][1]                                      [+ 加入小節]   │
+│ [上移] [下移]             ├ Pattern 編輯 ─────────────────────────────────────────────────────────┤
+│ ▶ Pattern 1              │ 音軌        音色          音量     1   2   3   4    5 ...            │
+│   Chorus                 │ Kick  [M][S] 載入 kick.wav  80     ■   □   □   □    ■ ...            │
+│ ─ 選取的 Pattern ──────── │ Snare [M][S] 載入 snare.wav 80     □   □   □   □    ■ ...            │
+│ [Pattern 1          ]    │ Hi-Hat ...                         ■   □   ◩   □    ■ ...  ◩ = 機率格 │
+├ 打擊墊 ──────────────────│ ...                                                                    │
+│ [錄音]  1 2 3 4 / Q W E R │ [新增音軌] [從 .wav 新增音軌…] [+ 新增旋律音軌] [清除所有格子]        │
+│         A S D F / Z X C V │                                                                        │
+└──────────────────────────┴────────────────────────────────────────────────────────────────────────┘
 ```
 
 | 操作 | 說明 |
@@ -152,10 +166,14 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 | **File → Open...**（Ctrl+O） | 開啟 `.json` 專案檔 |
 | **File → Save**（Ctrl+S） | 存檔；還沒存過的話會先問要存在哪裡 |
 | **File → Save as...**（Ctrl+Shift+S） | 另存新檔 |
+| **File → Export MIDI / Export audio** | 匯出 .mid / .wav（見下方「匯出 MIDI / 音檔」） |
 | **Edit → Undo**（Ctrl+Z） | 復原上一個修改（最多 100 步）：點格子、改音量、排歌曲、錄音……全部都可以 |
 | **Edit → Redo**（Ctrl+Y 或 Ctrl+Shift+Z） | 重做 |
 | **Play / Stop**、鍵盤 **空白鍵** | 播放 / 停止（在輸入框打字時空白鍵不會觸發） |
 | **BPM** 滑桿 | 拖曳改速度 40~300；**Ctrl + 點一下**可以直接輸入數字 |
+| **Tap**、鍵盤 **T** | 跟著音樂按幾下，自動算出 BPM |
+| **節拍器（Click）**、**Swing** | 見下方「專業鼓機功能」 |
+| **Rec**（Ctrl+R）、鍵盤 1~4 / Q~R / A~F / Z~V | 打擊墊與即時錄音，見下方「打擊墊與即時錄音」 |
 | **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
 | **Play all** | 從列表第一個 Pattern 開始依序播放，播完回到第一個（列表順序 = 播放順序） |
 | **Song** | 照編曲列（歌曲）一小節一小節播，播完回到第一小節；歌曲還沒有小節時是灰色的。播放中右上角多顯示「Bar 2/5」 |
