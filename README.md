@@ -140,7 +140,7 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 assets/samples/kits/<id>/  內建鼓組：kit.json（名稱、年份、介紹、來源、授權、聲音清單）+ 音檔
 tools/audio.py             [B] 產生音檔的共用小工具（讀寫 wav、剪空白、濾波、降精度）
 tools/make_kits.py         [B] 用 NumPy / SciPy 合成的鼓組（808、909…，可重新產生）
-tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓組（Rhythm King、CR-78、LinnDrum、TR-505…）
+tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓組（Rhythm King、CR-78、LinnDrum、TR-505、原聲鼓、SP-1200 風格、Lo-fi）
 ```
 
 ### 分工
@@ -277,7 +277,9 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | LinnDrum | 1982 | 15 | 真機錄音（oramics/sampled DM/LM-2） | Public Domain |
 | Roland TR-909 | 1983 | 11 | 合成，hi-hat / 銅鈸降成 6-bit | 原創 |
 | Roland TR-505 | 1986 | 14 | 真機錄音（oramics/sampled DM/TR-505） | Public Domain |
-| Lo-fi | 2016 | 6 | 808 的聲音降精度、低通 | 原創 |
+| SP-1200 風格 | 1987 | 16 | 原聲鼓 → 12-bit、26.04 kHz、drop-sample（不是 E-mu 的音色，是模仿它的「髒」） | CC0 |
+| Lo-fi | 2016 | 9 | 原聲鼓 → 22.05 kHz、10-bit、飽和、4.5 kHz 低通，像舊卡帶 | CC0 |
+| 原聲鼓 Studio Drums | — | 16 | 真的爵士鼓錄音（[Versilian Community Sample Library](https://github.com/sgossner/VCSL)）。VCSL 只有高、低兩顆 Tom，中 Tom 用低的升 4 個半音 | CC0 |
 
 年份：MRK-2 1971 年（[Reverb](https://reverb.com/news/gear-tribute-the-maestro-rhythm-king-mrk2-sly-stones-favorite-drum-machine)）、CR-78 1978 年（[Roland](https://articles.roland.com/?p=75463)）、TR-808 1980 年、TR-909 1983 年（Wikipedia）、LinnDrum 1982 年（[Wikipedia](https://en.wikipedia.org/wiki/LinnDrum)）、TR-505 1986 年（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-505)）。
 
@@ -293,6 +295,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 範本的 BPM | House 124、Boom bap 90、Trap 140、Reggaeton 95 | 各風格常見範圍的中間：House 120~128、Boom bap 85~95、Trap 130~150（聽起來是半速）、Reggaeton 90~100（[整理](https://audio.com/blog/bpm-by-genre)） |
 | 808 鼓組的頻率 | 大鼓 56 Hz；小鼓 238 / 476 Hz；Tom 90 / 135 / 185 Hz；Conga 185 / 400 Hz；Rim shot 455 + 1667 Hz；Claves 2500 Hz；Cowbell 540 + 800 Hz；Hi-hat / 銅鈸 六個方波 205.3 / 304.4 / 369.6 / 522.7 / 540 / 800 Hz | Roland TR-808 Service Notes（1981）裡每個聲音電路的振盪頻率（[整理](https://scrapbox.io/0b5vr/TR-808)）；六個方波的頻率見 Werner、Abel、Smith〈The TR-808 Cymbal〉（ICMC 2014，[論文](https://speech.di.uoa.gr/ICMC-SMC-2014/images/VOL_2/1453.pdf)）。原本的 hi-hat 把頻率乘了 2，已改回原廠值 |
 | 909 鼓組的 hi-hat 和銅鈸 | 合成後降成 6-bit | 909 的大鼓、小鼓、Tom 是類比電路，hi-hat、crash、ride 是 6-bit 取樣（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-909)），所以只有這幾個聲音做 6-bit |
+| SP-1200 風格 | 12-bit、26.04 kHz、drop-sample | E-mu SP-1200 的規格（[Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200)、Rossum 復刻版的[規格表](https://www.rossum-electro.com/products/sp-1200/)）：它的「粗糙、溫暖」來自低取樣率和 12-bit。drop-sample = 重複同一個取樣值、不做內插，跟原機變調的方式一樣，會有疊頻 |
 | 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
 
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）

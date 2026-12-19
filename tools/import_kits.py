@@ -10,19 +10,25 @@
   * Maestro Rhythm King MRK-2、Roland CR-78、LinnDrum、Roland TR-505：
     oramics/sampled 的 DM/ 資料夾，每個鼓組的 README 標示 Public Domain。
     （同一個 repo 的 TR-808 / TR-909 錄音沒有寫授權，所以不用，808 / 909 改成自己合成。）
+  * 原聲鼓：Versilian Community Sample Library（VCSL），CC0。
+  * SP-1200 風格、Lo-fi：上面的原聲鼓再加工（不是 E-mu 的音色）。
+    SP-1200：12-bit、26.04 kHz、drop-sample（Wikipedia「E-mu SP-1200」、Rossum Electro-Music 的規格表）。
 """
 
 import json
 import subprocess
 from pathlib import Path
 
-from audio import ASSETS, load, trim, write
+import numpy as np
+
+from audio import ASSETS, RATE, crush, filt, load, saturate, trim, write
 from make_kits import LEVEL
 
 KITS = ASSETS / "kits"
 CACHE = Path(__file__).resolve().parent / ".cache"
 
 SAMPLED = "https://github.com/oramics/sampled"
+VCSL = "https://github.com/sgossner/VCSL"
 
 
 def fetch(url, paths):
@@ -72,6 +78,49 @@ def drum_machine(kit_id, folder, mapping, info):
     write_kit(kit_id, info, sounds)
 
 
+def pitch(x, semitones):
+    """重新取樣改音高（長度也會跟著變，跟取樣機一樣）"""
+    ratio = 2 ** (semitones / 12)
+    idx = np.arange(0, len(x) - 1, ratio)
+    return np.interp(idx, np.arange(len(x)), x)
+
+
+def acoustic_sounds():
+    base = "Membranophones/Struck Membranophones/"
+    idio = "Idiophones/Struck Idiophones/"
+    mapping = [
+        ("kick", "Kick", base + "Bass Drum 2/bassdrum_hit_ff.wav"),
+        ("snare", "Snare", base + "Snare Drum, Modern 1/Snare2_HitSN_v7_rr1_Mid.wav"),
+        ("rim", "Sidestick", base + "Snare Drum, Modern 1/Snare2_stick_v1_rr1_Mid.wav"),
+        ("clap", "Clap", idio + "Claps/Clap_rr1.wav"),
+        ("closed_hat", "Hi-Hat", idio + "Hi-Hat Cymbal/HiHat_HitC_v3_rr1_Mid.wav"),
+        ("open_hat", "Open Hat", idio + "Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav"),
+        ("crash", "Crash", idio + "Suspended Cymbal 1/susCymb1_hit_f1.wav"),
+        ("ride", "Ride", idio + "Suspended Cymbal 1/susCymb1_hit_stick_mp1.wav"),
+        ("low_tom", "Low Tom", base + "Tom 2/Stick/TomL_HitS_v3_rr1_Mid.wav"),
+        ("high_tom", "High Tom", base + "Tom 1/Stick/TomH_HitS_v3_rr1_Mid.wav"),
+        ("cowbell", "Cowbell", idio + "Cowbells/Cowbell1_Normal_v3_rr1_Mid.wav"),
+        ("high_conga", "Quinto", base + "Conga/Quinto_HitN_v2_rr1_Sum.wav"),
+        ("low_conga", "Tumba", base + "Conga/Tumba_HitN_v2_rr1_Sum.wav"),
+        ("shaker", "Shaker", idio + "Shaker, Small/Mid_Shaker_Slap_rr1.wav"),
+        ("clave", "Claves", idio + "Claves/Claves1_Hit_v2_rr1_Mid.wav"),
+    ]
+    files = fetch(VCSL, [p for _, _, p in mapping])
+    sounds = {}
+    for role, name, path in mapping:
+        x = trim(load(files[path]), threshold=0.03, max_seconds=MAX_SECONDS.get(role, 1.5))
+        if role == "kick":
+            # VCSL 的是樂團用的大鼓：切短一點、加上鼓棒的起音頻段，比較像鼓組的大鼓
+            x = filt(x, "highpass", 35) + 0.4 * filt(x, "bandpass", [2000, 5000])
+            x = trim(x, max_seconds=0.6, fade_ms=120)
+        sounds[role] = (name, x)
+    # 中 Tom：VCSL 只有高 / 低兩顆，用低的升 4 個半音（大三度）做出中間那顆
+    sounds["tom"] = ("Mid Tom", pitch(sounds["low_tom"][1], 4))
+    order = ["kick", "snare", "rim", "clap", "closed_hat", "open_hat", "crash", "ride", "low_tom", "tom",
+             "high_tom", "cowbell", "high_conga", "low_conga", "shaker", "clave"]
+    return [(role, sounds[role][0], sounds[role][1]) for role in order]
+
+
 def main():
     pd = "Public Domain (oramics/sampled, https://github.com/oramics/sampled)"
     drum_machine("mrk2", "MRK-2", [
@@ -115,6 +164,29 @@ def main():
             about="Cheap and cheerful digital drums. Late-80s pop and early house.",
             about_zh="便宜好用的數位鼓機。80 年代後期的流行樂和早期 House。",
             source="oramics/sampled DM/TR-505", license=pd))
+
+    acoustic = acoustic_sounds()
+    vcsl = "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+    write_kit("acoustic", dict(name="Studio Drums", maker="Acoustic", year=0,
+                               about="A real acoustic kit, recorded. Rock, funk, disco, jazz.",
+                               about_zh="真的爵士鼓錄音。搖滾、Funk、Disco、爵士。",
+                               source="VCSL", license=vcsl), acoustic)
+
+    # SP-1200 風格：原聲鼓 → 12-bit、26.04 kHz、drop-sample，再過一點低通和飽和（類比輸出那一段）
+    sp = [(r, n, saturate(crush(x / np.max(np.abs(x)), 12, 26040, filter_hz=11000), 1.4)) for r, n, x in acoustic]
+    write_kit("sp1200", dict(name="SP-1200 style", maker="Acoustic, processed", year=1987,
+                             about="Acoustic drums run through 12-bit / 26.04 kHz. Gritty golden-age hip-hop.",
+                             about_zh="原聲鼓經過 12-bit / 26.04 kHz 處理。粗糙的 90 年代嘻哈。",
+                             source="VCSL, processed by tools/import_kits.py", license=vcsl), sp)
+
+    # Lo-fi：原聲鼓 → 22.05 kHz、10-bit、錄音帶的飽和、4.5 kHz 低通（像舊卡帶）
+    keep = {"kick", "snare", "rim", "clap", "closed_hat", "open_hat", "ride", "tom", "shaker"}
+    lofi = [(r, n, filt(saturate(crush(x / np.max(np.abs(x)), 10, 22050), 2.0), "lowpass", 4500))
+            for r, n, x in acoustic if r in keep]
+    write_kit("lofi", dict(name="Lo-fi", maker="Acoustic, processed", year=2016,
+                           about="Dusty, muffled drums like an old cassette. Lo-fi hip-hop.",
+                           about_zh="悶悶的、像舊卡帶的鼓聲。Lo-fi 嘻哈。",
+                           source="VCSL, processed by tools/import_kits.py", license=vcsl), lofi)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,91 @@
+{
+  "name": "Studio Drums",
+  "maker": "Acoustic",
+  "year": 0,
+  "about": "A real acoustic kit, recorded. Rock, funk, disco, jazz.",
+  "about_zh": "真的爵士鼓錄音。搖滾、Funk、Disco、爵士。",
+  "source": "VCSL",
+  "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Sidestick"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Crash"
+    },
+    {
+      "role": "ride",
+      "file": "ride.wav",
+      "name": "Ride"
+    },
+    {
+      "role": "low_tom",
+      "file": "low_tom.wav",
+      "name": "Low Tom"
+    },
+    {
+      "role": "tom",
+      "file": "tom.wav",
+      "name": "Mid Tom"
+    },
+    {
+      "role": "high_tom",
+      "file": "high_tom.wav",
+      "name": "High Tom"
+    },
+    {
+      "role": "cowbell",
+      "file": "cowbell.wav",
+      "name": "Cowbell"
+    },
+    {
+      "role": "high_conga",
+      "file": "high_conga.wav",
+      "name": "Quinto"
+    },
+    {
+      "role": "low_conga",
+      "file": "low_conga.wav",
+      "name": "Tumba"
+    },
+    {
+      "role": "shaker",
+      "file": "shaker.wav",
+      "name": "Shaker"
+    },
+    {
+      "role": "clave",
+      "file": "clave.wav",
+      "name": "Claves"
+    }
+  ]
+}
