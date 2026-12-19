@@ -76,7 +76,8 @@ src/core/
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
 ├─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
 ├─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（對齊最近的格子）
-└─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
+├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
+└─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
 src/main.cpp               [B] 程式進入點：建立 App 並執行
 src/app/
 └─ App.h/.cpp              [B] SFML 視窗 + 主迴圈：事件（空白鍵播放）、呼叫播放引擎、畫畫面
@@ -104,6 +105,7 @@ tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
 tests/exporter_tests.cpp   [B] Exporter / JsonExporter 單元測試
 tests/pads_tests.cpp       [B] DrumPads 單元測試（按鍵對應、錄音對齊）
 tests/history_tests.cpp    [B] UndoHistory 單元測試（含快照讀回來完全一樣）
+tests/lang_tests.cpp       [B] Lang 單元測試
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
 ```
 
@@ -157,7 +159,9 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 | Selected pattern 輸入框 | 改名；清空的話會自動變成 "Untitled" |
 | 編輯區 | 見下方「Pattern 編輯畫面」 |
 
-- 介面文字是英文：ImGui 內建字型沒有中文字，中文會顯示成「?」。之後如果要中文介面，可以在 `src/gui/Theme.cpp` 的 `loadFonts()` 載入中文字型（例如 `C:/Windows/Fonts/msjh.ttc`，並使用 `GetGlyphRangesChineseFull()`）。
+- **中文 / English**：預設中文，選單「語言 Language」隨時切換。字型是 Segoe UI 再合併微軟正黑體，Pattern、音軌名稱也可以打中文。
+  - 寫新的介面文字時一律寫英文並包 `tr("...")`，再到 `src/core/Lang.cpp` 的翻譯表加一行中文；沒加的話會顯示英文，不會壞掉。
+  - 給 `ImGui::Text` 這類 printf 格式的函式時寫 `ImGui::Text("%s", tr("..."))`；有參數的格式字串可以直接 `ImGui::Text(tr("%d tracks"), n)`（翻譯保留一樣的 `%d`）。
 - 畫面更新率設在 120 FPS（`src/app/App.cpp`），播放引擎計時誤差每格最多約 8 毫秒。
 - **沒存檔提醒**：有沒存的修改時，視窗標題後面會有 `*`；這時開新專案、開檔、離開（或按視窗的 X）會先問「Save / Don't save / Cancel」。
 - **復原怎麼做的**：`UndoHistory`（`src/core/`）在每次操作結束後，把整個專案存成一份 JSON 文字（跟存檔同一個格式，但不含「選取哪個 Pattern」），復原就是讀回上一份。所以任何修改都自動能復原，不用每個功能各寫一次。拖曳滑桿、打字的途中不記，放開 / 打完才算一步。
