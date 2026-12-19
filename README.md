@@ -13,14 +13,14 @@ C++17 · SFML 3.0.2 · Dear ImGui 1.91.1 · ImGui-SFML 3.0 · nlohmann/json 3.12
 | 16 格步進、力度 | 內建 808 / 909 / Lo-fi 鼓組 | 旋律音軌 + 鋼琴捲軸 | 4×4 鍵盤打擊墊 | 專案檔 .json |
 | Swing | 每軌 Tune / Decay / Pan 旋鈕 | 多個 Pattern、複製 | 即時錄音（自動對齊） | 匯出 MIDI (.mid) |
 | 機率格、Ratchet 連打 | Choke（hi-hat 互切） | 歌曲（Song）編排 | Mute / Solo | 匯出音檔 (.wav) |
-| Euclidean 節奏產生器 | 匯入自己的 .wav | 循環 / 全部 / 歌曲三種播放 | 節拍器、Tap tempo | 復原 / 重做、未存檔提醒 |
+| Euclidean 節奏產生器、風格範本 | 匯入自己的 .wav | 循環 / 全部 / 歌曲三種播放 | 節拍器、Tap tempo | 復原 / 重做、未存檔提醒 |
 
 介面預設中文，可切換英文；外觀參考 Roland TR-808 / TR-8S、Akai MPC、Elektron、Maschine 設計（見下方「介面設計」）。
 
 **文件**
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 分層、UML 類別圖、播放流程、用到的物件導向觀念
 - [docs/PROCESS.md](docs/PROCESS.md) —— 分工、時間軸、怎麼測試、AI 的角色
-- [docs/DEMO.md](docs/DEMO.md) —— 上台 5 分鐘 demo 腳本（附備案歌曲 `assets/examples/demo-song.json`）
+- [docs/DEMO.md](docs/DEMO.md) —— 上台 3 分半 demo 腳本（附備案歌曲 `assets/examples/demo-song.json`）
 - 下面是建置方式與各個類別的使用說明
 
 ## 建置與執行（Windows + VS Code）
@@ -51,7 +51,7 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 17 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 2,000 個檢查。
+共有 18 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 2,060 個檢查。
 Build 完之後在 VS Code 終端機（PowerShell）可以一行全部跑完，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
@@ -93,6 +93,7 @@ src/core/
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
 ├─ Kit.h/.cpp              [B] 內建鼓組：依音軌名稱換聲音、補上鼓組其他聲音
+├─ Templates.h/.cpp        [B] 風格範本：House / Boom bap / Trap / Reggaeton
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 └─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
 src/main.cpp               [B] 程式進入點：建立 App 並執行
@@ -132,6 +133,7 @@ tests/midi_tests.cpp       [B] MidiExporter 單元測試（用小小的 MIDI 讀
 tests/wav_tests.cpp        [B] WavExporter 單元測試（和原本的音檔一個取樣點一個取樣點比對）
 tests/sound_tests.cpp      [B] Tune / Decay / Pan / Choke / Ratchet 單元測試（WAV 逐個取樣點比對）
 tests/kit_tests.cpp        [B] 內建鼓組單元測試
+tests/template_tests.cpp   [B] 風格範本單元測試
 tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走整個資料夾 → 再打開）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
@@ -240,6 +242,7 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
+| **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow），並設定該風格的 BPM 和 Swing。用目前的鼓組，原本的 Pattern 不會被動到 |
 | **內建鼓組** | 「鼓組」選單 | 808（低沉、長）、909（短、亮）、Lo-fi（降低精度、像舊錄音帶）。依音軌名稱換聲音，自己的音色不會被動到；加入 Open Hat 時自動和 Hi-Hat 互切 |
 
 ### 這些功能怎麼做的
