@@ -10,10 +10,12 @@ void PlaybackEngine::play() {
     if (playing) {
         return;
     }
-    playing        = true;
-    currentStep    = 0;
-    elapsedInStep  = 0.0;
-    playingPattern = (mode == Mode::PlayAll) ? 0 : project->getCurrentPatternIndex();
+    playing         = true;
+    currentStep     = 0;
+    elapsedInStep   = 0.0;
+    songBar         = 0;    // Song 模式從第一小節開始
+    soundingPattern = -1;
+    playingPattern  = (mode == Mode::PlayAll) ? 0 : project->getCurrentPatternIndex();
     triggerCurrentStep();   // 按下播放的瞬間就要聽到第一拍
 }
 
@@ -22,6 +24,8 @@ void PlaybackEngine::stop() {
     currentStep      = 0;
     elapsedInStep    = 0.0;
     lastSoundedCount = 0;
+    songBar          = -1;
+    soundingPattern  = -1;
     project->stopAll();
 }
 
@@ -70,22 +74,50 @@ int PlaybackEngine::update(double deltaSeconds) {
 void PlaybackEngine::advanceOneStep() {
     ++currentStep;
     if (currentStep >= Pattern::kStepCount) {
-        currentStep = 0;
+        currentStep = 0;   // 一小節播完
         if (mode == Mode::PlayAll) {
             playingPattern = (playingPattern + 1) % project->getPatternCount();
+        } else if (mode == Mode::Song && !project->getSong().isEmpty()) {
+            songBar = (songBar + 1) % project->getSong().getBarCount();
         }
     }
 }
 
-void PlaybackEngine::triggerCurrentStep() {
-    if (mode == Mode::LoopPattern) {
-        // 循環模式永遠播「目前選取」的 Pattern，播放中切換也會跟著換
-        playingPattern = project->getCurrentPatternIndex();
-    } else if (playingPattern >= project->getPatternCount()) {
+int PlaybackEngine::resolvePatternToPlay() {
+    const Arrangement& song = project->getSong();
+    if (mode == Mode::Song && !song.isEmpty()) {
+        if (songBar < 0 || songBar >= song.getBarCount()) {
+            songBar = 0;   // 剛切到 Song 模式，或播放中有小節被刪掉
+        }
+        // 每一格都重新查歌曲：Pattern 被移動 / 刪除時，歌曲裡的編號會被 Project 更新
+        return song.getPatternAt(songBar);
+    }
+    if (mode == Mode::PlayAll) {
         // 播放中有 Pattern 被刪掉，避免 index 超出範圍
-        playingPattern = 0;
+        return playingPattern < project->getPatternCount() ? playingPattern : 0;
+    }
+    // LoopPattern（以及歌曲是空的 Song 模式）：永遠播「目前選取」的 Pattern，播放中切換也會跟著換
+    return project->getCurrentPatternIndex();
+}
+
+void PlaybackEngine::triggerCurrentStep() {
+    playingPattern = resolvePatternToPlay();
+    if (soundingPattern != playingPattern) {
+        stopMelodyTails(soundingPattern);   // 換 Pattern 了：舊的旋律長音不要拖到新的小節
+        soundingPattern = playingPattern;
     }
     lastSoundedCount = project->getPattern(playingPattern).playStep(currentStep);
+}
+
+void PlaybackEngine::stopMelodyTails(int patternIndex) {
+    if (patternIndex < 0 || patternIndex >= project->getPatternCount()) {
+        return;
+    }
+    for (InstrumentTrack& track : project->getPattern(patternIndex)) {
+        if (track.isMelody()) {
+            track.stop();   // 只停旋律；鼓的尾音（例如銅鈸）讓它自然響完
+        }
+    }
 }
 
 // ---- 給 GUI 顯示用 ----------------------------------------------------------
@@ -99,3 +131,11 @@ int PlaybackEngine::getPlayingPatternIndex() const {
 }
 
 int PlaybackEngine::getLastSoundedTrackCount() const { return lastSoundedCount; }
+
+int PlaybackEngine::getPlayingBar() const {
+    const Arrangement& song = project->getSong();
+    if (!playing || mode != Mode::Song || song.isEmpty()) {
+        return -1;
+    }
+    return std::clamp(songBar, 0, song.getBarCount() - 1);
+}

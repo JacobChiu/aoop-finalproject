@@ -274,6 +274,141 @@ void testSwitchModeWhilePlaying() {
     engine.stop();
 }
 
+// ---- Song 模式 ----------------------------------------------------------------
+
+// 3 個 Pattern，第 0 格分別有 1、2、3 條音軌發聲，用 getLastSoundedTrackCount() 分辨正在播哪一個
+Project makeThreePatterns() {
+    Project project(kSamples);
+    project.addPattern();
+    project.addPattern();
+    setHits(project, 0, 0, 1);
+    setHits(project, 1, 0, 2);
+    setHits(project, 2, 0, 3);
+    return project;
+}
+
+void testSongMode() {
+    Project project = makeThreePatterns();
+    for (int p : {0, 0, 2, 1}) project.getSong().appendBar(p);   // A A C B
+    project.selectPattern(1);   // 選取哪個不影響 Song 模式
+
+    PlaybackEngine engine(project);
+    engine.setMode(PlaybackEngine::Mode::Song);
+    CHECK(engine.getPlayingBar() == -1);   // 還沒播放
+    engine.play();
+    CHECK(engine.getPlayingBar() == 0);
+    CHECK(engine.getPlayingPatternIndex() == 0);
+    CHECK(engine.getLastSoundedTrackCount() == 1);
+
+    const double bar = 16 * kStep120;
+    const int expectedPattern[] = {0, 2, 1, 0, 0};   // 第 2、3、4 小節，然後回到第 1 小節
+    const int expectedBar[]     = {1, 2, 3, 0, 1};
+    for (int i = 0; i < 5; ++i) {
+        engine.update(bar);
+        CHECK(engine.getCurrentStep() == 0);
+        CHECK(engine.getPlayingBar() == expectedBar[i]);
+        CHECK(engine.getPlayingPatternIndex() == expectedPattern[i]);
+        CHECK(engine.getLastSoundedTrackCount() == expectedPattern[i] + 1);
+    }
+
+    // 一格一格走：第 16 格之後才換小節
+    for (int i = 0; i < 15; ++i) engine.update(kStep120);
+    CHECK(engine.getPlayingBar() == 1);
+    engine.update(kStep120);
+    CHECK(engine.getPlayingBar() == 2);
+    CHECK(engine.getPlayingPatternIndex() == 2);
+
+    engine.stop();
+    CHECK(engine.getPlayingBar() == -1);
+    engine.play();                          // 重新播放從第一小節開始
+    CHECK(engine.getPlayingBar() == 0);
+    engine.stop();
+}
+
+void testSongEmptyActsLikeLoop() {
+    Project project = makeThreePatterns();
+    project.selectPattern(2);
+    PlaybackEngine engine(project);
+    engine.setMode(PlaybackEngine::Mode::Song);
+    engine.play();                          // 歌曲是空的：跟 LoopPattern 一樣播選取的 Pattern
+    CHECK(engine.getPlayingPatternIndex() == 2);
+    CHECK(engine.getPlayingBar() == -1);
+    engine.update(16 * kStep120);
+    CHECK(engine.getPlayingPatternIndex() == 2);
+
+    project.getSong().appendBar(1);         // 播放中加了小節：從下一格開始照歌曲播
+    engine.update(kStep120);
+    CHECK(engine.getPlayingBar() == 0);
+    CHECK(engine.getPlayingPatternIndex() == 1);
+    engine.stop();
+}
+
+void testSongChangedWhilePlaying() {
+    Project project = makeThreePatterns();
+    for (int p : {0, 1, 2}) project.getSong().appendBar(p);
+    PlaybackEngine engine(project);
+    engine.setMode(PlaybackEngine::Mode::Song);
+    engine.play();
+    engine.update(2 * 16 * kStep120);       // 第 3 小節（Pattern 2）
+    CHECK(engine.getPlayingBar() == 2);
+
+    // 播放中刪掉正在播的 Pattern：歌曲剩 2 小節，不能出錯
+    CHECK(project.removePattern(2));
+    CHECK(project.getSong().getBarCount() == 2);
+    CHECK(engine.getPlayingBar() >= 0 && engine.getPlayingBar() < 2);   // GUI 拿到的一定有效
+    engine.update(kStep120);
+    CHECK(engine.getPlayingBar() == 0);     // 超出範圍 → 回到第一小節
+    CHECK(engine.getPlayingPatternIndex() == 0);
+
+    // 播放中移動 Pattern：歌曲跟著更新，引擎播的還是「同一個」Pattern
+    project.movePattern(0, 1);              // 原本的 Pattern 0 變成 index 1
+    engine.update(kStep120);
+    CHECK(engine.getPlayingPatternIndex() == 1);
+    CHECK(engine.getLastSoundedTrackCount() == 0);   // 第 2 格沒有音
+
+    // 刪到歌曲變空：改成循環目前選取的 Pattern
+    project.selectPattern(0);
+    CHECK(project.removePattern(1));
+    project.getSong().clear();
+    engine.update(kStep120);
+    CHECK(engine.getPlayingBar() == -1);
+    CHECK(engine.getPlayingPatternIndex() == project.getCurrentPatternIndex());
+    engine.stop();
+}
+
+// 換 Pattern 時，舊 Pattern 的旋律長音要立刻停（不然會拖到下一小節）
+void testSwitchingPatternStopsMelodyTails() {
+    Project project(kSamples);
+    project.addPattern();
+    InstrumentTrack& bass = project.getPattern(0).addTrack("Bass");
+    bass.setKind(TrackKind::Melody);
+    CHECK(bass.loadWavFile(kSamples + "/bass.wav"));
+    bass.addNote(14, 12, 2);                // 第 15、16 格的長音
+    for (int p : {0, 1}) project.getSong().appendBar(p);
+
+    PlaybackEngine engine(project);
+    engine.setMode(PlaybackEngine::Mode::Song);
+    engine.play();
+    for (int i = 0; i < 15; ++i) engine.update(kStep120);   // 第 16 格：長音還在響
+    const InstrumentTrack& tail = project.getPattern(0).getTrack(4);
+    CHECK(tail.getSoundingNoteCount() == 1);
+    engine.update(kStep120);                // 進入第 2 小節（Pattern 1）
+    CHECK(engine.getPlayingPatternIndex() == 1);
+    CHECK(tail.getSoundingNoteCount() == 0);
+
+    // LoopPattern 模式播放中切換選取，也一樣會停
+    engine.stop();
+    engine.setMode(PlaybackEngine::Mode::LoopPattern);
+    project.selectPattern(0);
+    engine.play();
+    for (int i = 0; i < 15; ++i) engine.update(kStep120);
+    CHECK(tail.getSoundingNoteCount() == 1);
+    project.selectPattern(1);
+    engine.update(kStep120);
+    CHECK(tail.getSoundingNoteCount() == 0);
+    engine.stop();
+}
+
 }  // namespace
 
 int main() {
@@ -289,6 +424,10 @@ int main() {
         {"PlaybackEngine play all", testPlayAll},
         {"PlaybackEngine play all + pattern removed", testPlayAllWhenPatternRemoved},
         {"PlaybackEngine switch mode while playing", testSwitchModeWhilePlaying},
+        {"PlaybackEngine song mode", testSongMode},
+        {"PlaybackEngine song empty acts like loop", testSongEmptyActsLikeLoop},
+        {"PlaybackEngine song changed while playing", testSongChangedWhilePlaying},
+        {"PlaybackEngine switching pattern stops melody tails", testSwitchingPatternStopsMelodyTails},
     };
 
     for (const auto& [name, fn] : tests) {

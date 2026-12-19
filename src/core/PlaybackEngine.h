@@ -13,9 +13,14 @@
 // 用法：主程式的迴圈每一個畫面呼叫一次 update(經過的秒數)，引擎會自己判斷時間到了沒。
 // 這樣不需要開執行緒，也不會跟 GUI 同時改到資料。
 //
-// 兩種模式：
+// 三種模式：
 //  * LoopPattern：一直循環「目前選取」的 Pattern。播放中切換選取，下一格就改播新的那個。
 //  * PlayAll    ：從第一個 Pattern 開始，依照 Project 裡的順序一個接一個播，播完回到第一個。
+//  * Song       ：照 Project 的歌曲（Arrangement）一小節一小節播，播完最後一小節回到第一小節。
+//                 歌曲是空的時候，跟 LoopPattern 一樣循環目前選取的 Pattern。
+//
+// 換到別的 Pattern 時，舊 Pattern 裡「旋律音軌」還在響的長音會立刻停掉
+// （鼓的尾音不停，讓銅鈸之類的聲音自然響完）。
 //
 // 注意：引擎記住的是 Project 的位址，Project 必須比引擎活得久（兩個都放在 main 裡就好）。
 // =============================================================================
@@ -24,6 +29,7 @@ public:
     enum class Mode {
         LoopPattern,   // 循環目前的 Pattern
         PlayAll,       // 依序播放全部 Pattern
+        Song,          // 照歌曲（Arrangement）的小節順序播放
     };
 
     explicit PlaybackEngine(Project& project);
@@ -51,6 +57,7 @@ public:
     int getCurrentStep() const;            // 目前（剛播出）的是第幾格，0~15
     int getPlayingPatternIndex() const;    // 正在播哪一個 Pattern（播放中才有意義；保證是有效的 index）
     int getLastSoundedTrackCount() const;  // 最近一格有幾條音軌發聲
+    int getPlayingBar() const;             // Song 模式播放中：正在播歌曲的第幾小節；其他情況 -1
 
     // 某個 BPM 下一格的秒數 = 60 / BPM / 4
     static double stepDurationSeconds(int bpm);
@@ -58,6 +65,8 @@ public:
 private:
     void advanceOneStep();
     void triggerCurrentStep();
+    int  resolvePatternToPlay();          // 依照模式決定這一格要播哪個 Pattern
+    void stopMelodyTails(int patternIndex);
 
     Project* project;
     Mode     mode               = Mode::LoopPattern;
@@ -65,5 +74,7 @@ private:
     int      currentStep        = 0;
     int      playingPattern     = 0;
     int      lastSoundedCount   = 0;
+    int      songBar            = -1;    // Song 模式正在播的小節
+    int      soundingPattern    = -1;    // 上一格實際發聲的 Pattern（用來偵測「換 Pattern 了」）
     double   elapsedInStep      = 0.0;   // 這一格已經過了幾秒
 };
