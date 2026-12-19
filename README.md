@@ -269,6 +269,8 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
 | Swing 範圍 | 50% ~ 75% | MPC3000 說明書：50% 沒有搖擺、66% 是三連音、75% 最大（[說明書](https://www.manualslib.com/manual/207365/Akai-Mpc-3000.html?page=63)）。延後的是每拍裡第 2、4 個十六分音符，和 Roger Linn 的做法一樣 |
 | 範本的 Swing | House 54%、Boom bap 58%、Trap / Reggaeton 50% | Roger Linn（MPC 的設計者）：54% 是「幾乎直的、帶一點點搖擺」，58% 是「鬆而自然」（[MusicRadar 訪問](https://www.musicradar.com/news/music-tech-legend-roger-linn-i-rarely-listen-to-anything-with-drum-machines-in-it)）。Boom bap 原本設 62%，查完改成 58%（90 年代 MPC hip-hop 最常見的值） |
 | 範本的 BPM | House 124、Boom bap 90、Trap 140、Reggaeton 95 | 各風格常見範圍的中間：House 120~128、Boom bap 85~95、Trap 130~150（聽起來是半速）、Reggaeton 90~100（[整理](https://audio.com/blog/bpm-by-genre)） |
+| 808 鼓組的頻率 | 大鼓 56 Hz；小鼓 238 / 476 Hz；Tom 90 / 135 / 185 Hz；Conga 185 / 400 Hz；Rim shot 455 + 1667 Hz；Claves 2500 Hz；Cowbell 540 + 800 Hz；Hi-hat / 銅鈸 六個方波 205.3 / 304.4 / 369.6 / 522.7 / 540 / 800 Hz | Roland TR-808 Service Notes（1981）裡每個聲音電路的振盪頻率（[整理](https://scrapbox.io/0b5vr/TR-808)）；六個方波的頻率見 Werner、Abel、Smith〈The TR-808 Cymbal〉（ICMC 2014，[論文](https://speech.di.uoa.gr/ICMC-SMC-2014/images/VOL_2/1453.pdf)）。原本的 hi-hat 把頻率乘了 2，已改回原廠值 |
+| 909 鼓組的 hi-hat 和銅鈸 | 合成後降成 6-bit | 909 的大鼓、小鼓、Tom 是類比電路，hi-hat、crash、ride 是 6-bit 取樣（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-909)），所以只有這幾個聲音做 6-bit |
 | 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
 
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）

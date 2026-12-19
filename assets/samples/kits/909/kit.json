@@ -1,0 +1,66 @@
+{
+  "name": "TR-909",
+  "maker": "Roland",
+  "year": 1983,
+  "about": "Punchy analog kick with sampled 6-bit cymbals. The sound of house and techno.",
+  "about_zh": "有力的類比大鼓，加上 6-bit 取樣的銅鈸。House 和 Techno 的聲音。",
+  "source": "tools/make_kits.py (synthesized)",
+  "license": "Original work (no samples)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Rim Shot"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Crash"
+    },
+    {
+      "role": "ride",
+      "file": "ride.wav",
+      "name": "Ride"
+    },
+    {
+      "role": "low_tom",
+      "file": "low_tom.wav",
+      "name": "Low Tom"
+    },
+    {
+      "role": "tom",
+      "file": "tom.wav",
+      "name": "Mid Tom"
+    },
+    {
+      "role": "high_tom",
+      "file": "high_tom.wav",
+      "name": "High Tom"
+    }
+  ]
+}

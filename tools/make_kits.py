@@ -1,167 +1,181 @@
 """
-產生內建鼓組的音檔（組員 B 邱禹峰）
+合成內建鼓組的音檔（組員 B 邱禹峰）
 
     python tools/make_kits.py
 
-會寫出 assets/samples/kits/<鼓組>/ 底下的 kick / snare / closed_hat / open_hat / clap / tom.wav
-（44.1 kHz、16-bit、單聲道）。
+寫出 assets/samples/kits/<鼓組>/ 底下的 .wav 和 kit.json（44.1 kHz、16-bit、單聲道）。
 
-所有聲音都是用數學合成的，不是從別的鼓機取樣，所以沒有版權問題；
-每次執行結果都一樣（雜訊用固定的亂數種子），可以重新產生。
+這裡的聲音全部是用數學合成的，不是從別的鼓機取樣，所以沒有版權問題；
+每次執行結果都一樣（雜訊用固定的亂數種子）。
 
-合成方法（參考類比鼓機的電路概念）：
-  * Kick：正弦波，音高從高快速往下掉（像 808 的 bridged-T 振盪器），加上指數衰減
-  * Snare：兩個正弦波（鼓皮）+ 濾波後的白雜訊（響線）
-  * Hi-hat：六個不和諧頻率的方波疊在一起（808 的金屬聲做法），再用高通濾波只留亮的部分
-  * Clap：幾次很短的雜訊爆發（好幾個人拍手不完全同時）+ 一段殘響尾巴
-  * Tom：音高往下滑一點的正弦波
-三套鼓組用同一組做法，只是參數不同：
-  * 808：低沉、尾巴長、圓潤
-  * 909：短、有「喀」的起音、比較亮
-  * lofi：808 的聲音再降低取樣精度、加一點飽和與低通，像舊錄音帶
+數值的出處（README「聲音的參數怎麼來的」有連結）：
+  * TR-808：Roland TR-808 Service Notes（1981）裡每個聲音的振盪頻率——
+    大鼓 56 Hz；小鼓兩個振盪器 238 / 476 Hz；Tom 90 / 135 / 185 Hz；Conga 185 / 250 / 400 Hz；
+    Rim shot 455 + 1667 Hz；Claves 2500 Hz；Cowbell 540 + 800 Hz；
+    Hi-hat / 銅鈸是六個方波 205.3 / 304.4 / 369.6 / 522.7 / 540 / 800 Hz
+    （Werner、Abel、Smith，〈The TR-808 Cymbal〉，ICMC 2014）。
+  * TR-909：大鼓、小鼓、Tom、Rim、Clap 是類比合成；Hi-hat 和銅鈸是 6-bit 取樣
+    （Wikipedia「Roland TR-909」）。所以這裡的 909 hi-hat 合成之後再降成 6-bit。
 """
 
-from pathlib import Path
+import json
 
 import numpy as np
-from scipy.signal import butter, sosfilt
 
-RATE = 44100
-ROOT = Path(__file__).resolve().parent.parent / "assets" / "samples" / "kits"
-rng = np.random.default_rng(808)
+from audio import (ASSETS, RATE, crush, env, filt, noise, saturate, sine_sweep, t_axis, write)
 
+KITS = ASSETS / "kits"
 
-def t_axis(seconds):
-    return np.arange(int(seconds * RATE)) / RATE
+# 808 的六個方波（Hz）
+METAL = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0]
 
 
-def env(t, decay):
-    """指數衰減：decay 秒後剩下約 1/e"""
-    return np.exp(-t / decay)
+# ---- 基本聲音 ---------------------------------------------------------------------
 
-
-def filt(x, kind, freq, order=2):
-    if isinstance(freq, (list, tuple)):
-        sos = butter(order, [f / (RATE / 2) for f in freq], btype=kind, output="sos")
-    else:
-        sos = butter(order, freq / (RATE / 2), btype=kind, output="sos")
-    return sosfilt(sos, x)
-
-
-def sine_sweep(t, start, end, sweep):
-    """音高從 start 往 end 滑（sweep 秒內），回傳正弦波"""
-    freq = end + (start - end) * np.exp(-t / sweep)
-    phase = 2 * np.pi * np.cumsum(freq) / RATE
-    return np.sin(phase)
-
-
-def noise(n):
-    return rng.uniform(-1.0, 1.0, n)
-
-
-def fade_tail(x, ms=4):
-    """最後幾毫秒淡出，結尾才不會「喀」一聲"""
-    n = min(len(x), int(RATE * ms / 1000))
-    x[-n:] *= np.linspace(1, 0, n)
-    return x
-
-
-# ---- 聲音 -------------------------------------------------------------------
-
-def kick(length, start, end, sweep, decay, click=0.0):
+def kick(length, start, end, sweep, decay, click=0.0, drive=1.0):
     t = t_axis(length)
     x = sine_sweep(t, start, end, sweep) * env(t, decay)
-    if click > 0:   # 909 的起音：很短的一下雜訊
-        x += click * filt(filt(noise(len(t)), "highpass", 1500), "lowpass", 5000) * env(t, 0.003)
-    return x
+    if click > 0:   # 起音的「喀」：很短的一下雜訊
+        x += click * filt(filt(noise(len(t)), "highpass", 1500), "lowpass", 6000) * env(t, 0.003)
+    return saturate(x, drive) if drive > 1.0 else x
 
 
-def snare(length, tone, decay_tone, decay_noise, bright):
+def snare(length, tones, decay_tone, decay_noise, low, high, noise_level=0.9):
     t = t_axis(length)
-    body = (np.sin(2 * np.pi * tone * t) + 0.5 * np.sin(2 * np.pi * tone * 1.6 * t)) * env(t, decay_tone)
-    wires = filt(noise(len(t)), "bandpass", [1500, bright]) * env(t, decay_noise)
-    return 0.55 * body + 0.9 * wires
+    body = sum(np.sin(2 * np.pi * f * t) * (0.6 ** i) for i, f in enumerate(tones)) * env(t, decay_tone)
+    wires = filt(noise(len(t)), "bandpass", [low, high]) * env(t, decay_noise)
+    return 0.55 * body + noise_level * wires
 
 
-def hat(length, decay, cutoff):
+def metal(length, decay, cutoff, freqs=METAL):
+    """808 的金屬聲：六個不和諧的方波疊在一起，再用高通只留亮的部分"""
     t = t_axis(length)
-    # 808 的 hi-hat：六個不和諧的方波
-    freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0]
-    metal = sum(np.sign(np.sin(2 * np.pi * f * 2.0 * t)) for f in freqs) / len(freqs)
-    x = filt(metal + 0.35 * noise(len(t)), "highpass", cutoff, order=4)
+    x = sum(np.sign(np.sin(2 * np.pi * f * t)) for f in freqs) / len(freqs)
+    x = filt(filt(x, "bandpass", [cutoff * 0.6, min(cutoff * 2.2, 20000)]), "highpass", cutoff, order=4)
     return x * env(t, decay)
 
 
-def clap(length, tail, center):
+def clap(length, tail, center, gaps=(0.0, 0.011, 0.022, 0.031)):
+    """幾個人拍手不完全同時：幾次很短的雜訊爆發 + 一段尾巴（808 的鋸齒波包絡）"""
     t = t_axis(length)
-    n = noise(len(t))
     bursts = np.zeros(len(t))
-    for offset in (0.0, 0.011, 0.022, 0.031):   # 幾個人拍手，時間差一點點
+    for offset in gaps:
         bursts += env(np.clip(t - offset, 0, None), 0.006) * (t >= offset)
-    x = filt(n, "bandpass", [center * 0.7, center * 1.5]) * (bursts + 0.6 * env(np.clip(t - 0.031, 0, None), tail) * (t >= 0.031))
+    last = gaps[-1]
+    shape = bursts + 0.6 * env(np.clip(t - last, 0, None), tail) * (t >= last)
+    return filt(noise(len(t)), "bandpass", [center * 0.7, center * 1.5]) * shape
+
+
+def tone(length, freq, decay, bend=0.0, bend_time=0.02):
+    """音高一開始高一點、很快回到 freq 的正弦波（Tom、Conga）"""
+    t = t_axis(length)
+    return sine_sweep(t, freq * (1 + bend), freq, bend_time) * env(t, decay)
+
+
+def two_osc(length, f1, f2, decay, band, square=False):
+    """兩個振盪器 + 帶通（808 的 cowbell、rim shot）"""
+    t = t_axis(length)
+    wave = (lambda f: np.sign(np.sin(2 * np.pi * f * t))) if square else (lambda f: np.sin(2 * np.pi * f * t))
+    x = wave(f1) + wave(f2)
+    return filt(x, "bandpass", band) * env(t, decay)
+
+
+def shaker(length, attack, decay, cutoff):
+    """沙鈴：高通後的雜訊，起音稍微慢一點（808 maracas）"""
+    t = t_axis(length)
+    rise = np.clip(t / attack, 0, 1)
+    return filt(noise(len(t)), "highpass", cutoff, order=4) * rise * env(t, decay)
+
+
+def crash(length, decay, cutoff):
+    t = t_axis(length)
+    x = metal(length, decay, cutoff) + 0.5 * filt(noise(len(t)), "highpass", cutoff * 0.8) * env(t, decay * 0.8)
     return x
 
 
-def tom(length, start, end, decay):
-    t = t_axis(length)
-    return sine_sweep(t, start, end, 0.05) * env(t, decay)
+# ---- 鼓組 -------------------------------------------------------------------------
+
+def tr808():
+    """TR-808（1980）：頻率照 Service Notes"""
+    return [
+        ("kick", "Kick", kick(1.2, 56 * 1.6, 56, 0.035, 0.42)),
+        ("snare", "Snare", snare(0.4, [238, 476], 0.07, 0.13, 1800, 9000)),
+        ("rim", "Rim Shot", filt(two_osc(0.08, 455, 1667, 0.012, [400, 3000]), "highpass", 450)),
+        ("clap", "Clap", clap(0.5, 0.13, 1100)),
+        ("closed_hat", "Hi-Hat", metal(0.15, 0.028, 7000)),
+        ("open_hat", "Open Hat", metal(0.8, 0.22, 7000)),
+        ("crash", "Cymbal", crash(2.0, 0.6, 5500)),
+        ("low_tom", "Low Tom", tone(0.8, 90, 0.26, bend=0.25)),
+        ("tom", "Mid Tom", tone(0.7, 135, 0.22, bend=0.25)),
+        ("high_tom", "High Tom", tone(0.6, 185, 0.18, bend=0.25)),
+        ("cowbell", "Cowbell", two_osc(0.5, 540, 800, 0.11, [500, 1100], square=True)),
+        ("high_conga", "Hi Conga", tone(0.35, 400, 0.08, bend=0.1)),
+        ("low_conga", "Low Conga", tone(0.45, 185, 0.12, bend=0.1)),
+        ("shaker", "Maracas", shaker(0.12, 0.008, 0.02, 6000)),
+        ("clave", "Claves", tone(0.12, 2500, 0.02)),
+    ]
 
 
-def lofi(x, bits=8, rate=11025):
-    """降低取樣精度與取樣率、加一點飽和、再低通：像舊錄音帶"""
-    step = RATE // rate
-    held = np.repeat(x[::step], step)[: len(x)]
-    levels = 2 ** (bits - 1)
-    crushed = np.round(held * levels) / levels
-    warm = np.tanh(crushed * 1.6) / np.tanh(1.6)
-    return filt(warm, "lowpass", 5000)
+def tr909():
+    """TR-909（1983）：大鼓、小鼓、Tom 類比；hi-hat、銅鈸是 6-bit 取樣"""
+    six_bit = lambda x: crush(x / np.max(np.abs(x)), 6, RATE)
+    return [
+        ("kick", "Kick", kick(0.6, 230, 52, 0.018, 0.2, click=0.35, drive=1.6)),
+        ("snare", "Snare", snare(0.3, [180, 330], 0.05, 0.11, 2500, 13000, noise_level=1.1)),
+        ("rim", "Rim Shot", filt(two_osc(0.06, 500, 1800, 0.008, [500, 5000]), "highpass", 500)),
+        ("clap", "Clap", clap(0.4, 0.09, 1400, gaps=(0.0, 0.009, 0.019, 0.027))),
+        ("closed_hat", "Hi-Hat", six_bit(metal(0.12, 0.022, 8500))),
+        ("open_hat", "Open Hat", six_bit(metal(0.7, 0.2, 8500))),
+        ("crash", "Crash", six_bit(crash(1.8, 0.55, 6000))),
+        ("ride", "Ride", six_bit(metal(1.5, 0.5, 4500, freqs=[310.0, 456.0, 587.0, 761.0, 873.0, 1021.0]))),
+        ("low_tom", "Low Tom", tone(0.6, 100, 0.2, bend=0.6, bend_time=0.04)),
+        ("tom", "Mid Tom", tone(0.5, 150, 0.17, bend=0.6, bend_time=0.04)),
+        ("high_tom", "High Tom", tone(0.45, 200, 0.14, bend=0.6, bend_time=0.04)),
+    ]
 
 
-def write(kit, name, x, gain=0.9):
-    x = np.asarray(x, dtype=np.float64)
-    x = fade_tail(x / max(1e-9, np.max(np.abs(x))) * gain)
-    folder = ROOT / kit
-    folder.mkdir(parents=True, exist_ok=True)
-    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
-    import wave
 
-    with wave.open(str(folder / f"{name}.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(RATE)
-        w.writeframes(pcm.tobytes())
+
+
+
+
+
 
 
 # 每種聲音的音量（最大值）：大鼓最大聲，hi-hat 小聲一點，疊在一起才平衡
-LEVEL = {"kick": 0.92, "tom": 0.8, "snare": 0.75, "clap": 0.7, "closed_hat": 0.5, "open_hat": 0.5}
+LEVEL = {"kick": 0.92, "snare": 0.75, "rim": 0.6, "clap": 0.7, "closed_hat": 0.45, "open_hat": 0.45,
+         "crash": 0.5, "ride": 0.45, "low_tom": 0.8, "tom": 0.8, "high_tom": 0.78, "cowbell": 0.55,
+         "high_conga": 0.65, "low_conga": 0.7, "shaker": 0.4, "clave": 0.5}
+
+
+# 鼓組的介紹（顯示在鼓組選單）。source / license 寫進 kit.json，README 也有
+INFO = {
+    "808": dict(name="TR-808", maker="Roland", year=1980,
+                about="Booming analog kick, snappy snare and the famous cowbell. Hip-hop and electro.",
+                about_zh="低沉的類比大鼓、清脆小鼓和招牌 cowbell。嘻哈、Electro。",
+                make=tr808),
+    "909": dict(name="TR-909", maker="Roland", year=1983,
+                about="Punchy analog kick with sampled 6-bit cymbals. The sound of house and techno.",
+                about_zh="有力的類比大鼓，加上 6-bit 取樣的銅鈸。House 和 Techno 的聲音。",
+                make=tr909),
+}
+
+
+def write_kit(kit_id, info, sounds, source, license_name):
+    folder = KITS / kit_id
+    entries = []
+    for role, name, x in sounds:
+        write(folder / f"{role}.wav", x, LEVEL[role])
+        entries.append({"role": role, "file": f"{role}.wav", "name": name})
+    manifest = {k: info[k] for k in ("name", "maker", "year", "about", "about_zh")}
+    manifest.update(source=source, license=license_name, sounds=entries)
+    (folder / "kit.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
-    # 808：低沉、長
-    k808 = {
-        "kick": kick(0.9, 120, 48, 0.04, 0.35),
-        "snare": snare(0.35, 185, 0.06, 0.12, 7000),
-        "closed_hat": hat(0.12, 0.025, 7000),
-        "open_hat": hat(0.6, 0.18, 7000),
-        "clap": clap(0.45, 0.12, 1100),
-        "tom": tom(0.6, 170, 110, 0.22),
-    }
-    # 909：短、亮、有起音
-    k909 = {
-        "kick": kick(0.5, 220, 55, 0.02, 0.16, click=0.25),
-        "snare": snare(0.25, 220, 0.04, 0.09, 11000),
-        "closed_hat": hat(0.08, 0.018, 9000),
-        "open_hat": hat(0.45, 0.13, 9000),
-        "clap": clap(0.35, 0.08, 1400),
-        "tom": tom(0.4, 240, 160, 0.14),
-    }
-    for name, x in k808.items():
-        write("808", name, x, LEVEL[name])
-    for name, x in k909.items():
-        write("909", name, x, LEVEL[name])
-    for name, x in k808.items():   # Lo-fi：808 的聲音處理過
-        write("lofi", name, lofi(x / np.max(np.abs(x))), LEVEL[name])
-    print("wrote", sorted(str(p.relative_to(ROOT.parent)) for p in ROOT.rglob("*.wav")))
+    for kit_id, info in INFO.items():
+        write_kit(kit_id, info, info["make"](), "tools/make_kits.py (synthesized)", "Original work (no samples)")
+        print("wrote", kit_id)
 
 
 if __name__ == "__main__":

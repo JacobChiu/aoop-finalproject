@@ -8,3 +8,7 @@ CMakeUserPresets.json
 # IDE
 .vscode/
 .idea/
+
+# 產生音檔時的暫存（下載的原始錄音、Python 快取）
+tools/.cache/
+__pycache__/
