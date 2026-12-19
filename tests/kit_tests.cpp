@@ -37,42 +37,91 @@ void testRoles() {
     using kit::Role;
     CHECK(kit::roleOf("Kick") == Role::Kick);
     CHECK(kit::roleOf("BD 2") == Role::Kick);
+    CHECK(kit::roleOf("Bdrum loop") == Role::Unknown);   // 縮寫要是獨立的字才算
     CHECK(kit::roleOf("SNARE") == Role::Snare);
     CHECK(kit::roleOf("Hi-Hat") == Role::ClosedHat);
     CHECK(kit::roleOf("Open Hat") == Role::OpenHat);   // "open" 要先判斷，不然會被當成 closed
     CHECK(kit::roleOf("Clap") == Role::Clap);
-    CHECK(kit::roleOf("Low Tom") == Role::Tom);
+    CHECK(kit::roleOf("Low Tom") == Role::LowTom);
+    CHECK(kit::roleOf("Floor tom") == Role::LowTom);
+    CHECK(kit::roleOf("Tom") == Role::Tom);
+    CHECK(kit::roleOf("Hi Tom") == Role::HighTom);
+    CHECK(kit::roleOf("Sidestick") == Role::Rim);
+    CHECK(kit::roleOf("Ride Cymbal") == Role::Ride);   // ride 要在 cymbal 之前判斷
+    CHECK(kit::roleOf("Cymbal") == Role::Crash);
+    CHECK(kit::roleOf("Bongo Lo") == Role::LowConga);
+    CHECK(kit::roleOf("Conga") == Role::HighConga);
+    CHECK(kit::roleOf("Maracas") == Role::Shaker);
+    CHECK(kit::roleOf("Guiro") == Role::Clave);
     CHECK(kit::roleOf("我的聲音") == Role::Unknown);
+
+    // 角色 ↔ kit.json 的字，16 種都要能來回轉
+    for (int i = 0; i < kit::kRoleCount; ++i) {
+        const Role role = static_cast<Role>(i);
+        CHECK(kit::roleFromId(kit::roleId(role)) == role);
+    }
+    CHECK(kit::roleFromId("hihat") == Role::ClosedHat);
+    CHECK(kit::roleFromId("cowbell2") == Role::Unknown);
 }
 
-void testEveryKitHasItsSounds() {
-    for (const kit::KitInfo& info : kit::builtInKits()) {
-        const std::string id = info.id;
-        CHECK(!kit::sampleFor(kSamples, id, kit::Role::Kick).empty());
-        CHECK(!kit::sampleFor(kSamples, id, kit::Role::Snare).empty());
-        CHECK(!kit::sampleFor(kSamples, id, kit::Role::ClosedHat).empty());
-        CHECK(!kit::sampleFor(kSamples, id, kit::Role::Clap).empty());
-        if (id != "default") {   // 預設鼓組沒有 open hat 和 tom
-            CHECK(!kit::sampleFor(kSamples, id, kit::Role::OpenHat).empty());
-            CHECK(!kit::sampleFor(kSamples, id, kit::Role::Tom).empty());
+void testCatalog() {
+    const std::vector<kit::KitInfo> kits = kit::loadCatalog(kSamples);
+    CHECK(kits.size() >= 4);
+    CHECK(kits.front().id == "default");   // 預設鼓組排第一
+    for (std::size_t i = 2; i < kits.size(); ++i) {   // 其他照年份，沒有年份的放最後
+        const int a = kits[i - 1].year == 0 ? 99999 : kits[i - 1].year;
+        const int b = kits[i].year == 0 ? 99999 : kits[i].year;
+        CHECK(a <= b);
+    }
+    for (const kit::KitInfo& info : kits) {
+        CHECK(!info.name.empty());
+        CHECK(info.find(kit::Role::Kick) != nullptr);   // 每套至少有大鼓和小鼓
+        CHECK(info.find(kit::Role::Snare) != nullptr);
+        for (const kit::Sound& sound : info.sounds) {   // kit.json 寫到的每個音檔都真的讀得到
             InstrumentTrack t("T");
-            CHECK(t.loadWavFile(kit::sampleFor(kSamples, id, kit::Role::Tom)));   // 真的是讀得到的音檔
+            CHECK(t.loadWavFile(kit::sampleFor(kSamples, info.id, sound.role)));
         }
     }
+    const kit::KitInfo* tr808 = kit::findKit(kSamples, "808");
+    CHECK(tr808 != nullptr && tr808->year == 1980 && tr808->sounds.size() == 15);
+    CHECK(kit::sampleFor(kSamples, "default", kit::Role::ClosedHat) == kSamples + "/hihat.wav");
     CHECK(kit::sampleFor(kSamples, "default", kit::Role::OpenHat).empty());
     CHECK(kit::sampleFor(kSamples, "808", kit::Role::Unknown).empty());
     CHECK(kit::sampleFor(kSamples, "no-such-kit", kit::Role::Kick).empty());
+    CHECK(kit::loadCatalog(kSamples + "/no-such-folder").empty());
+}
+
+void testRoleFromSample() {
+    Project  project(kSamples);
+    Pattern& p = project.getPattern(0);
+    // 內建音檔：看檔案決定角色，改了名字也認得
+    p.getTrack(0).setTrackName("Boom");
+    CHECK(kit::roleOfTrack(p.getTrack(0), kSamples) == kit::Role::Kick);
+    CHECK(kit::roleOfTrack(p.getTrack(2), kSamples) == kit::Role::ClosedHat);   // 預設鼓組的 hihat.wav
+    // 自己的音檔：不管叫什麼名字都不是鼓組的聲音
+    InstrumentTrack& mine = p.addTrack("Kick 2");
+    CHECK(mine.loadWavFile(kSamples + "/bass.wav"));
+    CHECK(kit::roleOfTrack(mine, kSamples) == kit::Role::Unknown);
+    // 還沒有音檔：看名字
+    InstrumentTrack& empty = p.addTrack("Open Hat");
+    CHECK(kit::roleOfTrack(empty, kSamples) == kit::Role::OpenHat);
+    // 旋律音軌永遠不是鼓
+    InstrumentTrack& melody = p.addTrack("Kick melody");
+    melody.setKind(TrackKind::Melody);
+    CHECK(kit::roleOfTrack(melody, kSamples) == kit::Role::Unknown);
 }
 
 void testApply() {
     Project project(kSamples);
     project.addPattern("B");
-    InstrumentTrack& mine = project.getPattern(0).addTrack("我的聲音");
+    InstrumentTrack& mine = project.getPattern(0).addTrack("Kick 2");   // 名字像大鼓，但是自己的音檔
     CHECK(mine.loadWavFile(kSamples + "/bass.wav"));
+    project.getPattern(1).getTrack(0).setTrackName("Boom");   // 改過名字的大鼓
     const int changed = kit::apply(project, "909");
     CHECK(changed == 8);   // 兩個 Pattern × Kick / Snare / Hi-Hat / Clap
     CHECK(project.getPattern(1).getTrack(0).getWavFilePath() == kSamples + "/kits/909/kick.wav");
-    CHECK(project.getPattern(0).getTrack(4).getWavFilePath() == kSamples + "/bass.wav");   // 認不出來：不動
+    CHECK(project.getPattern(1).getTrack(0).getTrackName() == "Boom");   // 只換聲音，不改名字
+    CHECK(project.getPattern(0).getTrack(4).getWavFilePath() == kSamples + "/bass.wav");   // 自己的音檔不動
     CHECK(kit::apply(project, "909") == 0);   // 已經是這套：不用重新讀
     CHECK(kit::apply(project, "default") == 8);
     CHECK(project.getPattern(0).getTrack(2).getWavFilePath() == kSamples + "/hihat.wav");
@@ -81,10 +130,15 @@ void testApply() {
 void testAddMissingAndChoke() {
     Project  project(kSamples);
     Pattern& p = project.getPattern(0);
-    CHECK(kit::addMissing(p, kSamples, "808") == 2);   // Open Hat、Tom
-    CHECK(p.getTrackCount() == 6);
-    CHECK(p.getTrack(4).getTrackName() == "Open Hat" && p.getTrack(5).getTrackName() == "Tom");
-    CHECK(p.getTrack(2).getChokeGroup() == 1 && p.getTrack(4).getChokeGroup() == 1);   // closed / open hat 自動互切
+    const int expected = static_cast<int>(kit::findKit(kSamples, "808")->sounds.size()) - 4;
+    CHECK(kit::addMissing(p, kSamples, "808") == expected);   // 預設四軌以外的全部
+    CHECK(p.getTrackCount() == 4 + expected);
+    int open = -1;
+    for (int i = 0; i < p.getTrackCount(); ++i) {
+        if (kit::roleOfTrack(p.getTrack(i), kSamples) == kit::Role::OpenHat) open = i;
+    }
+    CHECK(open >= 4);
+    CHECK(p.getTrack(2).getChokeGroup() == 1 && p.getTrack(open).getChokeGroup() == 1);   // closed / open hat 自動互切
     CHECK(p.getTrack(0).getChokeGroup() == 0);
     CHECK(kit::addMissing(p, kSamples, "808") == 0);   // 已經都有了
     CHECK(kit::addMissing(p, kSamples, "default") == 0);
@@ -94,8 +148,8 @@ void testAddMissingAndChoke() {
     JsonExporter().write(project, file);
     CHECK(file.str().find("kits/808/open_hat.wav") != std::string::npos);
     const Project loaded = JsonExporter().read(file, kSamples);
-    CHECK(loaded.getPattern(0).getTrack(4).getWavFilePath() == kSamples + "/kits/808/open_hat.wav");
-    CHECK(loaded.getPattern(0).getTrack(4).getChokeGroup() == 1);
+    CHECK(loaded.getPattern(0).getTrack(open).getWavFilePath() == kSamples + "/kits/808/open_hat.wav");
+    CHECK(loaded.getPattern(0).getTrack(open).getChokeGroup() == 1);
 }
 
 }  // namespace
@@ -103,7 +157,8 @@ void testAddMissingAndChoke() {
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"Kit roles from track names", testRoles},
-        {"Every kit has its sounds", testEveryKitHasItsSounds},
+        {"Kit catalog from kit.json", testCatalog},
+        {"Role from the loaded sample", testRoleFromSample},
         {"Apply a kit to the project", testApply},
         {"Add missing sounds, hats choke", testAddMissingAndChoke},
     };

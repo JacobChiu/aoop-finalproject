@@ -132,11 +132,11 @@ void MainScreen::drawKitMenu(Project& project, const PlaybackEngine& engine) {
         ImGui::Separator();
     }
     ImGui::TextColored(theme::kMutedText, "%s", tr("Use for the whole project:"));
-    for (const kit::KitInfo& info : kit::builtInKits()) {
-        const char* label = std::string(info.id) == "default" ? tr("Default") : info.name;
+    for (const kit::KitInfo& info : kit::builtInKits(project.getSamplesDir())) {
+        const char* label = info.id == "default" ? tr("Default") : info.name.c_str();
         if (ImGui::MenuItem(label, nullptr, false, !playing)) {
             const int changed = kit::apply(project, info.id);
-            if (std::string(info.id) != "default") {
+            if (info.id != "default") {
                 lastKit = info.id;
             }
             char text[160];

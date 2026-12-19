@@ -1,0 +1,17 @@
+{
+  "name": "Lo-fi",
+  "maker": "Synthesized, processed",
+  "year": 2016,
+  "about": "The 808 sounds, bit-crushed and muffled like an old cassette.",
+  "about_zh": "808 的聲音降低精度、悶悶的，像舊卡帶。",
+  "source": "tools/make_kits.py (synthesized)",
+  "license": "Original work (no samples)",
+  "sounds": [
+    { "role": "kick", "file": "kick.wav", "name": "Kick" },
+    { "role": "snare", "file": "snare.wav", "name": "Snare" },
+    { "role": "closed_hat", "file": "closed_hat.wav", "name": "Hi-Hat" },
+    { "role": "open_hat", "file": "open_hat.wav", "name": "Open Hat" },
+    { "role": "clap", "file": "clap.wav", "name": "Clap" },
+    { "role": "tom", "file": "tom.wav", "name": "Tom" }
+  ]
+}

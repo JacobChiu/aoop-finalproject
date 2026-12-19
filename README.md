@@ -92,7 +92,7 @@ src/core/
 ├─ Metronome.h/.cpp        [B] 節拍器：每拍一聲，第 1 拍重音
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
-├─ Kit.h/.cpp              [B] 內建鼓組：依音軌名稱換聲音、補上鼓組其他聲音
+├─ Kit.h/.cpp              [B] 內建鼓組：讀每套鼓組的 kit.json、16 種角色、依音檔認出音軌的角色
 ├─ Templates.h/.cpp        [B] 風格範本：House / Boom bap / Trap / Reggaeton
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 └─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
@@ -257,7 +257,10 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
 - **Tune / Decay / Pan**：`InstrumentTrack` 多四個欄位（含 choke group）。Decay 的淡出曲線寫成一個函式 `InstrumentTrack::decayEnvelope()`：現場播放每一幀用它調音量，WAV 匯出也用它算每個取樣點，所以兩邊聽起來一樣。
 - **Ratchet**：`Step` 多一個 `ratchet`（1~4）。播放引擎每一幀算出「這一格走到哪裡（0~1）」，呼叫 `Pattern::playRatchetHits(step, 從, 到)` 補上 1/n、2/n… 位置的連打；一次跳過整格也不會漏。
 - **Choke**：規則只寫在 `Pattern::chokeTargets()`，播放、打擊墊、WAV 匯出都用它。
-- **內建鼓組**：`tools/make_kits.py` 用數學合成（808 的 hi-hat 是六個不和諧的方波疊在一起、大鼓是音高往下掉的正弦波…），所以沒有版權問題、可以重新產生。`kit::apply()` 依音軌名稱（Kick、Snare、Hi-Hat、Open Hat、Clap、Tom）換聲音。
+- **內建鼓組**：每套鼓組是 `assets/samples/kits/<id>/` 一個資料夾，裡面一個 `kit.json`（名稱、廠牌、年份、介紹、來源、授權、有哪些聲音）和幾個 .wav。程式啟動時讀所有 `kit.json`（`kit::loadCatalog()`），所以加一套鼓組只要放一個資料夾，不用改程式。
+  - 聲音的「角色」有 16 種：Kick、Snare、Rim、Clap、Hi-Hat、Open Hat、Crash、Ride、Low / Mid / High Tom、Cowbell、Hi / Low Conga、Shaker、Clave。換鼓組就是同一個角色換成新鼓組的聲音。
+  - 一條音軌是什麼角色，**看它載入的音檔**（`kit::roleOfTrack()`）：是內建鼓組的音檔就查 `kit.json`，所以音軌改了名字也認得；使用者自己匯入的音檔不屬於任何角色，換鼓組時不會被動到；還沒有音檔的音軌才看名字猜。原本只看名字，在叫「Kick」的音軌上匯入自己的音檔，換鼓組時會被蓋掉。
+  - 808 / 909 用 `tools/make_kits.py` 合成（頻率見下表），沒有版權問題、可以重新產生。
 
 ### 聲音的參數怎麼來的（查資料，不是隨便選）
 

@@ -1,0 +1,15 @@
+{
+  "name": "Default",
+  "maker": "",
+  "year": 0,
+  "about": "The four sounds every new pattern starts with.",
+  "about_zh": "每個新 Pattern 一開始的四個聲音。",
+  "source": "assets/samples (original project sounds)",
+  "license": "Original work",
+  "sounds": [
+    { "role": "kick", "file": "../../kick.wav", "name": "Kick" },
+    { "role": "snare", "file": "../../snare.wav", "name": "Snare" },
+    { "role": "closed_hat", "file": "../../hihat.wav", "name": "Hi-Hat" },
+    { "role": "clap", "file": "../../clap.wav", "name": "Clap" }
+  ]
+}
