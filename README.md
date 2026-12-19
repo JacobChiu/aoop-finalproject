@@ -62,7 +62,7 @@ src/core/
 ├─ Arrangement.h/.cpp      [A] 歌曲排序：第幾小節播哪個 Pattern（Song 模式用）
 ├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
-└─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部」兩種模式
+└─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
 src/main.cpp               [B] 程式進入點：建立 App 並執行
 src/app/
 └─ App.h/.cpp              [B] SFML 視窗 + 主迴圈：事件（空白鍵播放）、呼叫播放引擎、畫畫面
@@ -99,13 +99,13 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 | ✅ 單一 Pattern 編輯畫面（`src/gui/PatternEditorPanel`，見下方「Pattern 編輯畫面」） | ✅ 主視窗 `main.cpp`、頂部控制列、所有 Pattern 模式 |
 | ✅ 匯入 .wav（Windows 檔案總管，`src/platform/WavPicker`） | ✅ `Exporter` / `JsonExporter` 存檔讀檔 |
 | ✅ 旋律音軌 + piano roll（擴充 `InstrumentTrack`，見下方「旋律音軌與 piano roll」） | |
-| ✅ 歌曲排序資料 `Arrangement` + 編曲列 `ArrangementPanel` | Song 模式：接進 Project、播放引擎、頂部列、存檔（見下方「歌曲排序」） |
+| ✅ 歌曲排序資料 `Arrangement` + 編曲列 `ArrangementPanel` | ✅ Song 模式：接進 Project、播放引擎、頂部列、主畫面、存檔（見下方「歌曲排序」） |
 
 ## 主程式畫面（DrumMachine）
 
 ```
 ┌ File ────────────────────────────────────────────────────────────────────────────────────────┐
-├ [Play]  BPM [==|====] 120   (•) Loop pattern ( ) Play all   ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯  Pattern 1  1/16 ┤
+├ [Play]  BPM [==|====] 120   (•) Loop pattern ( ) Play all ( ) Song   ▮▯▯▯ ▯▯▯▯ ▯▯▯▯ ▯▯▯▯  Bar 1/5  Pattern 1  1/16 ┤
 ├ Patterns ────────────────┬ Pattern editor ──────────────────────────────────────────────────────┤
 │ [New] [Copy] [Delete]    │ Pattern 1                                                             │
 │ [Move up] [Move down]    │          1   2   3   4    5   6   7   8    9 ...                     │
@@ -128,6 +128,7 @@ assets/samples/            預設音色 kick / snare / hihat / clap；旋律音�
 | **BPM** 滑桿 | 拖曳改速度 40~300；**Ctrl + 點一下**可以直接輸入數字 |
 | **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
 | **Play all** | 從列表第一個 Pattern 開始依序播放，播完回到第一個（列表順序 = 播放順序） |
+| **Song** | 照編曲列（歌曲）一小節一小節播，播完回到第一小節；歌曲還沒有小節時是灰色的。播放中右上角多顯示「Bar 2/5」 |
 | 右上 16 個小燈 | 正在播第幾格；旁邊顯示正在播的 Pattern 名稱 |
 | **New** | 新增一個預設鼓組（Kick / Snare / Hi-Hat / Clap）的 Pattern |
 | **Copy** | 複製選取的 Pattern（格子、音色、音量都一樣），放在它下面 |
@@ -203,7 +204,7 @@ Range [C2 - B3]   Sample pitch [C3]   [Clear notes]
 - 內建音色：**Bass**（取樣 C3，範圍 C2~B3）、**Guitar**（取樣 C4，範圍 C3~B4）。
 - **自己的旋律音色**：錄 / 找一個「只有一個音」的 .wav（例如吉他彈一個 C4，2~3 秒），用「+ Add melody track → From a single-note .wav...」匯入，再到 piano roll 設定 Sample pitch。
 - 原理：其他音高用變調播放（`sf::Sound::setPitch`，升一個半音 = 速度 × 2^(1/12)）做出來，所以離取樣音高越遠，音色變化越大、聲音也越短。兩個八度內效果都還可以。
-- 已知限制：播放中切換到別的 Pattern 時，正在響的長音會自然響完（最多約 3 秒），不會馬上停。
+- 播放中換到別的 Pattern（任何模式）時，舊 Pattern 的旋律長音會立刻停；鼓的尾音（例如銅鈸）讓它自然響完。
 
 ## 歌曲排序（Song，組員 A 資料與畫面 / 組員 B 接上播放）
 
@@ -226,45 +227,14 @@ Song  [Pattern 1][Pattern 1][Pattern 2][Pattern 1][Fill]          [+ Add bar] [C
 - 播放中鎖定編輯（防呆）；播到看不到的小節時會自動捲過去。
 - 刪除一個 Pattern 時，歌曲裡用到它的小節會一起刪掉；移動、複製 Pattern 時歌曲會自動對應。
 
-### 給組員 B：接上 Song 模式
+### Song 模式怎麼運作（組員 B 接上的部分）
 
-`Arrangement`（資料）和 `ArrangementPanel`（畫面）已經完成並測試過，需要接的地方如下，都是幾行的改動：
-
-**1. Project 擁有一份歌曲，並在 Pattern 變動時同步（各 1 行）**
-
-```cpp
-// Project.h
-#include "core/Arrangement.h"
-Arrangement&       getSong();
-const Arrangement& getSong() const;
-private: Arrangement song;
-
-// Project.cpp
-removePattern(index)    : patterns.erase(...) 之後  song.onPatternRemoved(index);
-movePattern(from, to)   : std::rotate(...) 之後     song.onPatternMoved(from, to);
-duplicatePattern(index) : patterns.insert(...) 之後 song.onPatternInserted(index + 1);
-// addPattern 加在最後，不影響編號，不用呼叫
-```
-
-**2. PlaybackEngine 加一個 `Mode::Song`**
-
-- `play()`：Song 模式且歌曲不是空的 → `songBar = 0; playingPattern = song.getPatternAt(0);`（歌曲是空的就照 LoopPattern 播，或不讓按）
-- 每播完 16 格：`songBar = (songBar + 1) % song.getBarCount(); playingPattern = song.getPatternAt(songBar);`
-  換之前對前一個 Pattern 呼叫 `stopAll()`，旋律長音才會立刻停。
-- 新增 `int getPlayingBar() const;`：Song 模式播放中回傳 `songBar`，否則回傳 -1。
-
-**3. TopBar**：模式選項加一個 `Song`。
-
-**4. MainScreen**：編曲列放在編輯區上方，編輯區往下移 `ArrangementPanel::kPreferredHeight`：
-
-```cpp
-ArrangementPanel songPanel;   // MainScreen 的成員
-songPanel.draw(ImVec2(side, top + bar), ImVec2(displaySize.x - side, ArrangementPanel::kPreferredHeight),
-               project.getSong(), project, engine.getPlayingBar(), engine.isPlaying());
-// patternEditor 的位置改成 top + bar + kPreferredHeight，高度扣掉 kPreferredHeight
-```
-
-**5. JsonExporter**：存 `"song": [0, 0, 1, 0, 2]`（Pattern 的 index）；讀檔時沒有這個欄位 = 空的歌，index 超出範圍就丟 `ProjectFileError`。
+- **Project** 擁有一份歌曲：`project.getSong()`。刪除 / 移動 / 複製 Pattern 時，`Project` 會自動呼叫 `onPatternRemoved / onPatternMoved / onPatternInserted`，歌曲裡的小節永遠指向同一個 Pattern。
+- **PlaybackEngine** 的 `Mode::Song`：從第 1 小節開始，每播完 16 格換下一小節，播完最後一小節回到第 1 小節。`getPlayingBar()` 回傳正在播的小節（不是 Song 模式或沒在播放時是 -1）。
+  - 歌曲是空的時候跟 Loop pattern 一樣；播放中有小節或 Pattern 被刪掉，下一格就自動調整，不會出錯。
+- **TopBar**：多一個 `Song` 選項，歌曲沒有小節時是灰色的；歌曲被清空時自動改回 Loop pattern。
+- **MainScreen**：編曲列放在編輯區上方，高度用 `ArrangementPanel::preferredHeight()`（依字型計算；原本固定 78 px 會把小節切掉），播放中鎖定編輯。
+- **JsonExporter**：存成 `"song": [0, 0, 1, 0, 2]`（Pattern 的 index），舊檔案沒有這個欄位就是空的歌。
 
 `Arrangement` 介面：`getBarCount()`、`getPatternAt(bar)`、`getBars()`、`appendBar(p)`、`insertBar(bar, p)`、`setBar(bar, p)`、`removeBar(bar)`、`moveBar(from, to)`、`clear()`、`isEmpty()`、`isFull()`，以及上面三個 `onPattern...()`。
 
@@ -518,6 +488,7 @@ Project loaded = json.loadFromFile("D:/beats/my beat.json", project.getSamplesDi
 | `sampleFile` | 自己匯入的音色，記完整路徑；沒有音色的音軌兩個都不寫 |
 | `steps` | 16 個字，`x` = 打開、`.` = 關閉，用文字編輯器打開也看得懂 |
 | `velocity` | 每一格的力度 0~127 |
+| `song` | 歌曲：每一小節播第幾個 Pattern（從 0 開始的 index）；沒有這個欄位 = 空的歌 |
 | `kind` | 只有旋律音軌才寫 `"melody"`；沒有這個欄位 = 鼓音軌（舊的存檔照樣能開） |
 | `octave` / `rootNote` | 旋律音軌的範圍（C{octave} 起兩個八度）和取樣音高（MIDI 編號） |
 | `notes` | 旋律音符：`step` 第幾格 0~15、`row` 第幾個半音 0~23、`length` 幾格、`velocity` 力度 |
