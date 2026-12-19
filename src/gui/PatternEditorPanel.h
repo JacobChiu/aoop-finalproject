@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Instruments.h"
 #include "core/Pattern.h"
 
 #include <imgui.h>
@@ -51,7 +52,7 @@ private:
     void addTrackFromFile(Pattern& pattern, const std::string& path, bool melody);
     void drawMelodyStrip(const Pattern& pattern, InstrumentTrack& track, int index, int highlightStep);
     void drawAddMelodyMenu(Pattern& pattern);
-    void addMelodyPreset(Pattern& pattern, const char* name, const char* file, int rootNote, int octave);
+    void addMelodyPreset(Pattern& pattern, const instruments::Instrument& item);
     void openPianoRoll(const Pattern& pattern, int index);
     void drawPianoRoll(Pattern& pattern, int highlightStep);
     void drawPianoRollGrid(InstrumentTrack& track, int highlightStep);

@@ -1,0 +1,30 @@
+{
+  "instruments": [
+    {
+      "id": "bass",
+      "name": "Bass",
+      "category": "bass",
+      "file": "../bass.wav",
+      "root": 48,
+      "octave": 2,
+      "gm_program": 33,
+      "about": "Round electric bass.",
+      "about_zh": "圓潤的電貝斯。",
+      "source": "assets/samples (original project sounds)",
+      "license": "Original work"
+    },
+    {
+      "id": "guitar",
+      "name": "Guitar",
+      "category": "lead",
+      "file": "../guitar.wav",
+      "root": 60,
+      "octave": 3,
+      "gm_program": 25,
+      "about": "Plucked acoustic guitar.",
+      "about_zh": "撥弦的木吉他。",
+      "source": "assets/samples (original project sounds)",
+      "license": "Original work"
+    }
+  ]
+}

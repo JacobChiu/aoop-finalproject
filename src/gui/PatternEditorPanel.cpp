@@ -1,6 +1,7 @@
 #include "gui/PatternEditorPanel.h"
 
 #include "core/Euclidean.h"
+#include "core/Instruments.h"
 #include "core/Lang.h"
 
 #include "gui/Theme.h"
@@ -695,16 +696,37 @@ void PatternEditorPanel::drawMelodyStrip(const Pattern& pattern, InstrumentTrack
     }
 }
 
+// 組員 B：內建樂器改成讀 instruments.json，依分類放進子選單（Bass / Keys / Mallets / Synth / Lead）
 void PatternEditorPanel::drawAddMelodyMenu(Pattern& pattern) {
     if (!ImGui::BeginPopup(kAddMelodyMenu)) {
         return;
     }
     ImGui::TextColored(theme::kMutedText, "%s", tr("Built-in sounds"));
-    if (ImGui::Selectable(tr("Bass     (C2 - B3)"))) {
-        addMelodyPreset(pattern, "Bass", "bass.wav", 48, 2);
-    }
-    if (ImGui::Selectable(tr("Guitar   (C3 - B4)"))) {
-        addMelodyPreset(pattern, "Guitar", "guitar.wav", 60, 3);
+    const std::string                             samples = platform::samplesDirectory();
+    const std::vector<instruments::Instrument>& list    = instruments::builtIn(samples);
+    for (int c = 0; c < instruments::kCategoryCount; ++c) {
+        const auto category = static_cast<instruments::Category>(c);
+        int        count    = 0;
+        for (const instruments::Instrument& item : list) {
+            count += item.category == category ? 1 : 0;
+        }
+        if (count == 0 || !ImGui::BeginMenu(tr(instruments::categoryName(category)))) {
+            continue;
+        }
+        for (const instruments::Instrument& item : list) {
+            if (item.category != category) {
+                continue;
+            }
+            // 右邊淡淡地寫 piano roll 一開始的範圍，例如 "C2 - B3"
+            const int         low   = (item.octave + 1) * 12;
+            const std::string range = InstrumentTrack::noteName(low) + " - " +
+                                      InstrumentTrack::noteName(low + InstrumentTrack::kNoteRows - 1);
+            if (ImGui::MenuItem(item.name.c_str(), range.c_str())) {
+                addMelodyPreset(pattern, item);
+            }
+            ImGui::SetItemTooltip("%s", item.description());
+        }
+        ImGui::EndMenu();
     }
     ImGui::Separator();
     if (ImGui::Selectable(tr("From a single-note .wav..."))) {
@@ -718,20 +740,16 @@ void PatternEditorPanel::drawAddMelodyMenu(Pattern& pattern) {
     ImGui::EndPopup();
 }
 
-// 內建音色：rootNote = 取樣錄的是哪個音；octave = piano roll 從哪個 C 開始
-void PatternEditorPanel::addMelodyPreset(Pattern& pattern, const char* name, const char* file, int rootNote,
-                                         int octave) {
-    InstrumentTrack& track = pattern.addTrack(name);
-    track.setKind(TrackKind::Melody);
-    track.setRootNote(rootNote);
-    track.setOctave(octave);
-    // 跟組員 B 的 Pattern::makeDefault 一樣用「資料夾 + "/" + 檔名」，存檔時才認得是內建音色
-    const std::string path = platform::samplesDirectory() + "/" + file;
-    if (track.loadWavFile(path)) {
-        setStatus(std::string(tr("Added \"")) + name + tr("\". Click Notes to open the piano roll."), false);
+// 內建音色：名稱、root、八度都由 instruments.json 決定（組員 B 的 instruments::addTo）
+void PatternEditorPanel::addMelodyPreset(Pattern& pattern, const instruments::Instrument& item) {
+    InstrumentTrack& track = pattern.getTrack(instruments::addTo(pattern, item, platform::samplesDirectory()));
+    if (track.hasSample()) {
+        setStatus(std::string(tr("Added \"")) + item.name + tr("\". Click Notes to open the piano roll."), false);
         track.preview();
     } else {
-        setStatus(std::string(tr("Added \"")) + name + tr("\", but the built-in sound ") + file + tr(" was not found."), true);
+        setStatus(std::string(tr("Added \"")) + item.name + tr("\", but the built-in sound ") + item.relativePath +
+                      tr(" was not found."),
+                  true);
     }
 }
 

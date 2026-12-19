@@ -93,6 +93,7 @@ src/core/
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
 ├─ Kit.h/.cpp              [B] 內建鼓組：讀每套鼓組的 kit.json、16 種角色、依音檔認出音軌的角色
+├─ Instruments.h/.cpp      [B] 內建旋律樂器：讀 instruments.json（名稱、分類、音高、GM 音色）
 ├─ Templates.h/.cpp        [B] 風格範本：House / Boom bap / Trap / Reggaeton
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
 └─ Lang.h/.cpp             [B] 中文 / English 介面：tr() 與翻譯表
@@ -133,10 +134,12 @@ tests/midi_tests.cpp       [B] MidiExporter 單元測試（用小小的 MIDI 讀
 tests/wav_tests.cpp        [B] WavExporter 單元測試（和原本的音檔一個取樣點一個取樣點比對）
 tests/sound_tests.cpp      [B] Tune / Decay / Pan / Choke / Ratchet 單元測試（WAV 逐個取樣點比對）
 tests/kit_tests.cpp        [B] 內建鼓組單元測試
+tests/instrument_tests.cpp [B] 內建旋律樂器單元測試
 tests/template_tests.cpp   [B] 風格範本單元測試
 tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走整個資料夾 → 再打開）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
+assets/samples/instruments/ 內建旋律樂器：instruments.json + 音檔
 assets/samples/kits/<id>/  內建鼓組：kit.json（名稱、年份、介紹、來源、授權、聲音清單）+ 音檔
 tools/audio.py             [B] 產生音檔的共用小工具（讀寫 wav、剪空白、濾波、降精度）
 tools/make_kits.py         [B] 用 NumPy / SciPy 合成的鼓組（808、909、Trap、House、Amapiano、Phonk，可重新產生）
@@ -314,6 +317,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
 | `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
 | `ArrangementPanel.h/.cpp`（介面改版，**只改外觀**） | 小節方塊改成深色鍵帽 + 上緣 Pattern 顏色，寬 64 → 88，編號和名稱不再重疊；說明文字移到標題列 | 介面改版 |
+| `PatternEditorPanel.h/.cpp` | 「新增旋律音軌」選單的內建音色改成讀 `instruments.json`，依分類放進子選單（Bass / Keys / Mallets / Synth / Lead），右邊顯示 piano roll 的範圍；`addMelodyPreset()` 改成呼叫 `instruments::addTo()`（設定名稱、root、八度的方式跟原本一樣） | 內建樂器變多，要分類才好找 |
 | 組員 A 的所有畫面 | 畫面上的英文字包進 `tr()` | 中文 / English 切換 |
 
 ## 介面設計（Theme / Widgets，組員 B）
