@@ -84,12 +84,10 @@ std::vector<InstrumentTrack>::const_iterator Pattern::end() const { return track
 
 int Pattern::playStep(int step) {
     checkStep(step);
-    // 有任何音軌按了 Solo：只播 Solo 的音軌；Mute 的音軌永遠不播
-    const bool anySolo = std::any_of(tracks.begin(), tracks.end(),
-                                     [](const InstrumentTrack& t) { return t.isSoloed(); });
     int sounded = 0;
-    for (InstrumentTrack& track : tracks) {
-        if (track.isMuted() || (anySolo && !track.isSoloed())) {
+    for (int i = 0; i < getTrackCount(); ++i) {
+        InstrumentTrack& track = tracks[static_cast<std::size_t>(i)];
+        if (!isTrackAudible(i)) {
             if (track.getSoundingNoteCount() > 0) {
                 track.stop();   // 播放中被靜音的旋律：正在響的長音也停掉
             }
@@ -105,6 +103,14 @@ int Pattern::playStep(int step) {
         }
     }
     return sounded;
+}
+
+bool Pattern::isTrackAudible(int index) const {
+    const InstrumentTrack& track = getTrack(index);
+    // 有任何音軌按了 Solo：只播 Solo 的音軌；Mute 的音軌永遠不播
+    const bool anySolo = std::any_of(tracks.begin(), tracks.end(),
+                                     [](const InstrumentTrack& t) { return t.isSoloed(); });
+    return !track.isMuted() && (!anySolo || track.isSoloed());
 }
 
 namespace {

@@ -57,6 +57,10 @@ public:
     // step 必須在 0~15，沒有任何音軌時也會檢查。
     int  playStep(int step);
 
+    // 這條音軌現在聽得到嗎？（沒被 Mute，而且「沒有人 Solo」或「它自己有 Solo」）
+    // 播放、MIDI / WAV 匯出都用同一個規則。index 超出範圍丟 std::out_of_range
+    bool isTrackAudible(int index) const;
+
     // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
     static void setRandomSeed(unsigned int seed);
     void stopAll();
