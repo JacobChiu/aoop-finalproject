@@ -76,7 +76,7 @@ ctest --test-dir build -C Debug --output-on-failure
 2. **Package the app (Release)**：編出 Release 版 `DrumMachine.exe`（C++ 執行階段靜態連結），連同 `assets/` 打包。
 
 - 結果看 README 最上面的徽章，或 repo 的 **Actions** 分頁（綠勾 = 全部通過，紅叉 = 有錯，點進去看哪一步）。
-- **不用自己編譯就能下載程式**：Actions → 點最新一次成功的執行 → 最下面 **Artifacts** → `DrumMachine-windows`，解壓縮後直接執行 `DrumMachine.exe`（demo 電腦也可以這樣拿）。下載需要登入 GitHub，保留 30 天。
+- **不用自己編譯就能下載程式**：[下載 DrumMachine-windows.zip](https://github.com/JacobChiu/aoop-finalproject/releases/download/latest/DrumMachine-windows.zip)（Releases 頁面的「latest」，每次推到 main 自動更新，不用登入、不會過期）。解壓縮後執行 `DrumMachine.exe`，`assets` 資料夾要跟 exe 放在一起；Windows 跳出藍色警告時點「其他資訊 → 仍要執行」。
 
 ## 目前的程式結構
 

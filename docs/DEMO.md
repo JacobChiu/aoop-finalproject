@@ -5,7 +5,7 @@
 時間不夠就跳過標「可省略」的步驟。
 
 **事前準備**
-- 從 GitHub Actions 下載最新的 `DrumMachine-windows`（或自己編譯的 `DrumMachine.exe`），先開一次確認有聲音。
+- 下載 [DrumMachine-windows.zip](https://github.com/JacobChiu/aoop-finalproject/releases/download/latest/DrumMachine-windows.zip)（或自己編譯的 `DrumMachine.exe`），先開一次確認有聲音。
 - 筆電接上喇叭，音量先調好；程式開成全螢幕。
 - 簡報最後一頁切到程式時，畫面上已經是開好的空白專案。
 

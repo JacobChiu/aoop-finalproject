@@ -39,6 +39,8 @@ jobs:
     name: Package the app (Release)
     runs-on: windows-latest
     timeout-minutes: 40
+    permissions:
+      contents: write   # 要能更新 Releases 頁面的「latest」
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
@@ -68,3 +70,25 @@ jobs:
           name: DrumMachine-windows
           path: dist/DrumMachine
           retention-days: 30
+
+      # 推到 main 時，同時放到 Releases 頁面的「latest」：
+      # 不用登入 GitHub、不會過期，固定網址
+      # https://github.com/JacobChiu/aoop-finalproject/releases/download/latest/DrumMachine-windows.zip
+      - name: Zip for the Releases page
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: Compress-Archive -Path dist/DrumMachine -DestinationPath DrumMachine-windows.zip
+
+      - name: Update the "latest" release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest --title "最新版（自動更新）" --notes "每次推到 main 自動更新。下載 DrumMachine-windows.zip，解壓縮後執行 DrumMachine.exe（assets 資料夾要跟 exe 放在一起）。" --target $env:GITHUB_SHA
+          }
+          gh release upload latest DrumMachine-windows.zip --clobber
+          git tag -f latest $env:GITHUB_SHA
+          git push -f origin latest
