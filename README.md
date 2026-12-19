@@ -137,8 +137,10 @@ tests/template_tests.cpp   [B] 風格範本單元測試
 tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走整個資料夾 → 再打開）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
 assets/samples/            預設音色 kick / snare / hihat / clap；旋律音色 bass（C3）/ guitar（C4）
-assets/samples/kits/       內建鼓組 808 / 909 / lofi（kick、snare、closed_hat、open_hat、clap、tom）
-tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新產生）
+assets/samples/kits/<id>/  內建鼓組：kit.json（名稱、年份、介紹、來源、授權、聲音清單）+ 音檔
+tools/audio.py             [B] 產生音檔的共用小工具（讀寫 wav、剪空白、濾波、降精度）
+tools/make_kits.py         [B] 用 NumPy / SciPy 合成的鼓組（808、909…，可重新產生）
+tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓組（Rhythm King、CR-78、LinnDrum、TR-505…）
 ```
 
 ### 分工
@@ -261,6 +263,23 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
   - 聲音的「角色」有 16 種：Kick、Snare、Rim、Clap、Hi-Hat、Open Hat、Crash、Ride、Low / Mid / High Tom、Cowbell、Hi / Low Conga、Shaker、Clave。換鼓組就是同一個角色換成新鼓組的聲音。
   - 一條音軌是什麼角色，**看它載入的音檔**（`kit::roleOfTrack()`）：是內建鼓組的音檔就查 `kit.json`，所以音軌改了名字也認得；使用者自己匯入的音檔不屬於任何角色，換鼓組時不會被動到；還沒有音檔的音軌才看名字猜。原本只看名字，在叫「Kick」的音軌上匯入自己的音檔，換鼓組時會被蓋掉。
   - 808 / 909 用 `tools/make_kits.py` 合成（頻率見下表），沒有版權問題、可以重新產生。
+
+### 內建鼓組一覽
+
+鼓組選單照年份排。真實錄音只用標明公開授權的（Public Domain / CC0）；找不到可靠授權的（例如網路上流傳的 808 / 909 取樣）就自己合成。
+
+| 鼓組 | 年份 | 聲音 | 怎麼來的 | 授權 |
+|---|---|---|---|---|
+| 預設 | — | 4 | 專案一開始的四個聲音 | 原創 |
+| Maestro Rhythm King MRK-2 | 1971 | 9 | 真機錄音（[oramics/sampled](https://github.com/oramics/sampled/tree/master/DM/MRK-2)） | Public Domain |
+| Roland CR-78 | 1978 | 10 | 真機錄音（oramics/sampled DM/CR-78） | Public Domain |
+| Roland TR-808 | 1980 | 15 | 照 Service Notes 的頻率合成（`make_kits.py`） | 原創 |
+| LinnDrum | 1982 | 15 | 真機錄音（oramics/sampled DM/LM-2） | Public Domain |
+| Roland TR-909 | 1983 | 11 | 合成，hi-hat / 銅鈸降成 6-bit | 原創 |
+| Roland TR-505 | 1986 | 14 | 真機錄音（oramics/sampled DM/TR-505） | Public Domain |
+| Lo-fi | 2016 | 6 | 808 的聲音降精度、低通 | 原創 |
+
+年份：MRK-2 1971 年（[Reverb](https://reverb.com/news/gear-tribute-the-maestro-rhythm-king-mrk2-sly-stones-favorite-drum-machine)）、CR-78 1978 年（[Roland](https://articles.roland.com/?p=75463)）、TR-808 1980 年、TR-909 1983 年（Wikipedia）、LinnDrum 1982 年（[Wikipedia](https://en.wikipedia.org/wiki/LinnDrum)）、TR-505 1986 年（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-505)）。
 
 ### 聲音的參數怎麼來的（查資料，不是隨便選）
 

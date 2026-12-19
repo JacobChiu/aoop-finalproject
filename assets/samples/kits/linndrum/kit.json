@@ -1,0 +1,86 @@
+{
+  "name": "LinnDrum",
+  "maker": "Linn Electronics",
+  "year": 1982,
+  "about": "Sampled real drums. The sound of 80s pop.",
+  "about_zh": "用真鼓取樣的鼓機。80 年代流行樂的聲音。",
+  "source": "oramics/sampled DM/LM-2",
+  "license": "Public Domain (oramics/sampled, https://github.com/oramics/sampled)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Sidestick"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Crash"
+    },
+    {
+      "role": "ride",
+      "file": "ride.wav",
+      "name": "Ride"
+    },
+    {
+      "role": "low_tom",
+      "file": "low_tom.wav",
+      "name": "Low Tom"
+    },
+    {
+      "role": "tom",
+      "file": "tom.wav",
+      "name": "Mid Tom"
+    },
+    {
+      "role": "high_tom",
+      "file": "high_tom.wav",
+      "name": "High Tom"
+    },
+    {
+      "role": "cowbell",
+      "file": "cowbell.wav",
+      "name": "Cowbell"
+    },
+    {
+      "role": "high_conga",
+      "file": "high_conga.wav",
+      "name": "Hi Conga"
+    },
+    {
+      "role": "low_conga",
+      "file": "low_conga.wav",
+      "name": "Low Conga"
+    },
+    {
+      "role": "shaker",
+      "file": "shaker.wav",
+      "name": "Cabasa"
+    }
+  ]
+}

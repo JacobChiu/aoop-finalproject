@@ -1,0 +1,56 @@
+{
+  "name": "Rhythm King MRK-2",
+  "maker": "Maestro",
+  "year": 1971,
+  "about": "Early-70s rhythm box, the \"funk box\" heard on Sly & the Family Stone records.",
+  "about_zh": "70 年代初的節奏機，Sly & the Family Stone 唱片裡的「funk box」。",
+  "source": "oramics/sampled DM/MRK-2",
+  "license": "Public Domain (oramics/sampled, https://github.com/oramics/sampled)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Wood Block"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Cymbal"
+    },
+    {
+      "role": "tom",
+      "file": "tom.wav",
+      "name": "Tom"
+    },
+    {
+      "role": "high_conga",
+      "file": "high_conga.wav",
+      "name": "Bongo"
+    },
+    {
+      "role": "clave",
+      "file": "clave.wav",
+      "name": "Claves"
+    }
+  ]
+}

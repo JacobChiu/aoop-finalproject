@@ -1,0 +1,81 @@
+{
+  "name": "TR-505",
+  "maker": "Roland",
+  "year": 1986,
+  "about": "Cheap and cheerful digital drums. Late-80s pop and early house.",
+  "about_zh": "便宜好用的數位鼓機。80 年代後期的流行樂和早期 House。",
+  "source": "oramics/sampled DM/TR-505",
+  "license": "Public Domain (oramics/sampled, https://github.com/oramics/sampled)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Rim Shot"
+    },
+    {
+      "role": "clap",
+      "file": "clap.wav",
+      "name": "Clap"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open_hat.wav",
+      "name": "Open Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Crash"
+    },
+    {
+      "role": "ride",
+      "file": "ride.wav",
+      "name": "Ride"
+    },
+    {
+      "role": "low_tom",
+      "file": "low_tom.wav",
+      "name": "Low Tom"
+    },
+    {
+      "role": "tom",
+      "file": "tom.wav",
+      "name": "Mid Tom"
+    },
+    {
+      "role": "high_tom",
+      "file": "high_tom.wav",
+      "name": "High Tom"
+    },
+    {
+      "role": "cowbell",
+      "file": "cowbell.wav",
+      "name": "Cowbell"
+    },
+    {
+      "role": "high_conga",
+      "file": "high_conga.wav",
+      "name": "Hi Conga"
+    },
+    {
+      "role": "low_conga",
+      "file": "low_conga.wav",
+      "name": "Low Conga"
+    }
+  ]
+}

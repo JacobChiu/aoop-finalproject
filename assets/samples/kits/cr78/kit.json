@@ -1,0 +1,61 @@
+{
+  "name": "CR-78",
+  "maker": "Roland",
+  "year": 1978,
+  "about": "The first programmable rhythm machine with a microprocessor. Soft, vintage pop.",
+  "about_zh": "第一台用微處理器、可以自己編節奏的鼓機。柔和的復古流行。",
+  "source": "oramics/sampled DM/CR-78",
+  "license": "Public Domain (oramics/sampled, https://github.com/oramics/sampled)",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.wav",
+      "name": "Kick"
+    },
+    {
+      "role": "snare",
+      "file": "snare.wav",
+      "name": "Snare"
+    },
+    {
+      "role": "rim",
+      "file": "rim.wav",
+      "name": "Rim Shot"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed_hat.wav",
+      "name": "Hi-Hat"
+    },
+    {
+      "role": "crash",
+      "file": "crash.wav",
+      "name": "Cymbal"
+    },
+    {
+      "role": "cowbell",
+      "file": "cowbell.wav",
+      "name": "Cowbell"
+    },
+    {
+      "role": "high_conga",
+      "file": "high_conga.wav",
+      "name": "Bongo"
+    },
+    {
+      "role": "low_conga",
+      "file": "low_conga.wav",
+      "name": "Conga"
+    },
+    {
+      "role": "shaker",
+      "file": "shaker.wav",
+      "name": "Tambourine"
+    },
+    {
+      "role": "clave",
+      "file": "clave.wav",
+      "name": "Guiro"
+    }
+  ]
+}
