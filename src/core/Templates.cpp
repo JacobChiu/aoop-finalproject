@@ -69,10 +69,16 @@ void applyRow(InstrumentTrack& track, const char* steps) {
 
 }  // namespace
 
+// BPM 和 Swing 的出處（README「參數怎麼來的」有完整連結）：
+// - BPM 取各風格常見範圍的中間：House 120~128、Boom bap 85~95、Trap 130~150（半速的感覺）、
+//   Reggaeton 90~100（iZotope、Native Instruments、Ableton 的教學整理）。
+// - Swing 用 Roger Linn（MPC 的設計者）的說法：50% 沒有搖擺、54% 只有一點點、
+//   58% 鬆而自然（90 年代 MPC hip-hop 的經典值）、66% 是三連音。
+//   Trap / Reggaeton 是直的 16 分音符，所以 50%。
 const std::vector<Template>& all() {
     static const std::vector<Template> list = {
         {"house", "House", 124, 54, "Four on the floor, off-beat open hats"},
-        {"boombap", "Boom bap", 90, 62, "90s hip-hop: loose kick, heavy swing"},
+        {"boombap", "Boom bap", 90, 58, "90s hip-hop: loose kick, classic MPC swing"},
         {"trap", "Trap", 140, 50, "Half-time snare, hi-hat rolls (ratchets)"},
         {"reggaeton", "Reggaeton", 95, 50, "The dembow rhythm (3 + 3 + 2)"},
     };

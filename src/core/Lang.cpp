@@ -109,7 +109,7 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"Templates", "風格範本"},
         {"Adds a new pattern with the %s kit:", "新增一個 Pattern（用 %s 鼓組）："},
         {"Four on the floor, off-beat open hats", "四拍大鼓、反拍 open hat，舞曲的基本款"},
-        {"90s hip-hop: loose kick, heavy swing", "90 年代嘻哈：大鼓不規則、很搖擺"},
+        {"90s hip-hop: loose kick, classic MPC swing", "90 年代嘻哈：大鼓不規則、經典 MPC 搖擺"},
         {"Half-time snare, hi-hat rolls (ratchets)", "半速的小鼓、hi-hat 滾奏（用連打做的）"},
         {"The dembow rhythm (3 + 3 + 2)", "Dembow 節奏（3 + 3 + 2）"},
         {"Stop playback to change the kit.", "要先停止播放才能換鼓組。"},

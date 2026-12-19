@@ -88,7 +88,7 @@ src/core/
 ├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
 ├─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
-├─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（對齊最近的格子）
+├─ DrumPads.h/.cpp         [B] 鍵盤打擊墊 + 即時錄音（敲下去馬上響，錄進去對齊 1/16、1/8 或 1/4）
 ├─ Metronome.h/.cpp        [B] 節拍器：每拍一聲，第 1 拍重音
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
@@ -222,8 +222,10 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
 |---|---|
 | 按鍵 / 用滑鼠點打擊墊 | 播放那條鼓音軌（旋律音軌不算在打擊墊裡） |
 | **Rec**（Ctrl+R） | 錄音開關。打開而且正在播放時，敲的節奏會寫進「正在播的 Pattern」 |
+| **1/16 · 1/8 · 1/4** | 錄音對齊的格線：1/16 = 每一格、1/8 = 每兩格、1/4 = 只錄在拍子上（第 1、5、9、13 格）。格線越粗，敲早一點、晚一點越不容易錄到隔壁格 |
 
-- **錄音對齊（quantize）**：敲下去的時間對齊到最近的格子。比較靠近下一格時，不會馬上發聲，而是等播放引擎在那一格準時播出，聽起來剛好在拍子上。
+- **敲下去馬上響**：不管錄進哪一格，聲音都在敲的當下發出，手感跟著手。只有「錄進去的位置」會對齊到最近的格線（和 MPC 的 Timing Correct、SP-404 的 Quantize 一樣）。
+- **不會連響兩下**：如果錄進的是「還沒播到」的格子（敲得稍微早），`Pattern::skipNextHit()` 讓播放引擎播到那一格時這條音軌跳過一次；下一圈開始照常響。跳過只在那幾格內有效，換 Pattern 或停止就作廢。
 - 打擊墊敲下去會亮一下；播放中，這一格有打開的音軌也會跟著拍子亮。
 - 正在輸入文字（例如改名稱）時，按鍵是打字，不會敲打擊墊。按住不放只算敲一次。
 
@@ -257,12 +259,24 @@ tools/make_kits.py         [B] 用 NumPy / SciPy 合成內建鼓組（可重新�
 - **Choke**：規則只寫在 `Pattern::chokeTargets()`，播放、打擊墊、WAV 匯出都用它。
 - **內建鼓組**：`tools/make_kits.py` 用數學合成（808 的 hi-hat 是六個不和諧的方波疊在一起、大鼓是音高往下掉的正弦波…），所以沒有版權問題、可以重新產生。`kit::apply()` 依音軌名稱（Kick、Snare、Hi-Hat、Open Hat、Clap、Tom）換聲音。
 
+### 聲音的參數怎麼來的（查資料，不是隨便選）
+
+| 參數 | 值 | 根據 |
+|---|---|---|
+| 力度 / 音量 → 實際大小 | 振幅 = (音量/100)² × (力度/127)²，也就是 dB = 40·log₁₀(值/最大值) | General MIDI 規格對音量 / Expression 的定義，DLS 規格對力度的定義也是同一條曲線（[MIDI.org 說明](https://midi.org/community/midi-specifications/how-do-controllers-calculate-velocity)）。原本是線性，力度 64 只小 6 dB，ghost note 聽起來幾乎一樣大；改完是 −11.9 dB |
+| 聲音被切掉時的淡出 | 20 ms | 同一軌再打一下、Choke、旋律音符結束時，前一個聲音不是瞬間停（會「喀」一聲），而是 20 ms 內淡出。取樣器的常見預設值，例如 HISE 的 voice fade time 預設 20 ms（[HISE 文件](https://docs.hise.audio/working-with-hise/hise-interface/sampler-workspace/sample-settings.html)）；808 低音只要 1~2 ms 就能消掉大部分的喀聲，20 ms 比較保險又聽不出來 |
+| 每一下要響多久 | 響到自己結束，或同一軌的下一下 / Choke 才淡出 | 真的鼓機（TR-808、MPC 的 one-shot）都是這樣：一下打出去就響完 |
+| Swing 範圍 | 50% ~ 75% | MPC3000 說明書：50% 沒有搖擺、66% 是三連音、75% 最大（[說明書](https://www.manualslib.com/manual/207365/Akai-Mpc-3000.html?page=63)）。延後的是每拍裡第 2、4 個十六分音符，和 Roger Linn 的做法一樣 |
+| 範本的 Swing | House 54%、Boom bap 58%、Trap / Reggaeton 50% | Roger Linn（MPC 的設計者）：54% 是「幾乎直的、帶一點點搖擺」，58% 是「鬆而自然」（[MusicRadar 訪問](https://www.musicradar.com/news/music-tech-legend-roger-linn-i-rarely-listen-to-anything-with-drum-machines-in-it)）。Boom bap 原本設 62%，查完改成 58%（90 年代 MPC hip-hop 最常見的值） |
+| 範本的 BPM | House 124、Boom bap 90、Trap 140、Reggaeton 95 | 各風格常見範圍的中間：House 120~128、Boom bap 85~95、Trap 130~150（聽起來是半速）、Reggaeton 90~100（[整理](https://audio.com/blog/bpm-by-genre)） |
+| 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
+
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）
 
 | 檔案 | 改了什麼 | 為什麼 |
 |---|---|---|
 | `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set | 機率格、連打 |
-| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製）；加 `relocateSample()`（只改記住的路徑） | Mute / Solo、Tune / Decay / Pan、Choke、存檔收集音檔 |
+| `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製）；加 `relocateSample()`（只改記住的路徑）；加 `gainFor()`（GM / DLS 力度曲線）和 `fadeOut()`，再打一下時舊的聲音換到第二個 `sf::Sound` 淡出 20 ms、旋律音符結束也淡出（原本是瞬間停止） | Mute / Solo、Tune / Decay / Pan、Choke、存檔收集音檔、聲音不「喀」、大小聲符合規格 |
 | `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
 | `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
 | `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
