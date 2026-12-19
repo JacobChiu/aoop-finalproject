@@ -92,7 +92,7 @@ int Pattern::playStep(int step) {
         markFired(i, -1);   // 先當作這一格沒響；真的響了才記下來（Ratchet 只跟著有響的那一下）
         if (!isTrackAudible(i)) {
             if (track.getSoundingNoteCount() > 0) {
-                track.stop();   // 播放中被靜音的旋律：正在響的長音也停掉
+                track.fadeOut();   // 播放中被靜音的旋律：正在響的長音也停掉
             }
             continue;
         }
@@ -155,7 +155,7 @@ std::vector<int> Pattern::chokeTargets(int index) const {
 
 void Pattern::chokeOthers(int index) {
     for (int target : chokeTargets(index)) {
-        tracks[static_cast<std::size_t>(target)].stop();
+        tracks[static_cast<std::size_t>(target)].fadeOut();   // 組員 B：Choke 用 20 ms 淡出，不會「喀」一聲
     }
 }
 

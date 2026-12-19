@@ -20,6 +20,7 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
     if (this != &other) {
         // 先放掉自己的 sound，再換 buffer，避免 sound 短暫指向已釋放的 buffer
         voices.clear();
+        tailSound.reset();
         sound.reset();
         trackName   = std::move(other.trackName);
         wavFilePath = std::move(other.wavFilePath);
@@ -33,6 +34,9 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         drumAge     = other.drumAge;
         drumGain    = other.drumGain;
         drumPitch   = other.drumPitch;
+        tailSound   = std::move(other.tailSound);
+        tailGain    = other.tailGain;
+        tailFadeLeft = other.tailFadeLeft;
         steps       = other.steps;
         kind        = other.kind;
         octave      = other.octave;
@@ -77,9 +81,60 @@ double InstrumentTrack::decayLimit(float pitch) const {
     return length * static_cast<double>(decay) / static_cast<double>(kMaxDecay);
 }
 
+float InstrumentTrack::gainFor(float vol, int velocity) {
+    const float v = std::clamp(vol, kMinVolume, kMaxVolume) / kMaxVolume;
+    const float k = static_cast<float>(std::clamp(velocity, 0, Step::kMaxVelocity)) / Step::kMaxVelocity;
+    return v * v * k * k;
+}
+
+float InstrumentTrack::gainFor(int velocity) const { return gainFor(volume, velocity); }
+
+void InstrumentTrack::fadeOut() {
+    if (sound && sound->getStatus() == sf::SoundSource::Status::Playing) {
+        std::swap(sound, tailSound);   // 正在響的那一個換到「尾巴」去淡出
+        if (!sound) {
+            sound = std::make_unique<sf::Sound>(*soundBuffer);
+        }
+        sound->stop();
+        tailGain     = drumGain * decayEnvelope(drumAge, decay >= kMaxDecay ? 1e9 : decayLimit(drumPitch));
+        tailFadeLeft = kVoiceFadeSeconds;
+    }
+    for (Voice& voice : voices) {
+        if (voice.sound && voice.sound->getStatus() == sf::SoundSource::Status::Playing && voice.fadeLeft < 0.0) {
+            voice.fadeLeft  = kVoiceFadeSeconds;
+            voice.stepsLeft = 0;
+        }
+    }
+    lastStep = -1;
+}
+
 void InstrumentTrack::update(double deltaSeconds) {
-    if (decay >= kMaxDecay || deltaSeconds <= 0.0) {
-        return;   // 100%：讓取樣自然響完，不用管
+    if (deltaSeconds <= 0.0) {
+        return;
+    }
+    // 被切掉的聲音：kVoiceFadeSeconds 內直線淡出
+    if (tailSound && tailFadeLeft >= 0.0) {
+        tailFadeLeft -= deltaSeconds;
+        if (tailFadeLeft <= 0.0) {
+            tailSound->stop();
+            tailFadeLeft = -1.0;
+        } else {
+            tailSound->setVolume(100.f * tailGain * static_cast<float>(tailFadeLeft / kVoiceFadeSeconds));
+        }
+    }
+    for (Voice& voice : voices) {
+        if (voice.sound && voice.fadeLeft >= 0.0) {
+            voice.fadeLeft -= deltaSeconds;
+            if (voice.fadeLeft <= 0.0) {
+                voice.sound->stop();
+                voice.fadeLeft = -1.0;
+            } else {
+                voice.sound->setVolume(100.f * voice.gain * static_cast<float>(voice.fadeLeft / kVoiceFadeSeconds));
+            }
+        }
+    }
+    if (decay >= kMaxDecay) {
+        return;   // 100%：讓取樣自然響完
     }
     if (sound && sound->getStatus() == sf::SoundSource::Status::Playing) {
         drumAge += deltaSeconds;
@@ -87,17 +142,17 @@ void InstrumentTrack::update(double deltaSeconds) {
         if (env <= 0.f) {
             sound->stop();
         } else {
-            sound->setVolume(drumGain * env);
+            sound->setVolume(100.f * drumGain * env);
         }
     }
     for (Voice& voice : voices) {
-        if (voice.sound && voice.sound->getStatus() == sf::SoundSource::Status::Playing) {
+        if (voice.sound && voice.fadeLeft < 0.0 && voice.sound->getStatus() == sf::SoundSource::Status::Playing) {
             voice.age += deltaSeconds;
             const float env = decayEnvelope(voice.age, decayLimit(voice.pitch));
             if (env <= 0.f) {
                 voice.sound->stop();
             } else {
-                voice.sound->setVolume(voice.gain * env);
+                voice.sound->setVolume(100.f * voice.gain * env);
             }
         }
     }
@@ -150,6 +205,8 @@ bool InstrumentTrack::loadWavFile(const std::string& utf8Path) {
         sound->stop();
     }
     voices.clear();                      // 旋律的發聲器也引用舊 buffer，一樣要先釋放
+    tailSound.reset();
+    tailFadeLeft = -1.0;
     sound.reset();                       // 舊 sound 必須在舊 buffer 之前釋放
     soundBuffer = std::move(newBuffer);
     sound       = std::make_unique<sf::Sound>(*soundBuffer);
@@ -327,15 +384,18 @@ void InstrumentTrack::trigger(int velocity) {
         return;
     }
     // 最終音量 = 軌道音量 (0~100) × 力度比例 (0~1)
-    const float gain = volume * static_cast<float>(velocity) / static_cast<float>(Step::kMaxVelocity);
-    sound->setVolume(gain);
+    // 組員 B：上一下還在響 → 換到 tailSound 淡出（不是瞬間切掉），這一下用另一個聲音從頭播。
+    // 一下打出去就完整響完，直到同一軌的下一下（或 Choke）才淡出
+    fadeOut();
+    const float gain = gainFor(velocity);
+    sound->setVolume(100.f * gain);   // SFML 的音量是 0~100
     // 組員 B：Tune / Pan / Decay
     drumPitch = tuneRatio();
     drumGain  = gain;
     drumAge   = 0.0;
     sound->setPitch(drumPitch);
     sound->setPan(static_cast<float>(pan) / static_cast<float>(kMaxPan));
-    sound->play();   // 若正在播放，SFML 會從頭重新播放（鼓機的 choke 行為）
+    sound->play();
 }
 
 bool InstrumentTrack::playStep(int index) {
@@ -370,6 +430,10 @@ void InstrumentTrack::stop() {
     if (sound) {
         sound->stop();
     }
+    if (tailSound) {
+        tailSound->stop();
+    }
+    tailFadeLeft = -1.0;
     stopVoices();
 }
 
@@ -385,7 +449,7 @@ bool InstrumentTrack::playMelodyStep(int step) {
             voice.stepsLeft -= advanced;
             if (voice.stepsLeft <= 0) {
                 voice.stepsLeft = 0;
-                voice.sound->stop();
+                voice.fadeLeft  = kVoiceFadeSeconds;   // 組員 B：音符結束時淡出，不是瞬間切掉
             }
         }
     }
@@ -415,7 +479,7 @@ void InstrumentTrack::startVoice(int midiNote, int lengthInSteps, int velocity) 
     // 找一個空的發聲器；全部都在響的話，搶「最快要結束」的那個
     Voice* target = nullptr;
     for (Voice& voice : voices) {
-        if (voice.stepsLeft == 0 && voice.sound->getStatus() != sf::SoundSource::Status::Playing) {
+        if (voice.stepsLeft == 0 && voice.fadeLeft < 0.0 && voice.sound->getStatus() != sf::SoundSource::Status::Playing) {
             target = &voice;
             break;
         }
@@ -428,10 +492,11 @@ void InstrumentTrack::startVoice(int midiNote, int lengthInSteps, int velocity) 
     // 升 1 個半音 = 播放速度 × 2^(1/12)
     // （組員 B：再乘上 Tune，整條旋律一起移調）
     const float pitch = std::pow(2.f, static_cast<float>(midiNote - rootNote) / 12.f) * tuneRatio();
-    const float gain  = volume * static_cast<float>(velocity) / static_cast<float>(Step::kMaxVelocity);
+    const float gain  = gainFor(velocity);
     target->sound->stop();
+    target->fadeLeft = -1.0;
     target->sound->setPitch(pitch);
-    target->sound->setVolume(gain);
+    target->sound->setVolume(100.f * gain);
     target->sound->setPan(static_cast<float>(pan) / static_cast<float>(kMaxPan));
     target->sound->play();
     target->stepsLeft = lengthInSteps;
@@ -449,6 +514,7 @@ void InstrumentTrack::stopVoices() {
     for (Voice& voice : voices) {
         voice.sound->stop();
         voice.stepsLeft = 0;
+        voice.fadeLeft  = -1.0;
     }
     lastStep = -1;
 }

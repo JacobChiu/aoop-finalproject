@@ -36,6 +36,8 @@ int checks   = 0;
 const std::string kSamples = std::string(DRUM_ASSETS_DIR) + "/samples";
 
 constexpr int kRate = 44100;
+// 音量 80、力度 127 的實際倍數（GM / DLS 曲線：(80/100)² × (127/127)²）
+const float kFullGain = InstrumentTrack::gainFor(80.f, 127);
 
 // 取得第 frame 個取樣點的左聲道
 int left(const std::vector<std::int16_t>& pcm, std::size_t frame) { return pcm[frame * 2]; }
@@ -87,7 +89,7 @@ void testSingleKick() {
     const std::vector<std::int16_t> pcm = WavExporter().render(project);
     CHECK(frameCount(pcm) == 2u * kRate);                       // 0.5 + 0.45 秒，還在一小節裡
     CHECK(silentBetween(pcm, 0, kRate / 2));
-    CHECK(matchesSample(pcm, kRate / 2, kick, 0.8f, kick.getSampleCount() - 1));   // 音量 80、力度 127
+    CHECK(matchesSample(pcm, kRate / 2, kick, kFullGain, kick.getSampleCount() - 1));   // 音量 80、力度 127 → (0.8)² = 0.64
     CHECK(silentBetween(pcm, kRate / 2 + kick.getSampleCount(), frameCount(pcm)));
 }
 
@@ -102,7 +104,7 @@ void testVelocityAndTail() {
     const std::size_t start = static_cast<std::size_t>(std::llround(1.875 * kRate));
     // 歌曲 2 秒結束，但最後一下要讓它響完 → 檔案變長
     CHECK(frameCount(pcm) == start + kick.getSampleCount() - 1 || frameCount(pcm) == start + kick.getSampleCount());
-    CHECK(matchesSample(pcm, start, kick, 64.f / 127.f, kick.getSampleCount() - 1));
+    CHECK(matchesSample(pcm, start, kick, InstrumentTrack::gainFor(100.f, 64), kick.getSampleCount() - 1));
 }
 
 void testChoke() {
@@ -113,8 +115,20 @@ void testChoke() {
     const sf::SoundBuffer sample = loadSample("kick.wav");
     const std::vector<std::int16_t> pcm = WavExporter().render(project);
     const std::size_t second = static_cast<std::size_t>(std::llround(0.125 * kRate));
-    CHECK(matchesSample(pcm, 0, sample, 0.8f, second));
-    CHECK(matchesSample(pcm, second, sample, 0.8f, 2000));
+    const std::size_t fade   = static_cast<std::size_t>(std::llround(InstrumentTrack::kVoiceFadeSeconds * kRate));
+    CHECK(matchesSample(pcm, 0, sample, kFullGain, second));
+    // 前一下不是瞬間切掉：20 ms 內從原本的音量直線降到 0（跟新的一下疊在一起）
+    const std::size_t mid      = second + fade / 2;
+    const float       release  = 1.f - static_cast<float>((static_cast<double>(mid) / kRate - 0.125) / InstrumentTrack::kVoiceFadeSeconds);
+    CHECK(release > 0.45f && release < 0.55f);
+    const float       expected = kFullGain * (sample.getSamples()[mid - second] + release * sample.getSamples()[mid]);
+    CHECK(std::abs(left(pcm, mid) - expected) <= 2.f);
+    // 淡出結束後，只剩新的一下
+    bool onlyNew = true;
+    for (std::size_t i = fade + 1; i < 2000; ++i) {
+        if (std::abs(left(pcm, second + i) - std::lround(sample.getSamples()[i] * kFullGain)) > 1) onlyNew = false;
+    }
+    CHECK(onlyNew);
 }
 
 void testMuteSoloAndSong() {
@@ -135,9 +149,9 @@ void testMuteSoloAndSong() {
     const sf::SoundBuffer snare = loadSample("snare.wav");
     const std::vector<std::int16_t> pcm = WavExporter().render(project);
     CHECK(frameCount(pcm) == 6u * kRate);
-    CHECK(matchesSample(pcm, 0, kick, 0.8f, 1000));
-    CHECK(matchesSample(pcm, 2 * kRate, snare, 0.8f, 1000));
-    CHECK(matchesSample(pcm, 4 * kRate, kick, 0.8f, 1000));
+    CHECK(matchesSample(pcm, 0, kick, kFullGain, 1000));
+    CHECK(matchesSample(pcm, 2 * kRate, snare, kFullGain, 1000));
+    CHECK(matchesSample(pcm, 4 * kRate, kick, kFullGain, 1000));
 }
 
 void testSwing() {
@@ -147,7 +161,7 @@ void testSwing() {
     const std::vector<std::int16_t> pcm = WavExporter().render(project);
     const std::size_t start = static_cast<std::size_t>(std::llround(0.1875 * kRate));
     CHECK(silentBetween(pcm, 0, start));
-    CHECK(matchesSample(pcm, start, loadSample("kick.wav"), 0.8f, 1000));
+    CHECK(matchesSample(pcm, start, loadSample("kick.wav"), kFullGain, 1000));
 }
 
 void testProbabilityIsRepeatable() {
@@ -180,7 +194,10 @@ void testMelodyPitchAndLength() {
         if (std::abs(left(pcm, i) - sample.getSamples()[2 * i]) > 1) doubleSpeed = false;
     }
     CHECK(doubleSpeed);
-    CHECK(silentBetween(pcm, kRate / 4, frameCount(pcm)));   // 音符結束就停
+    // 音符結束後 20 ms 淡出，然後安靜
+    const std::size_t end = kRate / 4 + static_cast<std::size_t>(std::llround(InstrumentTrack::kVoiceFadeSeconds * kRate));
+    CHECK(std::abs(left(pcm, kRate / 4 + 1)) > 0);
+    CHECK(silentBetween(pcm, end + 1, frameCount(pcm)));
 }
 
 void testLoudMixIsScaledNotClipped() {

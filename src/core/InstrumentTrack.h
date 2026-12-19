@@ -122,8 +122,21 @@ public:
     // 用 pitch 倍速播放時，這個音最多響幾秒（考慮 decay）；decay 100% 時是取樣本身的長度
     double decayLimit(float pitch) const;
 
-    // 每一幀呼叫一次（播放引擎會呼叫）：照 decay 讓正在響的聲音淡出、到時間就停
+    // 每一幀呼叫一次（播放引擎會呼叫）：照 decay 讓正在響的聲音淡出、到時間就停；
+    // 被切掉的聲音在這裡用 kVoiceFadeSeconds 淡出
     void update(double deltaSeconds);
+
+    // 音量和力度 → 實際的音量倍數（0~1）。照 General MIDI / DLS 的規定：
+    // 衰減 dB = 40 × log10(值 / 最大值)，也就是振幅 = (音量 / 100)² × (力度 / 127)²。
+    // 線性的話，力度 64 聽起來只小一點點；平方之後才符合人耳的感覺（力度 64 ≈ −12 dB）
+    float gainFor(int velocity) const;
+    static float gainFor(float volume, int velocity);
+
+    // 聲音被切掉時（同一軌下一下、Choke、旋律音符結束、靜音）不是瞬間停止，而是用這段時間淡出，
+    // 避免「喀」一聲。20 ms 是取樣器常見的預設值（例如 HISE 的 voice fade time）
+    static constexpr double kVoiceFadeSeconds = 0.020;
+    // 讓正在響的聲音淡出（Choke、換 Pattern 時的旋律尾音用）；stop() 是馬上停止
+    void fadeOut();
 
     // ---- 步進 ---------------------------------------------------------------
     void        toggleStep(int index);
@@ -187,6 +200,7 @@ private:
         double                     age       = 0.0;   // 響了幾秒（decay 用，組員 B 加的）
         float                      gain      = 0.f;   // 開始時的音量
         float                      pitch     = 1.f;
+        double                     fadeLeft  = -1.0;  // ≥ 0：正在淡出，還剩幾秒（組員 B 加的）
     };
 
     std::string                       trackName;
@@ -200,6 +214,10 @@ private:
     double                            drumAge  = 0.0;  // 鼓的聲音響了幾秒
     float                             drumGain = 0.f;
     float                             drumPitch = 1.f;
+    // 鼓再打一下時，上一下換到這裡淡出（同一軌最多兩個聲音重疊 20 ms）
+    std::unique_ptr<sf::Sound>        tailSound;
+    float                             tailGain = 0.f;
+    double                            tailFadeLeft = -1.0;
     bool                              soloed = false;
     std::array<Step, kStepCount>      steps{};
     TrackKind                         kind     = TrackKind::Drum;

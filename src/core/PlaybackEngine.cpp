@@ -149,7 +149,7 @@ void PlaybackEngine::stopMelodyTails(int patternIndex) {
     }
     for (InstrumentTrack& track : project->getPattern(patternIndex)) {
         if (track.isMelody()) {
-            track.stop();   // 只停旋律；鼓的尾音（例如銅鈸）讓它自然響完
+            track.fadeOut();   // 只停旋律；鼓的尾音（例如銅鈸）讓它自然響完
         }
     }
 }

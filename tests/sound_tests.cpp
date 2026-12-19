@@ -157,6 +157,27 @@ void testSavedAndCopied() {
     CHECK(untouched.getTune() == 0 && untouched.getDecay() == 100 && untouched.getPan() == 0);
 }
 
+// 力度 / 音量曲線：GM / DLS 的 dB = 40 × log10(值 / 最大值)
+void testVelocityCurve() {
+    auto dB = [](float gain) { return 20.f * std::log10(gain); };
+    CHECK(InstrumentTrack::gainFor(100.f, 127) == 1.f);
+    CHECK(InstrumentTrack::gainFor(100.f, 0) == 0.f);
+    CHECK(std::abs(dB(InstrumentTrack::gainFor(100.f, 64)) - 40.f * std::log10(64.f / 127.f)) < 0.01f);   // ≈ −11.9 dB
+    CHECK(std::abs(dB(InstrumentTrack::gainFor(50.f, 127)) - (-12.04f)) < 0.01f);                         // 音量一半 ≈ −12 dB
+    CHECK(InstrumentTrack::gainFor(150.f, 127) == 1.f);                                                    // 超出範圍會夾住
+    float prev = 0.f;
+    bool  rising = true;
+    for (int v = 1; v <= 127; ++v) {
+        const float g = InstrumentTrack::gainFor(100.f, v);
+        rising = rising && g > prev;
+        prev = g;
+    }
+    CHECK(rising);
+    InstrumentTrack t("T");
+    t.setVolume(80.f);
+    CHECK(t.gainFor(127) == InstrumentTrack::gainFor(80.f, 127));
+}
+
 void testChoke() {
     Project  project(kSamples);
     Pattern& p    = project.getPattern(0);   // Kick, Snare, Hi-Hat, Clap
@@ -178,7 +199,9 @@ void testChoke() {
     const auto cut = static_cast<std::size_t>(std::llround(0.125 * kRate));
     bool before = false, after = true;
     for (std::size_t f = 0; f < cut; ++f) before = before || left(pcm, f) != 0;
-    for (std::size_t f = cut + 1; f < cut + 3000; ++f) after = after && left(pcm, f) == 0;
+    // 被切掉後還有 20 ms 淡出（不會「喀」一聲），之後才完全安靜
+    const auto fade = static_cast<std::size_t>(std::llround(InstrumentTrack::kVoiceFadeSeconds * kRate));
+    for (std::size_t f = cut + fade + 1; f < cut + fade + 3000; ++f) after = after && left(pcm, f) == 0;
     CHECK(before && after);
 
     open.setChokeGroup(0);           // 不同組：open hat 繼續響
@@ -191,12 +214,15 @@ void testChoke() {
 void testRatchetExport() {
     Project project = kickProject();
     project.getPattern(0).getTrack(0).getStep(0).setRatchet(2);   // 第 1 格連打 2 下：0 秒和 0.0625 秒
+    project.getPattern(0).getTrack(0).setVolume(70.f);   // 兩下在淡出時會疊在一起；音量小一點，整首不會被壓小
+    const float gain = InstrumentTrack::gainFor(70.f, 127);
     const sf::SoundBuffer kick = loadSample("kick.wav");
     const std::vector<std::int16_t> pcm = WavExporter().render(project);
     const auto second = static_cast<std::size_t>(std::llround(0.0625 * kRate));
-    bool restarted = true;   // 第二下從頭開始（choke 掉第一下）
-    for (std::size_t i = 0; i < 1000; ++i) {
-        restarted = restarted && std::abs(left(pcm, second + i) - kick.getSamples()[i]) <= 1;
+    bool restarted = true;   // 第二下從頭開始（第一下在 20 ms 內淡出）
+    const auto fade = static_cast<std::size_t>(std::llround(InstrumentTrack::kVoiceFadeSeconds * kRate));
+    for (std::size_t i = fade + 1; i < fade + 1000; ++i) {
+        restarted = restarted && std::abs(left(pcm, second + i) - std::lround(kick.getSamples()[i] * gain)) <= 1;
     }
     CHECK(restarted);
 
@@ -218,6 +244,7 @@ int main() {
         {"Pan in WAV export", testPanInWav},
         {"Decay in WAV export", testDecayInWav},
         {"Saved, loaded and copied", testSavedAndCopied},
+        {"Velocity / volume curve", testVelocityCurve},
         {"Choke groups", testChoke},
         {"Ratchet in WAV and save file", testRatchetExport},
     };
