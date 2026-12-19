@@ -26,6 +26,10 @@ public:
     // 記新的一步會清掉 redo（在復原之後又做了新修改，原本的「未來」就不存在了）。
     bool record(std::string snapshot);
 
+    // 換掉「目前」這一份，但不算一步（存檔時音檔被收進專案資料夾，只有路徑變了，
+    // 不應該讓使用者按一次 Ctrl+Z 卻什麼都沒看到變化）
+    void replaceCurrent(std::string snapshot);
+
     bool canUndo() const;
     bool canRedo() const;
     // 回傳要還原的內容；不能復原 / 重做時回傳目前的內容

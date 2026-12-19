@@ -26,8 +26,9 @@
 //           "steps": "x...x...x...x...",           ← x = 打開，. = 關閉，共 16 個字
 //           "velocity": [127, 127, ...] },         ← 每一格的力度 0~127，共 16 個
 //         { "name": "My sound", "volume": 70.0,
-//           "sampleFile": "D:/sounds/my.wav",      ← 自己匯入的音色：記完整路徑
-//           ... } ] } ],
+//           "sampleFile": "my beat_sounds/my.wav", ← 自己匯入的音色：在專案資料夾裡就記相對路徑
+//           ... } ] } ],                              （存檔時 SampleCollector 會先把它複製進去；
+//                                                     不在專案資料夾裡的才記完整路徑，例如舊的檔案）
 //   "song": [0, 0, 1, 0]                           ← 歌曲：每一小節播第幾個 Pattern（可以沒有）
 // }
 // =============================================================================
@@ -38,6 +39,10 @@ public:
     // 要不要把「目前選取哪個 Pattern」寫進去（預設要）。
     // 復原 / 「有沒有沒存的修改」用的快照不寫：只是點選別的 Pattern 不算修改。
     void setIncludeSelection(bool include);
+
+    // 專案檔所在的資料夾：在這個資料夾裡的音檔寫成相對路徑，讀檔時相對路徑也從這裡找。
+    // 空字串 = 不用相對路徑（復原用的快照就是這樣）。loadFromFile() 會自動用檔案所在的資料夾
+    void setProjectFolder(std::string utf8Folder);
 
     std::string formatName() const override;
     std::string fileExtension() const override;
@@ -56,5 +61,6 @@ public:
                          std::vector<std::string>* missingSamples = nullptr) const;
 
 private:
-    bool includeSelection = true;
+    bool        includeSelection = true;
+    std::string projectFolder;
 };

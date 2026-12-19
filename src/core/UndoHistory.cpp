@@ -22,6 +22,8 @@ bool UndoHistory::record(std::string snapshot) {
     return true;
 }
 
+void UndoHistory::replaceCurrent(std::string snapshot) { present = std::move(snapshot); }
+
 bool UndoHistory::canUndo() const { return !undoStack.empty(); }
 
 bool UndoHistory::canRedo() const { return !redoStack.empty(); }

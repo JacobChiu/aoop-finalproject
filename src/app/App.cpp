@@ -2,6 +2,7 @@
 
 #include "core/Lang.h"
 #include "export/MidiExporter.h"
+#include "export/SampleCollector.h"
 #include "export/WavExporter.h"
 
 #include "gui/Theme.h"
@@ -349,11 +350,23 @@ void App::exportWith(const Exporter& format, const platform::FileType& type) {
 
 void App::saveProjectTo(const std::string& path) {
     try {
+        recordHistory();   // 先記下還沒記的修改
+        // 自己匯入的 .wav 複製到「專案名稱_sounds」資料夾，.json 記相對路徑：整個資料夾帶走就能打開
+        const SampleCollector::Result collected = SampleCollector::collect(project, path);
+        exporter.setProjectFolder(std::filesystem::u8path(path).parent_path().generic_u8string());
         exporter.saveToFile(project, path);
         currentFile = path;
-        recordHistory();
+        history.replaceCurrent(takeSnapshot());   // 只有音檔路徑變了，不算一步復原
         history.markSaved();
         updateWindowTitle();
+        if (!collected.failed.empty()) {
+            std::string text = tr("These sounds could not be copied into the project folder.\n"
+                                  "The project still uses them from where they are now:\n");
+            for (const std::string& file : collected.failed) {
+                text += "\n  " + file;
+            }
+            screen.showMessage(tr("Some sounds were not collected"), text);
+        }
     } catch (const ProjectFileError& e) {
         screen.showMessage(tr("Could not save the project"), e.what());
     }

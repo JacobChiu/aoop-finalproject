@@ -81,6 +81,9 @@ public:
     bool               loadWavFile(const std::string& utf8Path);
     bool               hasSample() const;
     const std::string& getWavFilePath() const;   // 尚未載入時為空字串
+    // 組員 B：同一個音檔被複製到別的地方了（存檔時收進專案資料夾），只更新記住的路徑，不重新讀檔。
+    // 不重新讀檔，播放中存檔也不會中斷聲音
+    void relocateSample(std::string newPath);
     float              getSampleDuration() const; // 秒；尚未載入時為 0
 
     // ---- 音量 (0~100) -------------------------------------------------------

@@ -100,6 +100,8 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"Preview", "試聽"},
         {"Step %d  %s  velocity %d  chance %d%%", "第 %d 格  %s  力度 %d  機率 %d%%"},
         {"Chance", "機率"},
+        {"These sounds could not be copied into the project folder.\nThe project still uses them from where they are now:\n", "這些音檔沒辦法複製到專案資料夾，\n專案會繼續使用它們原本的位置：\n"},
+        {"Some sounds were not collected", "有些音檔沒有收進專案資料夾"},
         {"Kit", "鼓組"},
         {"Stop playback to change the kit.", "要先停止播放才能換鼓組。"},
         {"Use for the whole project:", "整個專案換成："},

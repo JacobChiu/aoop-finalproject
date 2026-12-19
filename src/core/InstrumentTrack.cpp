@@ -46,6 +46,12 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
     return *this;
 }
 
+void InstrumentTrack::relocateSample(std::string newPath) {
+    if (hasSample()) {
+        wavFilePath = std::move(newPath);
+    }
+}
+
 // ---- 音色調整（組員 B 加的）-----------------------------------------------------
 
 int InstrumentTrack::getTune() const { return tune; }

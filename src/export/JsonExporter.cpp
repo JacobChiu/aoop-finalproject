@@ -28,7 +28,7 @@ std::optional<std::string> relativeInside(const std::string& file, const std::st
     return relative.generic_u8string();
 }
 
-json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
+json trackToJson(const InstrumentTrack& track, const std::string& samplesDir, const std::string& projectFolder) {
     json out;
     out["name"]   = track.getTrackName();
     out["volume"] = track.getVolume();
@@ -54,6 +54,8 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
     if (track.hasSample()) {
         if (const auto builtin = relativeInside(track.getWavFilePath(), samplesDir)) {
             out["builtinSample"] = *builtin;
+        } else if (const auto local = relativeInside(track.getWavFilePath(), projectFolder)) {
+            out["sampleFile"] = *local;   // 在專案資料夾裡（例如 my beat_sounds/）：整個資料夾搬走也找得到
         } else {
             out["sampleFile"] = fs::u8path(track.getWavFilePath()).generic_u8string();
         }
@@ -103,7 +105,7 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir) {
     return out;
 }
 
-void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesDir,
+void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesDir, const std::string& projectFolder,
                    std::vector<std::string>* missingSamples) {
     if (!in.is_object()) {
         throw ProjectFileError("A track in the file is not valid.");
@@ -124,6 +126,10 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
         samplePath = samplesDir + "/" + in.at("builtinSample").get<std::string>();
     } else if (in.contains("sampleFile")) {
         samplePath = in.at("sampleFile").get<std::string>();
+        // 相對路徑：從專案檔所在的資料夾找（和內建音色一樣用 "/" 接起來）
+        if (!samplePath.empty() && !fs::u8path(samplePath).is_absolute() && !projectFolder.empty()) {
+            samplePath = projectFolder + "/" + samplePath;
+        }
     }
     if (!samplePath.empty() && !track.loadWavFile(samplePath) && missingSamples != nullptr) {
         missingSamples->push_back(samplePath);
@@ -206,7 +212,7 @@ void JsonExporter::write(const Project& project, std::ostream& out) const {
         jsonPattern["name"]   = pattern.getName();
         jsonPattern["tracks"] = json::array();
         for (const InstrumentTrack& track : pattern) {
-            jsonPattern["tracks"].push_back(trackToJson(track, project.getSamplesDir()));
+            jsonPattern["tracks"].push_back(trackToJson(track, project.getSamplesDir(), projectFolder));
         }
         root["patterns"].push_back(std::move(jsonPattern));
     }
@@ -250,7 +256,7 @@ Project JsonExporter::read(std::istream& in, const std::string& samplesDir,
             }
             Pattern pattern(jsonPattern.value("name", std::string("Pattern")));
             for (const json& jsonTrack : jsonPattern.value("tracks", json::array())) {
-                trackFromJson(jsonTrack, pattern, samplesDir, missingSamples);
+                trackFromJson(jsonTrack, pattern, samplesDir, projectFolder, missingSamples);
             }
             project.addPattern(std::move(pattern));
         }
@@ -283,5 +289,11 @@ Project JsonExporter::loadFromFile(const std::string& utf8Path, const std::strin
     if (!in) {
         throw ProjectFileError("Cannot open \"" + utf8Path + "\".");
     }
-    return read(in, samplesDir, missingSamples);
+    JsonExporter reader = *this;   // 相對路徑從這個檔案所在的資料夾找
+    reader.setProjectFolder(fs::u8path(utf8Path).parent_path().generic_u8string());
+    return reader.read(in, samplesDir, missingSamples);
+}
+
+void JsonExporter::setProjectFolder(std::string utf8Folder) {
+    projectFolder = std::move(utf8Folder);
 }
