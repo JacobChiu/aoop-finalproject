@@ -6,6 +6,7 @@
 #include "core/Pattern.h"
 #include "core/Project.h"
 #include "core/PlaybackEngine.h"
+#include "core/Step.h"
 
 #include <functional>
 #include <iostream>
@@ -242,6 +243,79 @@ void testEngineReleasesWhenPatternChanges() {
     engine.stop();
 }
 
+// ---- Step 的選項：機率、連打、條件觸發 ------------------------------------------
+void testStepDefaultsAndClamps() {
+    Step s;
+    CHECK(s.getProbability() == Step::kMaxProbability);
+    CHECK(s.getRatchet() == 1);
+    CHECK(s.getConditionA() == 1 && s.getConditionB() == 1);
+
+    s.setProbability(-5);
+    CHECK(s.getProbability() == 0);
+    s.setProbability(250);
+    CHECK(s.getProbability() == 100);
+
+    s.setRatchet(0);
+    CHECK(s.getRatchet() == 1);
+    s.setRatchet(9);
+    CHECK(s.getRatchet() == Step::kMaxRatchet);
+
+    s.setCondition(3, 9);                // b 夾到 4
+    CHECK(s.getConditionA() == 3 && s.getConditionB() == 4);
+    s.setCondition(5, 2);                // a 不能超過 b
+    CHECK(s.getConditionA() == 2 && s.getConditionB() == 2);
+    s.setCondition(0, 0);
+    CHECK(s.getConditionA() == 1 && s.getConditionB() == 1);
+}
+
+void testConditionTruthTable() {
+    // a:b = 每 b 次播放裡的第 a 次才響。所有組合 × 前 12 次循環全部檢查
+    bool allRight = true;
+    for (int b = 1; b <= Step::kMaxConditionCycle; ++b) {
+        for (int a = 1; a <= b; ++a) {
+            Step s;
+            s.setCondition(a, b);
+            for (int loop = 0; loop < 12; ++loop) {
+                const bool expected = (b == 1) || (loop % b == a - 1);
+                if (s.conditionMet(loop) != expected) {
+                    allRight = false;
+                    std::cerr << "  condition " << a << ":" << b << " loop " << loop << " wrong\n";
+                }
+            }
+        }
+    }
+    CHECK(allRight);
+    Step s;
+    s.setCondition(2, 3);
+    CHECK(!s.conditionMet(-1));          // 還沒開始播（-1）當作第 0 次
+}
+
+void testStepOptionsInPattern() {
+    // 實際放進 Pattern 播放：條件 2:4 只在第 2、6、10 次循環響；機率 0% 永遠不響、100% 每次都響
+    Pattern p("P");
+    p.addTrack("Cond");                  // 先全部加完再拿參考：加音軌可能讓 vector 重新配置
+    p.addTrack("Never");
+    p.addTrack("Always");
+    InstrumentTrack& cond   = p.getTrack(0);
+    InstrumentTrack& never  = p.getTrack(1);
+    InstrumentTrack& always = p.getTrack(2);
+    for (InstrumentTrack* t : {&cond, &never, &always}) {
+        CHECK(t->loadWavFile(kKick));
+        t->setStepActive(0, true);
+    }
+    cond.getStep(0).setCondition(2, 4);
+    never.getStep(0).setProbability(0);
+    always.getStep(0).setProbability(100);
+
+    std::string fired;
+    for (int loop = 0; loop < 12; ++loop) {
+        fired += std::to_string(p.playStep(0));   // 每次循環只播第 0 格
+    }
+    // 每一次：Always 一定響 (1)，Cond 在第 2、6、10 次多響一個 (2)，Never 從不響
+    CHECK(fired == "121112111211");
+    p.stopAll();
+}
+
 }  // namespace
 
 int main() {
@@ -255,6 +329,9 @@ int main() {
         {"Short and long release", testShortAndLongRelease},
         {"releaseNotes() and stop()", testReleaseNotesAndStop},
         {"Changing pattern releases long notes", testEngineReleasesWhenPatternChanges},
+        {"Step defaults and clamps", testStepDefaultsAndClamps},
+        {"Trig condition truth table", testConditionTruthTable},
+        {"Step options inside a pattern", testStepOptionsInPattern},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;
