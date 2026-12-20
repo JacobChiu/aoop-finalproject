@@ -338,7 +338,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 909 鼓組的 hi-hat 和銅鈸 | 合成後降成 6-bit | 909 的大鼓、小鼓、Tom 是類比電路，hi-hat、crash、ride 是 6-bit 取樣（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-909)），所以只有這幾個聲音做 6-bit |
 | SP-1200 風格 | 12-bit、26.04 kHz、drop-sample | E-mu SP-1200 的規格（[Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200)、Rossum 復刻版的[規格表](https://www.rossum-electro.com/products/sp-1200/)）：它的「粗糙、溫暖」來自低取樣率和 12-bit。drop-sample = 重複同一個取樣值、不做內插，跟原機變調的方式一樣，會有疊頻 |
 | 濾波器 | 二階 biquad、Q = 0.707；低通 20 kHz → 150 Hz、高通 20 Hz → 4 kHz，旋鈕對截止頻率是對數的 | 係數公式照 Robert Bristow-Johnson 的〈Audio EQ Cookbook〉（[W3C 版本](https://www.w3.org/TR/audio-eq-cookbook/)）；Q = 1/√2 是 Butterworth，通帶最平、沒有共振突起。人耳對音高是對數感覺，所以旋鈕每一段聽起來變化差不多。音訊引擎的取樣率 SFML 沒有公開，濾波器自己數每秒處理幾個 frame，對到最近的標準取樣率 |
-| 旋律音符的 release | Rhodes、鋼琴 0.4 秒；低音大提琴 0.3 秒；管風琴 0.05 秒；管樂、Synth Lead 0.15 秒；馬林巴、鐵琴、卡林巴等 3 秒（讓它響完） | Rhodes 和低音大提琴直接用原作者 SFZ 檔裡的 `ampeg_release`（jRhodes3d：G3 附近 0.4；Smolken pizz：0.3）；其他照樂器構造：有制音器的鍵盤跟 Rhodes 一樣、風琴放開就停、沒有制音器的敲擊樂器放開還會響。原本一律 20 ms，小節最後的長音一到小節線就被切掉 |
+| 旋律音符的 release | Rhodes、鋼琴 0.4 秒；低音大提琴 0.3 秒；管風琴 0.05 秒；管樂、Synth Lead 0.15 秒；馬林巴、鐵琴、卡林巴等 3 秒（讓它響完） | Rhodes 和低音大提琴直接用原作者 SFZ 檔裡的 `ampeg_release`（jRhodes3d：G3 附近 0.4；Smolken pizz：0.3）；其他照樂器構造：有制音器的鍵盤跟 Rhodes 一樣、風琴放開就停、沒有制音器的敲擊樂器放開還會響。原本一律 20 ms，小節最後的長音一到小節線就被切掉。這是預設值，每條音軌可以在 piano roll 的「餘音」自己調 |
 | WAV 匯出的尾巴 | 最多 4 秒，到上限還沒響完就在最後 0.3 秒淡出 | 原本 2 秒、直接截斷：2.5 秒的 crash 會在檔案結尾「喀」一聲斷掉 |
 | 介面縮放 | 程式宣告 Per-Monitor DPI aware（V2），ImGui 用邏輯座標排版、算圖時乘上縮放（`DisplayFramebufferScale`），字型用同樣的密度畫（`RasterizerDensity`） | 沒宣告 DPI aware 的程式，Windows 會把整個畫面當成圖片放大 125% / 150%，比例對但看起來糊。ImGui-SFML 3.0 在縮放不是 1 時會把裁切範圍乘兩次，`cmake/PatchImGuiSFML.cmake` 下載時修掉 |
 | 字型繪製 | FreeType（有 hinting） | ImGui 內建的 stb_truetype 不做 hinting，筆畫不會對齊像素，18 px 的中文看起來糊糊的；原本中文字還關掉了水平超取樣（OversampleH = 1）。FreeType 本來就是 SFML 的依賴，`IMGUI_ENABLE_FREETYPE` 打開就能用 |
@@ -442,6 +442,7 @@ Range [C2 - B3]   Sample pitch [C3]   [Clear notes]
 | 點左邊琴鍵 | 試聽那個音高 |
 | **Range** | 兩個八度的範圍往上 / 往下移（整條音軌一起移調） |
 | **Sample pitch** | 匯入的 .wav 本身是什麼音。錄的是吉他彈 A3 就設 A3，程式才能算對其他音高 |
+| **Release（餘音）** | 音符結束後還會響多久，0.02~3 秒。預設是每種樂器自己的值（見下方「聲音的參數怎麼來的」）；**拉到最左邊 = 音符結束就停**。存檔會記住，可以 Ctrl+Z，WAV 匯出也照這個設定 |
 | **Clear notes** | 清除這條音軌的所有音符 |
 
 - 同一格可以放好幾個音（和弦），一條音軌最多同時響 8 個音。
