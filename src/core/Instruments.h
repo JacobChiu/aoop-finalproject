@@ -20,6 +20,7 @@ class Pattern;
 //  * octave：piano roll 一開始顯示哪兩個八度（C{octave} ~ B{octave+1}），選在 root 附近，
 //    變調不會太多、聽起來才自然
 //  * gm_program：匯出 MIDI 時用的 General MIDI 音色編號（0 起算）
+//  * release：音符放開後還響幾秒（秒）；沒寫用 InstrumentTrack::kDefaultRelease
 //
 // 跟鼓組（Kit）一樣：加一個樂器只要放音檔、加一筆 JSON，不用改程式。
 // =============================================================================
@@ -39,6 +40,7 @@ struct Instrument {
     int         rootNote  = 60;
     int         octave    = 3;
     int         gmProgram = 0;
+    double      release   = 0.25;
     std::string about;
     std::string aboutZh;
     std::string source;

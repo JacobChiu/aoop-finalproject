@@ -96,6 +96,7 @@ std::vector<Instrument> loadCatalog(const std::string& samplesDir) {
             item.rootNote  = e.value("root", 60);
             item.octave    = e.value("octave", 3);
             item.gmProgram = e.value("gm_program", 0);
+            item.release   = e.value("release", InstrumentTrack::kDefaultRelease);
             item.about     = text(e, "about");
             item.aboutZh   = text(e, "about_zh");
             item.source    = text(e, "source");
@@ -146,6 +147,7 @@ int addTo(Pattern& pattern, const Instrument& instrument, const std::string& sam
     track.setKind(TrackKind::Melody);
     track.setRootNote(instrument.rootNote);
     track.setOctave(instrument.octave);
+    track.setRelease(instrument.release);
     // 「資料夾 + "/" + 相對路徑」：存檔時才認得是內建音色（存成 builtinSample）
     track.loadWavFile(samplesDir + "/" + instrument.relativePath);
     return pattern.getTrackCount() - 1;

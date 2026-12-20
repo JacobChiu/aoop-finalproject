@@ -337,8 +337,31 @@ def synth_instruments():
     ]
 
 
+# 音符放開後還響幾秒（release）。程式會在音符結束時照這個時間淡出，長音才不會在小節線被硬切。
+#  * 有 SFZ 設定可以查的，直接用原作者寫的 ampeg_release：
+#    Rhodes 在 G3 附近是 0.4 秒（jRhodes3d-mono-flac.sfz），低音大提琴撥奏 0.3 秒（d_smolken_rubner_bass_pizz.sfz）
+#  * 其他照樂器本身的構造：
+#    - 有制音器的鍵盤（鋼琴、電鋼琴、Clavi）跟 Rhodes 一樣 0.4 秒
+#    - 管風琴、電風琴放開就停（沒有琴弦或琴鍵在振動），0.05 秒
+#    - 管樂、合成器主旋律 0.15 秒（跟 Synth Lead 合成時自己的 release 一樣）
+#    - 沒有制音器的敲擊和撥弦樂器（馬林巴、鐵琴、卡林巴、顫音琴、Pluck、FM Bell）放開也會繼續響：
+#      用最大值 3 秒，讓取樣自己響完
+#    - Pad 合成時的 release 是 0.4 秒，這裡一樣
+RELEASE = {
+    "bass": 0.3, "guitar": 0.4, "upright_bass": 0.3,
+    "rhodes": 0.4, "grand_piano": 0.4, "fm_piano": 0.4, "clavi": 0.4,
+    "pipe_organ": 0.05, "drawbar_organ": 0.05,
+    "vibraphone": 3.0, "marimba": 3.0, "glockenspiel": 3.0, "kalimba": 3.0, "fm_bell": 3.0, "pluck": 3.0,
+    "tenor_sax": 0.15, "synth_lead": 0.15,
+    "bass_808": 0.3, "acid_bass": 0.1, "log_drum": 0.3, "cowbell_808": 0.3,
+    "pad": 0.4, "chord_stab": 0.2,
+}
+
+
 def main():
     entries = ORIGINAL + recorded_instruments() + synth_instruments()
+    for entry in entries:
+        entry["release"] = RELEASE[entry["id"]]
     (FOLDER / "instruments.json").write_text(
         json.dumps({"instruments": entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("wrote instruments.json with", len(entries), "instruments")

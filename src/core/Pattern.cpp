@@ -320,6 +320,7 @@ Pattern Pattern::duplicate(std::string newName) const {
         dst.setDecay(src.getDecay());
         dst.setPan(src.getPan());
         dst.setFilter(src.getFilter());
+        dst.setRelease(src.getRelease());
         dst.setChokeGroup(src.getChokeGroup());
         for (int i = 0; i < kStepCount; ++i) {
             dst.getStep(i) = src.getStep(i);   // Step 可以直接複製：開關、力度、機率…全部一起

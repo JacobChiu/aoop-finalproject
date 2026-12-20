@@ -27,6 +27,7 @@ struct Hit {
     float                  left   = 1.f;  // Pan：左右聲道的音量
     float                  right  = 1.f;
     int                    filter = 0;    // 音軌的 FILTER 旋鈕（和現場播放用同一個 Filter 類別）
+    double                 release = InstrumentTrack::kVoiceFadeSeconds;   // 到 end 之後淡出幾秒
 };
 
 // 和現場播放（miniaudio 的 balance 模式）一樣：往右轉時左邊變小，往左轉時右邊變小
@@ -162,6 +163,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 hit.end    = at(bar, note.step + note.length);   // 音符多長就響多長
                 hit.gain   = track.gainFor(note.velocity);
                 hit.pitch  = std::pow(2.f, static_cast<float>(track.rowToMidi(note.row) - track.getRootNote()) / 12.f);
+                hit.release = track.getRelease();   // 音符正常結束：照樂器的 release 淡出（和現場一樣）
                 applyTrackSound(hit, track);
                 hits.push_back(hit);
             }
@@ -184,9 +186,11 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
     // ---- 5. 總長度：歌曲結束後讓聲音響完，最多 kTailSeconds 秒 ----
     double length = songEnd;
     for (const Hit& hit : hits) {
-        length = std::max(length, std::min(hit.end + InstrumentTrack::kVoiceFadeSeconds, hit.start + std::min(naturalLength(hit), hit.decay)));
+        length = std::max(length, std::min(hit.end + hit.release, hit.start + std::min(naturalLength(hit), hit.decay)));
     }
-    length = std::min(length, songEnd + kTailSeconds);
+    // 還沒響完就到檔案結尾的聲音：最後 kEndFadeSeconds 一起淡出，不會在檔案結尾「喀」一聲斷掉
+    const bool cutAtEnd = length > songEnd + kTailSeconds;
+    length              = std::min(length, songEnd + kTailSeconds);
     const auto frames = static_cast<std::size_t>(std::ceil(length * kSampleRate));
 
     // ---- 6. 混音：每一個事件加進去（線性內插，處理變調與不同的取樣率）----
@@ -198,8 +202,9 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
         const std::size_t      srcFrames = static_cast<std::size_t>(buffer.getSampleCount()) / srcCh;
         const double           step      = static_cast<double>(buffer.getSampleRate()) / kSampleRate * hit.pitch;
         const auto             first     = static_cast<std::size_t>(std::llround(hit.start * kSampleRate));
-        // 被切掉（同軌下一下 / Choke / 音符結束）的聲音：和現場一樣，從 end 起 kVoiceFadeSeconds 淡出
-        const double           fade      = InstrumentTrack::kVoiceFadeSeconds;
+        // 被切掉（同軌下一下 / Choke）的聲音：和現場一樣，從 end 起 20 ms 淡出；
+        // 旋律音符正常結束：照樂器的 release 淡出
+        const double           fade      = hit.release;
         const double           stopAt    = std::min({hit.end + fade, hit.start + hit.decay, length});
         const auto             last      = static_cast<std::size_t>(std::llround(stopAt * kSampleRate));
         double                 pos       = 0.0;
@@ -227,6 +232,16 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 const float       side = c == 0 ? hit.left : hit.right;
                 const float       raw  = filters[c].process(a + (b - a) * frac);
                 mix[f * kChannels + c] += hit.gain * env * release * side * raw;
+            }
+        }
+    }
+
+    if (cutAtEnd) {
+        const auto fadeFrames = std::min(frames, static_cast<std::size_t>(kEndFadeSeconds * kSampleRate));
+        for (std::size_t i = 0; i < fadeFrames; ++i) {
+            const float k = static_cast<float>(i) / static_cast<float>(fadeFrames);   // 最後一個 frame 是 0
+            for (unsigned c = 0; c < kChannels; ++c) {
+                mix[(frames - 1 - i) * kChannels + c] *= k;
             }
         }
     }

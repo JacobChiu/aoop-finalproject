@@ -30,7 +30,8 @@ class WavExporter : public Exporter {
 public:
     static constexpr unsigned kSampleRate  = 44100;
     static constexpr unsigned kChannels    = 2;
-    static constexpr double   kTailSeconds = 2.0;
+    static constexpr double   kTailSeconds = 4.0;   // 歌曲結束後讓聲音響完，最多幾秒（2.5 秒的 crash 也放得下）
+    static constexpr double   kEndFadeSeconds = 0.3;   // 到了上限還沒響完：最後這麼久淡出
 
     std::string formatName() const override;
     std::string fileExtension() const override;

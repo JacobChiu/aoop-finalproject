@@ -2,6 +2,7 @@
 //
 // 內建音色都是 44.1 kHz 單聲道，所以可以一個取樣點一個取樣點比對：
 // 「第 n 個輸出取樣」應該剛好等於「音色的第 n 個取樣 × 音量 × 力度」。
+#include "core/PlaybackEngine.h"
 #include "core/Project.h"
 #include "export/WavExporter.h"
 
@@ -194,10 +195,44 @@ void testMelodyPitchAndLength() {
         if (std::abs(left(pcm, i) - sample.getSamples()[2 * i]) > 1) doubleSpeed = false;
     }
     CHECK(doubleSpeed);
-    // 音符結束後 20 ms 淡出，然後安靜
-    const std::size_t end = kRate / 4 + static_cast<std::size_t>(std::llround(InstrumentTrack::kVoiceFadeSeconds * kRate));
+    // 音符結束後照 release（預設 0.25 秒）淡出，然後安靜；淡出中聲音越來越小
+    const double      release = bass.getRelease();
+    const std::size_t end     = kRate / 4 + static_cast<std::size_t>(std::llround(release * kRate));
     CHECK(std::abs(left(pcm, kRate / 4 + 1)) > 0);
     CHECK(silentBetween(pcm, end + 1, frameCount(pcm)));
+    auto peakIn = [&pcm](std::size_t from, std::size_t to) {
+        int peak = 0;
+        for (std::size_t i = from; i < to && i < frameCount(pcm); ++i) peak = std::max(peak, std::abs(left(pcm, i)));
+        return peak;
+    };
+    const std::size_t noteEnd = kRate / 4;
+    const std::size_t third   = static_cast<std::size_t>(release * kRate / 3);
+    CHECK(peakIn(noteEnd + third, noteEnd + 2 * third) > 0);   // 放開之後還在響（不是瞬間切掉）
+
+    // release 設短：跟原本一樣 20 ms 就停
+    bass.setRelease(InstrumentTrack::kMinRelease);
+    const std::vector<std::int16_t> shortRelease = WavExporter().render(project);
+    CHECK(silentBetween(shortRelease, kRate / 4 + static_cast<std::size_t>(0.02 * kRate) + 1, frameCount(shortRelease)));
+    bass.setRelease(99.0);
+    CHECK(bass.getRelease() == InstrumentTrack::kMaxRelease);   // 夾住
+}
+
+void testEndOfFileFadesInsteadOfCutting() {
+    Project          project = emptyProject();
+    InstrumentTrack& longOne = project.getPattern(0).addTrack("Long");
+    CHECK(longOne.loadWavFile(kSamples + "/instruments/pad.wav"));   // 3 秒的取樣
+    longOne.setTune(-24);                                            // 降兩個八度：變成 12 秒，超過上限
+    longOne.setStepActive(0, true);
+    const std::vector<std::int16_t> pcm = WavExporter().render(project);
+    // 長度到上限（一小節 + kTailSeconds），最後一個取樣是 0：淡出到底，沒有被硬切
+    const double bar = 16 * PlaybackEngine::stepDurationSeconds(project.getBpm());
+    CHECK(frameCount(pcm) == static_cast<std::size_t>(std::ceil((bar + WavExporter::kTailSeconds) * kRate)));
+    CHECK(left(pcm, frameCount(pcm) - 1) == 0);
+    int nearEnd = 0;
+    for (std::size_t i = frameCount(pcm) - kRate / 2; i < frameCount(pcm) - kRate / 3; ++i) {
+        nearEnd = std::max(nearEnd, std::abs(left(pcm, i)));
+    }
+    CHECK(nearEnd > 0);   // 淡出之前還在響
 }
 
 void testLoudMixIsScaledNotClipped() {
@@ -260,6 +295,7 @@ int main() {
         {"WAV swing", testSwing},
         {"WAV probability is repeatable", testProbabilityIsRepeatable},
         {"WAV melody pitch and length", testMelodyPitchAndLength},
+        {"WAV end of file fades instead of cutting", testEndOfFileFadesInsteadOfCutting},
         {"WAV loud mix is scaled, not clipped", testLoudMixIsScaledNotClipped},
         {"WAV file header", testWavFile},
     };

@@ -39,6 +39,7 @@ void testCatalog() {
         CHECK(item.rootNote >= 0 && item.rootNote <= 127);
         CHECK(item.octave >= InstrumentTrack::kMinOctave && item.octave <= InstrumentTrack::kMaxOctave);
         CHECK(item.gmProgram >= 0 && item.gmProgram <= 127);
+        CHECK(item.release >= InstrumentTrack::kMinRelease && item.release <= InstrumentTrack::kMaxRelease);
         // piano roll 一開始的兩個八度要包含 root 附近：變調不超過一個八度多一點才自然
         const int low = (item.octave + 1) * 12;
         CHECK(item.rootNote >= low - 12 && item.rootNote <= low + InstrumentTrack::kNoteRows + 12);
@@ -87,14 +88,21 @@ void testAddToPattern() {
     CHECK(track.getRootNote() == 48 && track.getOctave() == 2);
     CHECK(track.hasSample());
     CHECK(instruments::findByTrack(track, kSamples) == bass);
+    CHECK(track.getRelease() == bass->release);   // release 跟著樂器
+    // 管風琴放開就停、馬林巴放開還會響
+    const instruments::Instrument* organ   = instruments::find(kSamples, "pipe_organ");
+    const instruments::Instrument* marimba = instruments::find(kSamples, "marimba");
+    CHECK(organ != nullptr && marimba != nullptr && organ->release < 0.1 && marimba->release >= 1.0);
     CHECK(instruments::findByTrack(p.getTrack(0), kSamples) == nullptr);   // 鼓不是樂器
 
     // 存檔：內建樂器用相對路徑，讀回來還認得
     std::stringstream file;
     JsonExporter().write(project, file);
     CHECK(file.str().find("\"builtinSample\": \"bass.wav\"") != std::string::npos);
+    CHECK(file.str().find("\"release\": 0.3") != std::string::npos);   // 存檔記住 release
     const Project loaded = JsonExporter().read(file, kSamples);
     CHECK(instruments::findByTrack(loaded.getPattern(0).getTrack(4), kSamples) == bass);
+    CHECK(loaded.getPattern(0).getTrack(4).getRelease() == bass->release);
 }
 
 }  // namespace

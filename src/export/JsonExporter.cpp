@@ -40,6 +40,9 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir, co
     if (track.getDecay() != InstrumentTrack::kMaxDecay) {
         out["decay"] = track.getDecay();
     }
+    if (track.isMelody() && track.getRelease() != InstrumentTrack::kDefaultRelease) {
+        out["release"] = track.getRelease();   // 旋律的 release 秒數：預設值就不寫
+    }
     if (track.getFilter() != 0) {
         out["filter"] = track.getFilter();   // 濾波旋鈕：0（關）就不寫
     }
@@ -132,6 +135,7 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
     track.setDecay(in.value("decay", InstrumentTrack::kMaxDecay));
     track.setPan(in.value("pan", 0));
     track.setFilter(in.value("filter", 0));
+    track.setRelease(in.value("release", InstrumentTrack::kDefaultRelease));
     track.setChokeGroup(in.value("choke", 0));
 
     std::string samplePath;

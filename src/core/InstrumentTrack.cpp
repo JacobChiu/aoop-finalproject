@@ -35,6 +35,7 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         pan         = other.pan;
         chokeGroup  = other.chokeGroup;
         filterAmount = std::move(other.filterAmount);
+        release     = other.release;
         drumAge     = other.drumAge;
         drumGain    = other.drumGain;
         drumPitch   = other.drumPitch;
@@ -76,6 +77,21 @@ void InstrumentTrack::setFilter(int amount) {
         filterAmount = std::make_shared<std::atomic<int>>(0);
     }
     filterAmount->store(std::clamp(amount, Filter::kMinAmount, Filter::kMaxAmount));
+}
+
+// ---- Release（組員 B 加的）-----------------------------------------------------------
+double InstrumentTrack::getRelease() const { return release; }
+
+void InstrumentTrack::setRelease(double seconds) { release = std::clamp(seconds, kMinRelease, kMaxRelease); }
+
+void InstrumentTrack::releaseNotes() {
+    for (Voice& voice : voices) {
+        if (voice.stepsLeft > 0 && voice.fadeLeft < 0.0) {
+            voice.stepsLeft = 0;
+            voice.fadeLeft  = release;
+            voice.fadeTotal = release;
+        }
+    }
 }
 
 // 每個 sf::Sound 後面接一個濾波器（SFML 3 的 effect processor，在音訊執行緒上跑）。
@@ -164,8 +180,10 @@ void InstrumentTrack::fadeOut() {
         tailFadeLeft = kVoiceFadeSeconds;
     }
     for (Voice& voice : voices) {
-        if (voice.sound && voice.sound->getStatus() == sf::SoundSource::Status::Playing && voice.fadeLeft < 0.0) {
+        if (voice.sound && voice.sound->getStatus() == sf::SoundSource::Status::Playing &&
+            (voice.fadeLeft < 0.0 || voice.fadeLeft > kVoiceFadeSeconds)) {   // release 中的也一起切掉
             voice.fadeLeft  = kVoiceFadeSeconds;
+            voice.fadeTotal = kVoiceFadeSeconds;
             voice.stepsLeft = 0;
         }
     }
@@ -193,7 +211,7 @@ void InstrumentTrack::update(double deltaSeconds) {
                 voice.sound->stop();
                 voice.fadeLeft = -1.0;
             } else {
-                voice.sound->setVolume(100.f * voice.gain * static_cast<float>(voice.fadeLeft / kVoiceFadeSeconds));
+                voice.sound->setVolume(100.f * voice.gain * static_cast<float>(voice.fadeLeft / voice.fadeTotal));
             }
         }
     }
@@ -513,7 +531,8 @@ bool InstrumentTrack::playMelodyStep(int step) {
             voice.stepsLeft -= advanced;
             if (voice.stepsLeft <= 0) {
                 voice.stepsLeft = 0;
-                voice.fadeLeft  = kVoiceFadeSeconds;   // 組員 B：音符結束時淡出，不是瞬間切掉
+                voice.fadeLeft  = release;   // 組員 B：音符結束時照樂器的 release 淡出，不是瞬間切掉
+                voice.fadeTotal = release;
             }
         }
     }

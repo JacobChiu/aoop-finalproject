@@ -117,6 +117,11 @@ public:
     // 播放中轉也會馬上聽到；濾波器本身在 core/Filter（WAV 匯出用同一個）
     int  getFilter() const;
     void setFilter(int amount);
+    // Release 秒數（內建樂器由 instruments.json 決定）
+    double getRelease() const;
+    void   setRelease(double seconds);
+    // 還按著的音符全部「放開」：用 release 自然淡出（換小節、換 Pattern 時用，不像 fadeOut 那樣 20 ms 切掉）
+    void releaseNotes();
     int  getChokeGroup() const;
     void setChokeGroup(int group);
     float tuneRatio() const;       // 2^(tune / 12)：播放速度要乘上的倍數
@@ -140,6 +145,11 @@ public:
     // 聲音被切掉時（同一軌下一下、Choke、旋律音符結束、靜音）不是瞬間停止，而是用這段時間淡出，
     // 避免「喀」一聲。20 ms 是取樣器常見的預設值（例如 HISE 的 voice fade time）
     static constexpr double kVoiceFadeSeconds = 0.020;
+    // Release（組員 B 加的）：旋律音符「放開」之後還響多久才淡出完。
+    // 被切掉（換音、Choke、靜音）一樣是上面的 20 ms；正常結束的音符用 release，長音才不會在小節線被硬切
+    static constexpr double kDefaultRelease = 0.25;
+    static constexpr double kMinRelease     = 0.02;
+    static constexpr double kMaxRelease     = 3.0;
     // 讓正在響的聲音淡出（Choke、換 Pattern 時的旋律尾音用）；stop() 是馬上停止
     void fadeOut();
 
@@ -208,6 +218,7 @@ private:
         float                      gain      = 0.f;   // 開始時的音量
         float                      pitch     = 1.f;
         double                     fadeLeft  = -1.0;  // ≥ 0：正在淡出，還剩幾秒（組員 B 加的）
+        double                     fadeTotal = kVoiceFadeSeconds;   // 這次淡出總共幾秒（20 ms 或 release）
     };
 
     std::string                       trackName;
@@ -221,6 +232,7 @@ private:
     // 組員 B：濾波旋鈕的位置。音訊執行緒（濾波器）也會讀，所以用 atomic；
     // 用 shared_ptr 是因為每個 sf::Sound 的濾波器都要拿著它（音軌搬家時位址會變）
     std::shared_ptr<std::atomic<int>> filterAmount = std::make_shared<std::atomic<int>>(0);
+    double                            release      = kDefaultRelease;   // 組員 B：音符放開後的淡出
     double                            drumAge  = 0.0;  // 鼓的聲音響了幾秒
     float                             drumGain = 0.f;
     float                             drumPitch = 1.f;

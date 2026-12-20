@@ -11,7 +11,8 @@
       "about": "Round electric bass.",
       "about_zh": "圓潤的電貝斯。",
       "source": "assets/samples (original project sounds)",
-      "license": "Original work"
+      "license": "Original work",
+      "release": 0.3
     },
     {
       "id": "guitar",
@@ -24,7 +25,8 @@
       "about": "Plucked acoustic guitar.",
       "about_zh": "撥弦的木吉他。",
       "source": "assets/samples (original project sounds)",
-      "license": "Original work"
+      "license": "Original work",
+      "release": 0.4
     },
     {
       "id": "upright_bass",
@@ -37,7 +39,8 @@
       "about": "Plucked double bass. Jazz, soul, lo-fi.",
       "about_zh": "撥奏的低音大提琴。爵士、靈魂樂、Lo-fi。",
       "source": "D. Smolken (pizz C3)",
-      "license": "CC0 (D. Smolken, https://github.com/sfzinstruments/dsmolken.double-bass)"
+      "license": "CC0 (D. Smolken, https://github.com/sfzinstruments/dsmolken.double-bass)",
+      "release": 0.3
     },
     {
       "id": "rhodes",
@@ -50,7 +53,8 @@
       "about": "Warm electric piano. Soul, neo-soul, lo-fi, house chords.",
       "about_zh": "溫暖的電鋼琴。靈魂樂、Neo-soul、Lo-fi、House 的和弦。",
       "source": "jRhodes3d (G3)",
-      "license": "CC BY 4.0, Jeff Learman (https://github.com/sfzinstruments/jlearman.jRhodes3d)"
+      "license": "CC BY 4.0, Jeff Learman (https://github.com/sfzinstruments/jlearman.jRhodes3d)",
+      "release": 0.4
     },
     {
       "id": "grand_piano",
@@ -63,7 +67,8 @@
       "about": "Steinway B grand piano.",
       "about_zh": "Steinway B 平台鋼琴。",
       "source": "VCSL Grand Piano, Steinway B (C4)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 0.4
     },
     {
       "id": "fm_piano",
@@ -76,7 +81,8 @@
       "about": "Yamaha TX81Z FM electric piano. The glassy 80s ballad sound.",
       "about_zh": "Yamaha TX81Z 的 FM 電鋼琴。80 年代抒情歌那種透亮的聲音。",
       "source": "VCSL TX81Z FM Piano (C4)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 0.4
     },
     {
       "id": "clavi",
@@ -89,7 +95,8 @@
       "about": "Funky plucked keyboard (TX81Z Clavisynth).",
       "about_zh": "很 Funk 的撥弦鍵盤（TX81Z Clavisynth）。",
       "source": "VCSL TX81Z Clavisynth (C2)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 0.4
     },
     {
       "id": "pipe_organ",
@@ -102,7 +109,8 @@
       "about": "Soft pipe organ. Holds as long as the note.",
       "about_zh": "柔和的管風琴。音符多長就響多久。",
       "source": "VCSL Pipe Organ, quiet (C3)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 0.05
     },
     {
       "id": "vibraphone",
@@ -115,7 +123,8 @@
       "about": "Soft-mallet vibraphone. Jazz and lounge.",
       "about_zh": "軟槌顫音琴。爵士、Lounge。",
       "source": "VCSL Vibraphone, soft mallets (D4)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 3.0
     },
     {
       "id": "marimba",
@@ -128,7 +137,8 @@
       "about": "Wooden marimba. Bright, short notes.",
       "about_zh": "木頭馬林巴。明亮、短短的音。",
       "source": "VCSL Marimba (C4)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 3.0
     },
     {
       "id": "glockenspiel",
@@ -141,7 +151,8 @@
       "about": "Little metal bells. Sparkly top lines.",
       "about_zh": "小小的鐵片琴。亮晶晶的高音旋律。",
       "source": "VCSL Glockenspiel (C5)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 3.0
     },
     {
       "id": "kalimba",
@@ -154,7 +165,8 @@
       "about": "Kenyan thumb piano. Soft and plucky.",
       "about_zh": "肯亞的拇指琴。柔和、顆粒感。",
       "source": "VCSL Kalimba, Kenya (key 2, tuned to C#5)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 3.0
     },
     {
       "id": "tenor_sax",
@@ -167,7 +179,8 @@
       "about": "Tenor saxophone, no vibrato. Holds as long as the note.",
       "about_zh": "次中音薩克斯風（沒有抖音）。音符多長就響多久。",
       "source": "VCSL Tenor Saxophone (C3)",
-      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)"
+      "license": "CC0 (Versilian Community Sample Library, https://github.com/sgossner/VCSL)",
+      "release": 0.15
     },
     {
       "id": "bass_808",
@@ -180,7 +193,8 @@
       "about": "Long booming 808 bass. Trap, drill, phonk.",
       "about_zh": "長長的 808 低音。Trap、Drill、Phonk。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.3
     },
     {
       "id": "acid_bass",
@@ -193,7 +207,8 @@
       "about": "Squelchy saw bass with a resonant filter, in the style of the TB-303.",
       "about_zh": "帶共振濾波的鋸齒波低音，TB-303 的那種「嘰嘰」聲。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.1
     },
     {
       "id": "log_drum",
@@ -206,7 +221,8 @@
       "about": "Woody FM bass that plays the bassline in amapiano.",
       "about_zh": "木頭敲擊感的 FM 低音，Amapiano 的低音線。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.3
     },
     {
       "id": "drawbar_organ",
@@ -219,7 +235,8 @@
       "about": "Hammond-style organ, drawbars 888000000.",
       "about_zh": "Hammond 風格的電風琴（拉桿 888000000）。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.05
     },
     {
       "id": "fm_bell",
@@ -232,7 +249,8 @@
       "about": "Glassy FM bell (1 : 3.5 ratio).",
       "about_zh": "透亮的 FM 鐘聲（1 : 3.5）。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 3.0
     },
     {
       "id": "pad",
@@ -245,7 +263,8 @@
       "about": "Soft supersaw pad that fades in. Holds as long as the note.",
       "about_zh": "柔和的 supersaw 鋪底，慢慢進來，音符多長就響多久。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.4
     },
     {
       "id": "pluck",
@@ -258,7 +277,8 @@
       "about": "Plucked string made with Karplus-Strong synthesis.",
       "about_zh": "用 Karplus-Strong 合成的撥弦聲。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 3.0
     },
     {
       "id": "chord_stab",
@@ -271,7 +291,8 @@
       "about": "A whole minor-7 chord on every note. House and rave stabs.",
       "about_zh": "每個音符就是一整個小七和弦。House、Rave 的和弦打擊。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.2
     },
     {
       "id": "synth_lead",
@@ -284,7 +305,8 @@
       "about": "Bright detuned saw lead.",
       "about_zh": "明亮、稍微走音的鋸齒波主旋律。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.15
     },
     {
       "id": "cowbell_808",
@@ -297,7 +319,8 @@
       "about": "The 808 cowbell, playable as a melody. Phonk.",
       "about_zh": "可以彈旋律的 808 cowbell。Phonk。",
       "source": "Synthesized",
-      "license": "Original work (synthesized by tools/make_instruments.py)"
+      "license": "Original work (synthesized by tools/make_instruments.py)",
+      "release": 0.3
     }
   ]
 }

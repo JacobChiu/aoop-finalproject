@@ -326,6 +326,8 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 909 鼓組的 hi-hat 和銅鈸 | 合成後降成 6-bit | 909 的大鼓、小鼓、Tom 是類比電路，hi-hat、crash、ride 是 6-bit 取樣（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-909)），所以只有這幾個聲音做 6-bit |
 | SP-1200 風格 | 12-bit、26.04 kHz、drop-sample | E-mu SP-1200 的規格（[Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200)、Rossum 復刻版的[規格表](https://www.rossum-electro.com/products/sp-1200/)）：它的「粗糙、溫暖」來自低取樣率和 12-bit。drop-sample = 重複同一個取樣值、不做內插，跟原機變調的方式一樣，會有疊頻 |
 | 濾波器 | 二階 biquad、Q = 0.707；低通 20 kHz → 150 Hz、高通 20 Hz → 4 kHz，旋鈕對截止頻率是對數的 | 係數公式照 Robert Bristow-Johnson 的〈Audio EQ Cookbook〉（[W3C 版本](https://www.w3.org/TR/audio-eq-cookbook/)）；Q = 1/√2 是 Butterworth，通帶最平、沒有共振突起。人耳對音高是對數感覺，所以旋鈕每一段聽起來變化差不多。音訊引擎的取樣率 SFML 沒有公開，濾波器自己數每秒處理幾個 frame，對到最近的標準取樣率 |
+| 旋律音符的 release | Rhodes、鋼琴 0.4 秒；低音大提琴 0.3 秒；管風琴 0.05 秒；管樂、Synth Lead 0.15 秒；馬林巴、鐵琴、卡林巴等 3 秒（讓它響完） | Rhodes 和低音大提琴直接用原作者 SFZ 檔裡的 `ampeg_release`（jRhodes3d：G3 附近 0.4；Smolken pizz：0.3）；其他照樂器構造：有制音器的鍵盤跟 Rhodes 一樣、風琴放開就停、沒有制音器的敲擊樂器放開還會響。原本一律 20 ms，小節最後的長音一到小節線就被切掉 |
+| WAV 匯出的尾巴 | 最多 4 秒，到上限還沒響完就在最後 0.3 秒淡出 | 原本 2 秒、直接截斷：2.5 秒的 crash 會在檔案結尾「喀」一聲斷掉 |
 | 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
 
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）
@@ -333,6 +335,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 檔案 | 改了什麼 | 為什麼 |
 |---|---|---|
 | `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set；加條件觸發 `conditionA` / `conditionB`、`setCondition()`、`conditionMet()` | 機率格、連打、條件觸發 |
+| `InstrumentTrack.h/.cpp` | 加 Release：`release`、`getRelease()` / `setRelease()`、`releaseNotes()`；音符正常結束改用 release 淡出（原本一律 20 ms），每個發聲器記住這次淡出的總長 `fadeTotal` | 小節最後的長音不會被硬切 |
 | `InstrumentTrack.h/.cpp` | 加 FILTER：`filterAmount`（`shared_ptr<atomic<int>>`，音訊執行緒也會讀）、`getFilter()` / `setFilter()`；所有 `sf::Sound` 改由 `makeSound()` 建立，接上 `core/Filter` 的濾波器（SFML 3 effect processor） | 每軌濾波器 |
 | `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製）；加 `relocateSample()`（只改記住的路徑）；加 `gainFor()`（GM / DLS 力度曲線）和 `fadeOut()`，再打一下時舊的聲音換到第二個 `sf::Sound` 淡出 20 ms、旋律音符結束也淡出（原本是瞬間停止） | Mute / Solo、Tune / Decay / Pan、Choke、存檔收集音檔、聲音不「喀」、大小聲符合規格 |
 | `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
@@ -769,6 +772,7 @@ D:/作業/my beat_sounds/我的大鼓.wav      ← 存檔時自動複製進來
 | `ratchet` | 每一格連打幾下 1~4；全部 1 就不寫 |
 | `tune` / `decay` / `pan` / `choke` | 音色調整；是預設值（0 / 100 / 0 / 0）就不寫 |
 | `filter` | 濾波旋鈕 -100~100（負 = 低通、正 = 高通）；0 就不寫 |
+| `release` | 旋律音軌：音符放開後還響幾秒；預設 0.25 就不寫 |
 | `chance` | 每一格的機率 0~100；全部 100% 就不寫 |
 | `condition` | 每一格的條件觸發 `"A:B"`（例如 `"1:2"`）；全部 `"1:1"` 就不寫，舊存檔沒有這個欄位 = 每次都響 |
 | `mute` / `solo` | 只有打開時才寫 `true` |

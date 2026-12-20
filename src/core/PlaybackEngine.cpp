@@ -143,7 +143,7 @@ int PlaybackEngine::getQueuedPatternIndex() const {
 void PlaybackEngine::triggerCurrentStep() {
     playingPattern = resolvePatternToPlay();
     if (soundingPattern != playingPattern) {
-        stopMelodyTails(soundingPattern);   // 換 Pattern 了：舊的旋律長音不要拖到新的小節
+        stopMelodyTails(soundingPattern);   // 換 Pattern 了：舊的旋律長音放開，不要拖到新的小節
         soundingPattern = playingPattern;
     }
     lastSoundedCount = project->getPattern(playingPattern).playStep(currentStep);
@@ -169,7 +169,7 @@ void PlaybackEngine::stopMelodyTails(int patternIndex) {
     }
     for (InstrumentTrack& track : project->getPattern(patternIndex)) {
         if (track.isMelody()) {
-            track.fadeOut();   // 只停旋律；鼓的尾音（例如銅鈸）讓它自然響完
+            track.releaseNotes();   // 只放開旋律（照 release 淡出）；鼓的尾音（例如銅鈸）讓它自然響完
         }
     }
 }
