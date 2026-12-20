@@ -118,6 +118,12 @@ void PatternEditorPanel::draw(const ImVec2& pos, const ImVec2& size, Pattern& pa
 
     ImGui::End();
     drawPianoRoll(pattern, highlightStep);   // 獨立的浮動視窗，畫在編輯區上面
+    if (const int added = slicer.draw(pattern, locked); added > 0) {
+        char text[256];
+        std::snprintf(text, sizeof(text), tr("Added %d slices of \"%s\" as tracks."), added,
+                      slicer.getSourceName().c_str());
+        setStatus(text, false);
+    }
 }
 
 // =============================================================================
@@ -521,6 +527,13 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
                         widgets::Icon::Note)) {
         ImGui::OpenPopup(kAddMelodyMenu);
     }
+    ImGui::SameLine();
+    if (widgets::button(widgets::withoutPlus(tr("+ Slice a sample...")), ImVec2(0.f, 0.f), widgets::ButtonKind::Normal,
+                        widgets::Icon::Wave)) {
+        requestWavFor(kSliceTarget);
+    }
+    ImGui::SetItemTooltip("%s", tr("Load a longer .wav (for example a drum loop), cut it into slices and turn each "
+                                   "slice into a track"));
     ImGui::EndDisabled();
     drawAddMelodyMenu(pattern);
 
@@ -540,6 +553,16 @@ void PatternEditorPanel::drawFooter(Pattern& pattern, bool locked) {
 void PatternEditorPanel::setStatus(std::string text, bool isError) {
     statusText    = std::move(text);
     statusIsError = isError;
+}
+
+// 「切取樣」：選好的 .wav 交給 slicer 視窗
+void PatternEditorPanel::openSlicer(const std::string& path) {
+    if (!slicer.open(path)) {
+        char text[512];
+        std::snprintf(text, sizeof(text), tr("Could not load \"%s\" for slicing. Is it a valid .wav file?"),
+                      fileNameOf(path).c_str());
+        setStatus(text, true);
+    }
 }
 
 // =============================================================================
@@ -620,6 +643,8 @@ void PatternEditorPanel::applyPendingLoad(Pattern& pattern, bool locked) {
         addTrackFromFile(pattern, path, false);
     } else if (target == kNewMelodyTarget) {
         addTrackFromFile(pattern, path, true);
+    } else if (target == kSliceTarget) {
+        openSlicer(path);
     } else if (target >= 0 && target < pattern.getTrackCount()) {
         loadInto(pattern.getTrack(target), path);
     }
@@ -658,7 +683,7 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
     if (!ImGui::BeginPopupModal(tr(kPathPopupId), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
-    const bool valid = pathTarget == kNewTrackTarget || pathTarget == kNewMelodyTarget ||
+    const bool valid = pathTarget == kNewTrackTarget || pathTarget == kNewMelodyTarget || pathTarget == kSliceTarget ||
                        (pathTarget >= 0 && pathTarget < pattern.getTrackCount());
     if (locked || !valid) {
         pathTarget = -1;
@@ -674,6 +699,8 @@ void PatternEditorPanel::drawPathPopup(Pattern& pattern, bool locked) {
         const std::string path = pathBuffer.data();
         if (pathTarget == kNewTrackTarget) {
             addTrackFromFile(pattern, path, false);
+        } else if (pathTarget == kSliceTarget) {
+            openSlicer(path);
         } else if (pathTarget == kNewMelodyTarget) {
             addTrackFromFile(pattern, path, true);
         } else {

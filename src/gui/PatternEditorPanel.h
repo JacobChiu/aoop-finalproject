@@ -2,6 +2,7 @@
 
 #include "core/Instruments.h"
 #include "core/Pattern.h"
+#include "gui/SlicerWindow.h"
 
 #include <imgui.h>
 
@@ -59,6 +60,8 @@ private:
 
     static constexpr int kNewTrackTarget = -2;   // 「從 .wav 新增音軌」
     static constexpr int kNewMelodyTarget = -3;  // 「從單音 .wav 新增旋律音軌」
+    static constexpr int kSliceTarget     = -4;  // 「切取樣」：選好的 .wav 交給 slicer 視窗
+    void openSlicer(const std::string& path);
 
     std::array<char, 64> newTrackName{};
 
@@ -92,4 +95,6 @@ private:
     const Pattern* pianoRollPattern = nullptr;
     bool           pianoRollAppear  = false;   // 剛打開：把視窗放到畫面中間
     int            dragNote         = -1;      // 正在拖曳拉長的音符 index
+
+    SlicerWindow slicer;   // 「切取樣」浮動視窗
 };
