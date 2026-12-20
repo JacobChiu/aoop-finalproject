@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <random>
@@ -101,7 +102,8 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
         auto               it   = buffers.find(path);
         if (it == buffers.end()) {
             sf::SoundBuffer buffer;
-            if (!buffer.loadFromFile(path) || buffer.getSampleCount() == 0) {
+            // u8path：路徑是 UTF-8，Windows 上直接給字串會被當成 Big5，中文資料夾會丟例外
+            if (!buffer.loadFromFile(std::filesystem::u8path(path)) || buffer.getSampleCount() == 0) {
                 return nullptr;   // 讀不到：這條音軌就沒有聲音，和播放時一樣
             }
             it = buffers.emplace(path, std::move(buffer)).first;

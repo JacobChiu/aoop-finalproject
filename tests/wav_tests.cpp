@@ -54,7 +54,7 @@ bool silentBetween(const std::vector<std::int16_t>& pcm, std::size_t from, std::
 
 sf::SoundBuffer loadSample(const std::string& name) {
     sf::SoundBuffer buffer;
-    if (!buffer.loadFromFile(kSamples + "/" + name)) {
+    if (!buffer.loadFromFile(std::filesystem::u8path(kSamples + "/" + name))) {
         std::cerr << "  cannot load " << name << "\n";
     }
     return buffer;
