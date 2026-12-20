@@ -7,9 +7,11 @@
 
 #include "gui/Theme.h"
 #include "platform/FileDialog.h"
+#include "platform/Display.h"
 #include "platform/Paths.h"
 
 #include <SFML/Window/Event.hpp>
+#include <SFML/Window/Mouse.hpp>
 #include <SFML/Window/VideoMode.hpp>
 #include <imgui-SFML.h>
 #include <imgui.h>
@@ -76,10 +78,12 @@ App::App()
 
     ImGui::GetIO().IniFilename = nullptr;   // 版面是固定的，不需要存 imgui.ini
     theme::apply();
-    theme::loadFonts();
-    if (!ImGui::SFML::UpdateFontTexture()) {
-        throw std::runtime_error("ImGui-SFML font texture creation failed");
-    }
+
+    // 使用者設定：語言、介面大小。視窗建立之後 SFML 已經把程式設成 DPI aware，這時才拿得到真正的縮放比例
+    settings = Settings::load(platform::settingsPath());
+    lang::setLanguage(settings.language == "en" ? lang::Language::English : lang::Language::Chinese);
+    systemScale = platform::systemUiScale();
+    applyUiScale(/*resizeWindow=*/true);
     engine.getMetronome().load(samplesDir);   // 節拍器的聲音（metronome_hi / lo.wav）
     snapshotter.setIncludeSelection(false);   // 只是點選別的 Pattern 不算修改
     history.reset(takeSnapshot());
@@ -93,6 +97,31 @@ App::~App() {
     }
 }
 
+void App::applyUiScale(bool resizeWindow) {
+    const float previous = uiScale;
+    uiScale              = settings.effectiveScale(systemScale);
+    screen.setUiScale(settings.uiScalePercent, systemScale);
+    theme::loadFonts(uiScale);
+    if (!ImGui::SFML::UpdateFontTexture()) {
+        throw std::runtime_error("ImGui-SFML font texture creation failed");
+    }
+    if (!resizeWindow) {
+        return;
+    }
+    // 視窗跟著放大，裡面的版面（邏輯大小）不變；太大就縮到螢幕放得下
+    const sf::Vector2u desktop = sf::VideoMode::getDesktopMode().size;
+    const sf::Vector2f logical = sf::Vector2f(window.getSize()) / previous;
+    const unsigned int width =
+        std::min(static_cast<unsigned int>(logical.x * uiScale), desktop.x * 95 / 100);
+    const unsigned int height =
+        std::min(static_cast<unsigned int>(logical.y * uiScale), desktop.y * 90 / 100);
+    window.setSize({std::max(width, 640u), std::max(height, 480u)});
+    window.setPosition({static_cast<int>(desktop.x - window.getSize().x) / 2,
+                        static_cast<int>(desktop.y - window.getSize().y) / 2});
+}
+
+void App::saveSettings() { settings.save(platform::settingsPath()); }
+
 int App::run() {
     frameClock.restart();
     while (window.isOpen()) {
@@ -102,7 +131,16 @@ int App::run() {
         }
 
         const sf::Time elapsed = frameClock.restart();
-        ImGui::SFML::Update(window, elapsed);
+        if (uiScale == 1.f) {
+            ImGui::SFML::Update(window, elapsed);
+        } else {
+            // 介面放大：ImGui 看到的是「邏輯」大小和滑鼠位置（像素 ÷ 倍數），算圖時再乘回去
+            const sf::Vector2i mouse = sf::Mouse::getPosition(window);
+            ImGui::SFML::Update(sf::Vector2i(static_cast<int>(static_cast<float>(mouse.x) / uiScale),
+                                             static_cast<int>(static_cast<float>(mouse.y) / uiScale)),
+                                sf::Vector2f(window.getSize()) / uiScale, elapsed);
+        }
+        ImGui::GetIO().DisplayFramebufferScale = ImVec2(uiScale, uiScale);
         engine.update(elapsed.asSeconds());   // 播放引擎：時間到了就播下一格
         pads.update(elapsed.asSeconds());     // 打擊墊燈慢慢變暗
 
@@ -125,6 +163,18 @@ int App::run() {
 
         // 畫面顯示完才處理動作（開檔 / 存檔視窗會停住程式，等使用者選好）
         handleAction(action);
+
+        // 介面大小、語言改了：套用並記下來（字型要在兩個畫面之間重建）
+        if (const int requested = screen.takeUiScaleRequest(); requested >= 0) {
+            settings.uiScalePercent = requested;
+            applyUiScale(/*resizeWindow=*/true);
+            saveSettings();
+        }
+        const std::string language = lang::getLanguage() == lang::Language::English ? "en" : "zh";
+        if (language != settings.language) {
+            settings.language = language;
+            saveSettings();
+        }
     }
     return 0;
 }
@@ -134,7 +184,15 @@ void App::processEvents() {
     using MenuAction = MainScreen::MenuAction;
 
     while (const std::optional event = window.pollEvent()) {
-        ImGui::SFML::ProcessEvent(window, *event);
+        if (const auto* moved = event->getIf<sf::Event::MouseMoved>(); moved != nullptr && uiScale != 1.f) {
+            // 介面放大時，滑鼠座標也換成邏輯座標（和 Update 裡的一樣）
+            const sf::Event scaled = sf::Event::MouseMoved{
+                {static_cast<int>(static_cast<float>(moved->position.x) / uiScale),
+                 static_cast<int>(static_cast<float>(moved->position.y) / uiScale)}};
+            ImGui::SFML::ProcessEvent(window, scaled);
+        } else {
+            ImGui::SFML::ProcessEvent(window, *event);
+        }
 
         // 點滑鼠、按鍵、捲動都可能改到東西：之後檢查要不要記一步復原
         if (event->is<sf::Event::MouseButtonReleased>() || event->is<sf::Event::KeyPressed>() ||

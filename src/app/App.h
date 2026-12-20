@@ -3,6 +3,7 @@
 #include "core/DrumPads.h"
 #include "core/PlaybackEngine.h"
 #include "core/Project.h"
+#include "core/Settings.h"
 #include "core/UndoHistory.h"
 #include "export/JsonExporter.h"
 #include "platform/FileDialog.h"
@@ -54,6 +55,12 @@ private:
     void exportWith(const Exporter& format, const platform::FileType& type);
     void updateWindowTitle();
 
+    // ---- 介面大小（組員 B）------------------------------------------------------
+    // 畫面用真正的螢幕像素畫（不會被 Windows 放大到糊掉），整個介面放大 uiScale 倍：
+    // ImGui 用「邏輯座標」排版（跟 100% 時一樣），算圖時乘上 uiScale，字型也用這個密度畫
+    void applyUiScale(bool resizeWindow);
+    void saveSettings();
+
     // ---- 復原 / 重做 -----------------------------------------------------------
     std::string takeSnapshot() const;
     void        recordHistory();                       // 內容有變就記成新的一步
@@ -74,4 +81,7 @@ private:
     MainScreen::MenuAction pendingAction  = MainScreen::MenuAction::None;   // 快捷鍵要求的動作
     MainScreen::MenuAction deferredAction = MainScreen::MenuAction::None;   // 等「要存檔嗎？」回答後再做
     bool                   imguiReady     = false;
+    Settings               settings;              // 介面大小、語言（關掉程式也記住）
+    float                  systemScale = 1.f;     // Windows 的縮放比例
+    float                  uiScale     = 1.f;     // 現在用的介面縮放
 };

@@ -93,6 +93,7 @@ src/core/
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
 ├─ Kit.h/.cpp              [B] 內建鼓組：讀每套鼓組的 kit.json、16 種角色、依音檔認出音軌的角色
+├─ Settings.h/.cpp         [B] 使用者設定（介面大小、語言），存在 %APPDATA%
 ├─ Filter.h/.cpp           [B] 每軌濾波器（RBJ biquad，現場播放和 WAV 匯出共用）
 ├─ Instruments.h/.cpp      [B] 內建旋律樂器：讀 instruments.json（名稱、分類、音高、GM 音色）
 ├─ Templates.h/.cpp        [B] 風格範本：節奏 + 該風格的鼓組 + 旋律音軌（808 低音、和弦…）
@@ -119,6 +120,7 @@ src/export/
 src/platform/
 ├─ Paths.h/.cpp            [B] 找到執行檔旁邊的 assets/（不管從哪裡執行都找得到音檔）
 ├─ FileDialog.h/.cpp       [B] Windows 開啟舊檔 / 另存新檔視窗
+├─ Display.h/.cpp          [B] DPI aware、讀 Windows 的縮放比例、設定檔位置
 └─ WavPicker.h/.cpp        [A] 匯入 .wav 用的檔案視窗（包裝 FileDialog，自動找主視窗當父視窗）
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
 tests/melody_tests.cpp     [A] 旋律音軌單元測試（音符、發聲、複製、存檔）
@@ -137,6 +139,7 @@ tests/sound_tests.cpp      [B] Tune / Decay / Pan / Choke / Ratchet 單元測試
 tests/kit_tests.cpp        [B] 內建鼓組單元測試
 tests/instrument_tests.cpp [B] 內建旋律樂器單元測試
 tests/filter_tests.cpp     [B] 濾波器單元測試
+tests/settings_tests.cpp   [B] 使用者設定單元測試
 tests/template_tests.cpp   [B] 風格範本單元測試
 tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走整個資料夾 → 再打開）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
@@ -252,6 +255,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
+| **介面大小** | 上方「顯示」選單 | 自動（跟著 Windows 的縮放比例）或 100% / 125% / 150% / 175% / 200%。畫面一律用螢幕真正的像素畫，所以放大也是清楚的，不會像被 Windows 放大的程式那樣糊糊的。選了馬上生效，關掉程式也會記住（語言也一起記住） |
 | **每軌濾波器** | 每條音軌的 FILTER 旋鈕 | 像 DJ 混音器的濾波旋鈕：往左低通（越轉越悶，最多只剩 150 Hz 以下）、往右高通（越轉越薄，最多只剩 4 kHz 以上），中間是關。播放中轉也聽得到，做 build-up 很好用；WAV 匯出聽起來一樣 |
 | **條件觸發** | 右鍵格子 →「條件」 | Elektron 的 trig condition：A:B = 這個 Pattern 每播 B 次，只有第 A 次響。1:2 = 單數次、2:2 = 雙數次、4:4 = 每 4 次的最後一次（做過門）。格子左上角會寫「1:2」。現場播放、WAV、MIDI 匯出都照同一個規則，存檔也會記住 |
 | **Pattern 排隊** | 上方「小節結束才換」（預設打開） | 循環播放時點別的 Pattern，會等這一小節播完才換過去，節奏不會被切斷；排隊中的 Pattern 在列表裡是閃爍的空心三角形。Elektron、TR-8S 換 pattern 都是這樣。關掉就是下一格馬上換 |
@@ -328,6 +332,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 濾波器 | 二階 biquad、Q = 0.707；低通 20 kHz → 150 Hz、高通 20 Hz → 4 kHz，旋鈕對截止頻率是對數的 | 係數公式照 Robert Bristow-Johnson 的〈Audio EQ Cookbook〉（[W3C 版本](https://www.w3.org/TR/audio-eq-cookbook/)）；Q = 1/√2 是 Butterworth，通帶最平、沒有共振突起。人耳對音高是對數感覺，所以旋鈕每一段聽起來變化差不多。音訊引擎的取樣率 SFML 沒有公開，濾波器自己數每秒處理幾個 frame，對到最近的標準取樣率 |
 | 旋律音符的 release | Rhodes、鋼琴 0.4 秒；低音大提琴 0.3 秒；管風琴 0.05 秒；管樂、Synth Lead 0.15 秒；馬林巴、鐵琴、卡林巴等 3 秒（讓它響完） | Rhodes 和低音大提琴直接用原作者 SFZ 檔裡的 `ampeg_release`（jRhodes3d：G3 附近 0.4；Smolken pizz：0.3）；其他照樂器構造：有制音器的鍵盤跟 Rhodes 一樣、風琴放開就停、沒有制音器的敲擊樂器放開還會響。原本一律 20 ms，小節最後的長音一到小節線就被切掉 |
 | WAV 匯出的尾巴 | 最多 4 秒，到上限還沒響完就在最後 0.3 秒淡出 | 原本 2 秒、直接截斷：2.5 秒的 crash 會在檔案結尾「喀」一聲斷掉 |
+| 介面縮放 | 程式宣告 Per-Monitor DPI aware（V2），ImGui 用邏輯座標排版、算圖時乘上縮放（`DisplayFramebufferScale`），字型用同樣的密度畫（`RasterizerDensity`） | 沒宣告 DPI aware 的程式，Windows 會把整個畫面當成圖片放大 125% / 150%，比例對但看起來糊。ImGui-SFML 3.0 在縮放不是 1 時會把裁切範圍乘兩次，`cmake/PatchImGuiSFML.cmake` 下載時修掉 |
 | 字型繪製 | FreeType（有 hinting） | ImGui 內建的 stb_truetype 不做 hinting，筆畫不會對齊像素，18 px 的中文看起來糊糊的；原本中文字還關掉了水平超取樣（OversampleH = 1）。FreeType 本來就是 SFML 的依賴，`IMGUI_ENABLE_FREETYPE` 打開就能用 |
 | 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
 

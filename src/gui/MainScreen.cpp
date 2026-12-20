@@ -7,6 +7,8 @@
 #include "gui/Theme.h"
 #include "gui/Widgets.h"
 
+#include <cmath>
+#include <cstdio>
 #include <utility>
 
 namespace {
@@ -114,10 +116,44 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight, Project& pr
             }
             ImGui::EndMenu();
         }
+        drawViewMenu();
         menuBarHeight = ImGui::GetWindowSize().y;
         ImGui::EndMainMenuBar();
     }
     return action;
+}
+
+// 顯示選單：介面大小。畫面一律用螢幕真正的像素畫，選大一點字和按鈕就變大、但一樣清楚
+void MainScreen::setUiScale(int percent, float systemScale) {
+    uiScalePercent = percent;
+    systemUiScale  = systemScale;
+}
+
+int MainScreen::takeUiScaleRequest() {
+    const int request = uiScaleRequest;
+    uiScaleRequest    = -1;
+    return request;
+}
+
+void MainScreen::drawViewMenu() {
+    if (!ImGui::BeginMenu(tr("View"))) {
+        return;
+    }
+    ImGui::TextColored(theme::kMutedText, "%s", tr("Interface size"));
+    char autoLabel[64];
+    std::snprintf(autoLabel, sizeof(autoLabel), tr("Auto (Windows: %d%%)"),
+                  static_cast<int>(std::lround(systemUiScale * 100.f)));
+    if (ImGui::MenuItem(autoLabel, nullptr, uiScalePercent == 0)) {
+        uiScaleRequest = 0;
+    }
+    for (int percent : {100, 125, 150, 175, 200}) {
+        char label[16];
+        std::snprintf(label, sizeof(label), "%d%%", percent);
+        if (ImGui::MenuItem(label, nullptr, uiScalePercent == percent)) {
+            uiScaleRequest = percent;
+        }
+    }
+    ImGui::EndMenu();
 }
 
 // 鼓組選單：目前的 Pattern 換成某一套鼓組的完整組成（kit::useKit），

@@ -52,6 +52,11 @@ public:
     // 畫出整個畫面，回傳這個畫面使用者要求的動作（大部分時候是 None）
     MenuAction draw(const ImVec2& displaySize, Project& project, PlaybackEngine& engine, DrumPads& pads);
 
+    // 介面大小（組員 B）：「顯示」選單用。percent 0 = 自動（跟著 Windows）
+    void setUiScale(int percent, float systemScale);
+    // 使用者在選單選了新的介面大小：回傳百分比（0 = 自動），沒有選回傳 -1。讀一次就清掉
+    int takeUiScaleRequest();
+
     // 下一個畫面跳出訊息視窗（例如存檔失敗的原因）
     void showMessage(std::string title, std::string text);
     // 下一個畫面跳出「要存檔嗎？」（有沒存的修改時，開新專案 / 開檔 / 離開之前問）
@@ -67,6 +72,10 @@ private:
     void       drawTemplateMenu(Project& project);
     std::string lastKit = "808";   // 上一次選的鼓組（風格範本不用自己的鼓組時，用它的聲音）
     bool        templateOwnKit = true;   // 風格範本用每個風格自己的鼓組
+    int         uiScalePercent = 0;      // 目前的介面大小設定（0 = 自動）
+    float       systemUiScale  = 1.f;    // Windows 的縮放比例
+    int         uiScaleRequest = -1;     // 選單剛選的介面大小（-1 = 沒有）
+    void        drawViewMenu();
     MenuAction drawSaveChangesQuestion();
     void       drawMessage();
 

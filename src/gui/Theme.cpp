@@ -17,12 +17,22 @@ ImVec4 rgb(int hex) {
                   static_cast<float>(hex & 0xFF) / 255.f, 1.f);
 }
 
+// 介面縮放（組員 B）：字型用「縮放倍數」的密度畫，放大到螢幕上的真實像素時才不會糊
+float gDensity = 1.f;
+
+ImFontConfig fontConfig() {
+    ImFontConfig config;
+    config.RasterizerDensity = gDensity;
+    return config;
+}
+
 // 載入第一個找得到的字型檔；都找不到回傳 nullptr
 ImFont* loadFirst(std::initializer_list<const char*> paths, float size) {
     for (const char* path : paths) {
         std::error_code ec;
         if (std::filesystem::exists(path, ec)) {
-            if (ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, size)) {
+            ImFontConfig config = fontConfig();
+            if (ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, size, &config)) {
                 return font;
             }
         }
@@ -117,7 +127,8 @@ void apply() {
     c[ImGuiCol_ModalWindowDimBg]     = ImVec4(0.f, 0.f, 0.f, 0.55f);
 }
 
-void loadFonts() {
+void loadFonts(float density) {
+    gDensity    = std::clamp(density, 1.f, 3.f);
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
 
@@ -129,14 +140,15 @@ void loadFonts() {
     bool latinLoaded = false;
     for (const char* path : latinFonts) {
         std::error_code ec;
-        if (std::filesystem::exists(path, ec) && io.Fonts->AddFontFromFileTTF(path, 18.f) != nullptr) {
+        ImFontConfig config = fontConfig();
+        if (std::filesystem::exists(path, ec) && io.Fonts->AddFontFromFileTTF(path, 18.f, &config) != nullptr) {
             latinLoaded = true;
             break;
         }
     }
     if (!latinLoaded) {
-        ImFontConfig config;
-        config.SizePixels = 16.f;
+        ImFontConfig config = fontConfig();
+        config.SizePixels   = 16.f;
         io.Fonts->AddFontDefault(&config);   // 都找不到：用 ImGui 內建字型
     }
 
@@ -154,8 +166,8 @@ void loadFonts() {
         if (!std::filesystem::exists(font.path, ec)) {
             continue;
         }
-        ImFontConfig merge;
-        merge.MergeMode   = true;
+        ImFontConfig merge = fontConfig();
+        merge.MergeMode    = true;
         merge.FontNo      = font.index;
         merge.PixelSnapH  = true;   // 字寬對齊整數像素（FreeType 繪製，不用超取樣）
         if (io.Fonts->AddFontFromFileTTF(font.path, 18.f, &merge, io.Fonts->GetGlyphRangesChineseFull()) !=

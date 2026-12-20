@@ -66,7 +66,8 @@ void apply();
 // 載入介面字型：Windows 上用系統的 Segoe UI，再合併微軟正黑體顯示中文；找不到就用 ImGui 內建字型。
 // 另外載入 LCD 用的等寬字（Consolas）和小字（旋鈕標籤）。
 // 呼叫之後，SFML 那邊要再呼叫 ImGui::SFML::UpdateFontTexture()。
-void loadFonts();
+// density：介面縮放倍數（1.5 = 150%）。字型照這個密度畫，畫面放大後一樣清楚（組員 B）
+void loadFonts(float density = 1.f);
 ImFont* lcdFont();        // LCD 大字（BPM），沒有的話是預設字型
 ImFont* lcdSmallFont();   // LCD 小字
 ImFont* smallFont();      // 旋鈕、欄位標籤的小字（只有英文）

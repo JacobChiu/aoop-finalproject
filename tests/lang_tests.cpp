@@ -52,7 +52,7 @@ void testFormatStringsKeepPlaceholders() {
     const char* keys[] = {"Bar %d/%d  %s  %2d/16", "%d tracks, %d steps on", "Delete \"%s\"?",
                           "Vol %.0f", "Step %d  %s  velocity %d  chance %d%%", "Bar %d: %s",
                           "This pattern now uses the %s kit.\n%d sounds replaced, %d added, %d empty tracks removed.",
-                          "%d tracks with notes were kept with their old sound.", "%ds", "%s\n%d sounds"};
+                          "%d tracks with notes were kept with their old sound.", "%ds", "%s\n%d sounds", "Auto (Windows: %d%%)"};
     for (const char* key : keys) {
         CHECK(lang::hasTranslation(key));
         // 取出所有 %d / %s / %.0f / %%（依序），比較原文和翻譯是否一樣

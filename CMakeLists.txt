@@ -56,6 +56,8 @@ if(DRUM_BUILD_APP)
         GIT_REPOSITORY https://github.com/SFML/imgui-sfml.git
         GIT_TAG v3.0
         GIT_SHALLOW ON
+        # 介面縮放不是 100% 時，裁切範圍會被乘兩次（見 cmake/PatchImGuiSFML.cmake）
+        PATCH_COMMAND ${CMAKE_COMMAND} -DIMGUI_SFML_DIR=<SOURCE_DIR> -P ${CMAKE_SOURCE_DIR}/cmake/PatchImGuiSFML.cmake
         EXCLUDE_FROM_ALL
         SYSTEM)
     FetchContent_MakeAvailable(ImGui-SFML)
