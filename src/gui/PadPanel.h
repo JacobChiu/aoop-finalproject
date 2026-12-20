@@ -19,8 +19,10 @@
 // =============================================================================
 class PadPanel {
 public:
-    // 這個面板需要的高度（依目前字型和面板寬度計算）
+    // 這個面板需要的高度（依目前字型計算）。preferred 是墊子最大的時候，
+    // minimum 是視窗太矮時墊子縮到最小（還放得下按鍵字母和音軌名稱）
     static float preferredHeight();
+    static float minimumHeight();
 
     void draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Project& project,
               const PlaybackEngine& engine);

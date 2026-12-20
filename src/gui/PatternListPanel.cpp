@@ -7,6 +7,7 @@
 
 #include <misc/cpp/imgui_stdlib.h>   // ImGui::InputText 直接編輯 std::string
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -36,6 +37,30 @@ int countActiveSteps(const Pattern& pattern) {
 
 }  // namespace
 
+namespace {
+
+constexpr int kMinVisibleRows = 3;
+
+float detailsHeight() {
+    return ImGui::GetFrameHeightWithSpacing() * 2.f + ImGui::GetTextLineHeightWithSpacing() * 2.f + 8.f;
+}
+
+float minListHeight() {
+    return ImGui::GetTextLineHeightWithSpacing() * kMinVisibleRows + ImGui::GetStyle().WindowPadding.y * 2.f;
+}
+
+}  // namespace
+
+float PatternListPanel::minimumHeight() const {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    // 還沒畫過的第一格：用估的
+    const float top     = measuredTop > 0.f ? measuredTop
+                                            : ImGui::GetFontSize() * 2.f + style.WindowPadding.y * 2.f +
+                                              ImGui::GetFrameHeightWithSpacing() * 2.f;
+    const float details = measuredDetails > 0.f ? measuredDetails : detailsHeight() + style.WindowPadding.y;
+    return top + minListHeight() + details;
+}
+
 void PatternListPanel::draw(const ImVec2& pos, const ImVec2& size, Project& project,
                             const PlaybackEngine& engine) {
     ImGui::SetNextWindowPos(pos);
@@ -44,8 +69,11 @@ void PatternListPanel::draw(const ImVec2& pos, const ImVec2& size, Project& proj
     widgets::panelHeader(tr("Patterns"), theme::kAccent);
 
     drawToolbar(project);
+    measuredTop = ImGui::GetCursorPosY();
     drawList(project, engine);
+    const float listEnd = ImGui::GetCursorPosY();
     drawSelectedDetails(project);
+    measuredDetails = ImGui::GetCursorPosY() - listEnd + ImGui::GetStyle().WindowPadding.y;
     drawDeleteConfirmation(project);
 
     ImGui::End();
@@ -88,10 +116,12 @@ void PatternListPanel::drawToolbar(Project& project) {
 }
 
 void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) {
-    // 清單佔掉剩下的高度，只保留底下「Selected pattern」區塊需要的空間
-    const float detailsHeight = ImGui::GetFrameHeightWithSpacing() * 2.f +
-                                ImGui::GetTextLineHeightWithSpacing() * 2.f + 8.f;
-    ImGui::BeginChild("##patternList", ImVec2(0.f, -detailsHeight), ImGuiChildFlags_Borders);
+    // 清單佔掉剩下的高度，只保留底下「Selected pattern」區塊需要的空間；
+    // 再矮也至少看得到 3 個（多的捲動）
+    const float details = measuredDetails > 0.f ? measuredDetails - ImGui::GetStyle().WindowPadding.y
+                                                : detailsHeight();
+    const float height  = std::max(ImGui::GetContentRegionAvail().y - details, minListHeight());
+    ImGui::BeginChild("##patternList", ImVec2(0.f, height), ImGuiChildFlags_Borders);
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
     for (int i = 0; i < project.getPatternCount(); ++i) {

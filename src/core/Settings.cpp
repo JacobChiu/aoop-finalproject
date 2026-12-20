@@ -8,9 +8,10 @@
 
 namespace fs = std::filesystem;
 
-float Settings::effectiveScale(float systemScale) const {
+float Settings::effectiveScale(float systemScale, float fitScale) const {
     if (uiScalePercent == kAutoScale) {
-        return std::clamp(systemScale, 1.f, 3.f);
+        const float wanted = fitScale > 0.f ? std::min(systemScale, fitScale) : systemScale;
+        return std::clamp(wanted, 1.f, 3.f);
     }
     return static_cast<float>(std::clamp(uiScalePercent, 100, 200)) / 100.f;
 }

@@ -116,6 +116,7 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"View", "顯示"},
         {"Interface size", "介面大小"},
         {"Auto (Windows: %d%%)", "自動（Windows 設定 %d%%）"},
+        {"Auto (Windows: %d%%, %d%% to fit the screen)", "自動（Windows 設定 %d%%，螢幕放不下所以用 %d%%）"},
         {"Filter %d  (left: low-pass, right: high-pass)", "濾波 %d（往左：低通、越悶；往右：高通、越薄）"},
         {"Condition", "條件"},
         {"Always", "每次都響"},

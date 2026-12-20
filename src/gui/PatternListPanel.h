@@ -22,6 +22,9 @@
 // =============================================================================
 class PatternListPanel {
 public:
+    // 最少要多高：工具列、看得到 3 個 Pattern 的清單、底下的選取區塊（用上一格畫面量到的高度）
+    float minimumHeight() const;
+
     void draw(const ImVec2& pos, const ImVec2& size, Project& project, const PlaybackEngine& engine);
 
 private:
@@ -31,4 +34,8 @@ private:
     void drawDeleteConfirmation(Project& project);
 
     int pendingDeleteIndex = -1;   // 等待使用者確認要刪除的 Pattern；-1 = 沒有
+
+    // 上一格畫面量到的高度（字型大小會跟介面大小變，用量的比較準）；0 = 還沒量過
+    float measuredTop     = 0.f;   // 清單上面：標題 + 工具列
+    float measuredDetails = 0.f;   // 清單下面：選取的 Pattern 區塊 + 下邊距
 };

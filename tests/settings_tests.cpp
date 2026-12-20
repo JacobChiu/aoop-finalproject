@@ -57,8 +57,12 @@ void testEffectiveScale() {
     Settings s;
     CHECK(s.effectiveScale(1.5f) == 1.5f);    // 自動：跟著 Windows
     CHECK(s.effectiveScale(0.5f) == 1.f);     // 不會比 100% 小
+    CHECK(s.effectiveScale(1.5f, 1.35f) == 1.35f);   // 自動但螢幕放不下：用放得下的
+    CHECK(s.effectiveScale(1.25f, 1.35f) == 1.25f);  // 放得下：照 Windows
+    CHECK(s.effectiveScale(1.5f, 0.8f) == 1.f);      // 再小也不低於 100%
     s.uiScalePercent = 125;
     CHECK(s.effectiveScale(2.f) == 1.25f);    // 自己選的：不管 Windows
+    CHECK(s.effectiveScale(2.f, 1.1f) == 1.25f);     // 自己選的也不被壓
 }
 
 }  // namespace

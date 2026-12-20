@@ -15,17 +15,26 @@ constexpr ImGuiWindowFlags kFixedPanel = ImGuiWindowFlags_NoResize | ImGuiWindow
                                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                                          ImGuiWindowFlags_NoBringToFrontOnFocus;
 constexpr int   kColumns   = 4;
+constexpr int   kRows      = DrumPads::kPadCount / kColumns;
 constexpr float kPadHeight = 46.f;
+constexpr float kSpacing   = 6.f;
+
+// 墊子以外的高度：標題列、Rec、錄音對齊、墊子之間的空隙
+float fixedHeight() {
+    const ImGuiStyle& style    = ImGui::GetStyle();
+    const float       titleBar = ImGui::GetFontSize() + style.FramePadding.y * 2.f;
+    return titleBar + style.WindowPadding.y * 2.f + ImGui::GetFrameHeightWithSpacing() * 2.f +
+           (kRows - 1) * kSpacing + 4.f;
+}
+
+// 最小的墊子：上面按鍵字母、下面音軌名稱，中間留一點空
+float minPadHeight() { return theme::smallFont()->FontSize * 2.f + 10.f; }
 
 }  // namespace
 
-float PadPanel::preferredHeight() {
-    const ImGuiStyle& style    = ImGui::GetStyle();
-    const float       titleBar = ImGui::GetFontSize() + style.FramePadding.y * 2.f;
-    const int         rows     = DrumPads::kPadCount / kColumns;
-    return titleBar + style.WindowPadding.y * 2.f + ImGui::GetFrameHeightWithSpacing() * 2.f +
-           rows * kPadHeight + (rows - 1) * 6.f + 4.f;
-}
+float PadPanel::preferredHeight() { return fixedHeight() + kRows * kPadHeight; }
+
+float PadPanel::minimumHeight() { return fixedHeight() + kRows * minPadHeight(); }
 
 void PadPanel::draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Project& project,
                     const PlaybackEngine& engine) {
@@ -62,8 +71,10 @@ void PadPanel::draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Proje
     Pattern&         pattern = project.getPattern(patternIndex);
     const std::vector<int> tracks = DrumPads::drumTracks(pattern);
 
-    const float spacing = 6.f;
+    const float spacing = kSpacing;
     const float width   = (ImGui::GetContentRegionAvail().x - spacing * (kColumns - 1)) / kColumns;
+    // 面板比較矮（視窗小、介面放大）時墊子跟著變矮，不要擠掉上面的 Pattern 列表
+    const float height  = std::clamp((size.y - fixedHeight()) / kRows, minPadHeight(), kPadHeight);
     ImDrawList* draw    = ImGui::GetWindowDrawList();
     ImFont*     small   = theme::smallFont();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, spacing));
@@ -81,7 +92,7 @@ void PadPanel::draw(const ImVec2& pos, const ImVec2& size, DrumPads& pads, Proje
 
         ImGui::PushID(pad);
         ImGui::BeginDisabled(!hasTrack);
-        const bool hit = ImGui::InvisibleButton("##pad", ImVec2(width, kPadHeight));
+        const bool hit = ImGui::InvisibleButton("##pad", ImVec2(width, height));
         const bool hovered = ImGui::IsItemHovered();
         ImGui::EndDisabled();
         if (hit) {

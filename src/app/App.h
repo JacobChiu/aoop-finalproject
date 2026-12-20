@@ -84,4 +84,5 @@ private:
     Settings               settings;              // 介面大小、語言（關掉程式也記住）
     float                  systemScale = 1.f;     // Windows 的縮放比例
     float                  uiScale     = 1.f;     // 現在用的介面縮放
+    float                  fitScale    = 0.f;     // 螢幕放得下整個版面的最大縮放（0 = 還沒算）
 };

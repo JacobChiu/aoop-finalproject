@@ -17,6 +17,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <optional>
@@ -99,8 +100,8 @@ App::~App() {
 
 void App::applyUiScale(bool resizeWindow) {
     const float previous = uiScale;
-    uiScale              = settings.effectiveScale(systemScale);
-    screen.setUiScale(settings.uiScalePercent, systemScale);
+    uiScale              = settings.effectiveScale(systemScale, fitScale);
+    screen.setUiScale(settings.uiScalePercent, systemScale, uiScale);
     theme::loadFonts(uiScale);
     if (!ImGui::SFML::UpdateFontTexture()) {
         throw std::runtime_error("ImGui-SFML font texture creation failed");
@@ -110,7 +111,8 @@ void App::applyUiScale(bool resizeWindow) {
     }
     // 視窗跟著放大，裡面的版面（邏輯大小）不變；太大就縮到螢幕放得下
     const sf::Vector2u desktop = sf::VideoMode::getDesktopMode().size;
-    const sf::Vector2f logical = sf::Vector2f(window.getSize()) / previous;
+    sf::Vector2f       logical = sf::Vector2f(window.getSize()) / previous;
+    logical.y = std::max(logical.y, screen.minimumHeight());   // 至少放得下整個版面
     const unsigned int width =
         std::min(static_cast<unsigned int>(logical.x * uiScale), desktop.x * 95 / 100);
     const unsigned int height =
@@ -163,6 +165,16 @@ int App::run() {
 
         // 畫面顯示完才處理動作（開檔 / 存檔視窗會停住程式，等使用者選好）
         handleAction(action);
+
+        // 第一次畫完才知道版面最少要多高：自動縮放太大、螢幕放不下時縮小一點（以 5% 為單位），
+        // 不然 Pattern 列表會被擠掉。筆電 1920×1080 設 150% 就會遇到
+        if (fitScale == 0.f && screen.minimumHeight() > 0.f) {
+            const float usable = static_cast<float>(sf::VideoMode::getDesktopMode().size.y) * 0.9f;
+            fitScale           = std::max(1.f, std::floor(usable / screen.minimumHeight() * 20.f) / 20.f);
+            if (settings.effectiveScale(systemScale, fitScale) != uiScale) {
+                applyUiScale(/*resizeWindow=*/true);
+            }
+        }
 
         // 介面大小、語言改了：套用並記下來（字型要在兩個畫面之間重建）
         if (const int requested = screen.takeUiScaleRequest(); requested >= 0) {

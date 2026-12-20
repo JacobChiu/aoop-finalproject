@@ -7,6 +7,7 @@
 #include "gui/Theme.h"
 #include "gui/Widgets.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <utility>
@@ -35,8 +36,10 @@ MainScreen::MenuAction MainScreen::draw(const ImVec2& displaySize, Project& proj
     const float rest = displaySize.y - top - bar;
 
     topBar.draw(ImVec2(0.f, top), ImVec2(displaySize.x, bar), project, engine);
-    // 左邊：上面是 Pattern 列表，下面是打擊墊
-    const float padsHeight = PadPanel::preferredHeight();
+    // 左邊：上面是 Pattern 列表，下面是打擊墊。視窗太矮時先縮打擊墊，Pattern 列表至少留最小高度
+    lastMinimumHeight      = top + bar + patternList.minimumHeight() + PadPanel::minimumHeight();
+    const float padsHeight = std::clamp(rest - patternList.minimumHeight(), PadPanel::minimumHeight(),
+                                        PadPanel::preferredHeight());
     patternList.draw(ImVec2(0.f, top + bar), ImVec2(side, rest - padsHeight), project, engine);
     padPanel.draw(ImVec2(0.f, top + bar + rest - padsHeight), ImVec2(side, padsHeight), pads, project, engine);
 
@@ -124,9 +127,10 @@ MainScreen::MenuAction MainScreen::drawMenuBar(float& menuBarHeight, Project& pr
 }
 
 // 顯示選單：介面大小。畫面一律用螢幕真正的像素畫，選大一點字和按鈕就變大、但一樣清楚
-void MainScreen::setUiScale(int percent, float systemScale) {
+void MainScreen::setUiScale(int percent, float systemScale, float usedScale) {
     uiScalePercent = percent;
     systemUiScale  = systemScale;
+    usedUiScale    = usedScale;
 }
 
 int MainScreen::takeUiScaleRequest() {
@@ -140,9 +144,14 @@ void MainScreen::drawViewMenu() {
         return;
     }
     ImGui::TextColored(theme::kMutedText, "%s", tr("Interface size"));
-    char autoLabel[64];
-    std::snprintf(autoLabel, sizeof(autoLabel), tr("Auto (Windows: %d%%)"),
-                  static_cast<int>(std::lround(systemUiScale * 100.f)));
+    char      autoLabel[96];
+    const int windows = static_cast<int>(std::lround(systemUiScale * 100.f));
+    const int used    = static_cast<int>(std::lround(usedUiScale * 100.f));
+    if (uiScalePercent == 0 && used < windows) {   // 螢幕太矮，自動選了比 Windows 小一點的
+        std::snprintf(autoLabel, sizeof(autoLabel), tr("Auto (Windows: %d%%, %d%% to fit the screen)"), windows, used);
+    } else {
+        std::snprintf(autoLabel, sizeof(autoLabel), tr("Auto (Windows: %d%%)"), windows);
+    }
     if (ImGui::MenuItem(autoLabel, nullptr, uiScalePercent == 0)) {
         uiScaleRequest = 0;
     }

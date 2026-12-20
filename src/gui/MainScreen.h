@@ -53,7 +53,9 @@ public:
     MenuAction draw(const ImVec2& displaySize, Project& project, PlaybackEngine& engine, DrumPads& pads);
 
     // 介面大小（組員 B）：「顯示」選單用。percent 0 = 自動（跟著 Windows）
-    void setUiScale(int percent, float systemScale);
+    void setUiScale(int percent, float systemScale, float usedScale);
+    // 整個畫面至少要多高（邏輯座標）才不會把 Pattern 列表擠掉；畫過一次之後才準
+    float minimumHeight() const { return lastMinimumHeight; }
     // 使用者在選單選了新的介面大小：回傳百分比（0 = 自動），沒有選回傳 -1。讀一次就清掉
     int takeUiScaleRequest();
 
@@ -73,6 +75,8 @@ private:
     std::string lastKit = "808";   // 上一次選的鼓組（風格範本不用自己的鼓組時，用它的聲音）
     bool        templateOwnKit = true;   // 風格範本用每個風格自己的鼓組
     int         uiScalePercent = 0;      // 目前的介面大小設定（0 = 自動）
+    float       usedUiScale    = 1.f;    // 實際用的縮放（自動但螢幕放不下時會比 Windows 小）
+    float       lastMinimumHeight = 0.f;
     float       systemUiScale  = 1.f;    // Windows 的縮放比例
     int         uiScaleRequest = -1;     // 選單剛選的介面大小（-1 = 沒有）
     void        drawViewMenu();
