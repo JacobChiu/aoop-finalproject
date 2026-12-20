@@ -1,9 +1,12 @@
 #include "core/InstrumentTrack.h"
 
+#include "core/Filter.h"
+
 #include <SFML/Audio/Sound.hpp>
 #include <SFML/Audio/SoundBuffer.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <stdexcept>
@@ -31,6 +34,7 @@ InstrumentTrack& InstrumentTrack::operator=(InstrumentTrack&& other) noexcept {
         decay       = other.decay;
         pan         = other.pan;
         chokeGroup  = other.chokeGroup;
+        filterAmount = std::move(other.filterAmount);
         drumAge     = other.drumAge;
         drumGain    = other.drumGain;
         drumPitch   = other.drumPitch;
@@ -63,6 +67,66 @@ void InstrumentTrack::setTune(int semitones) { tune = std::clamp(semitones, kMin
 int InstrumentTrack::getDecay() const { return decay; }
 void InstrumentTrack::setDecay(int percent) { decay = std::clamp(percent, kMinDecay, kMaxDecay); }
 int InstrumentTrack::getPan() const { return pan; }
+
+// ---- FILTER（組員 B 加的）-----------------------------------------------------------
+int InstrumentTrack::getFilter() const { return filterAmount ? filterAmount->load() : 0; }
+
+void InstrumentTrack::setFilter(int amount) {
+    if (!filterAmount) {
+        filterAmount = std::make_shared<std::atomic<int>>(0);
+    }
+    filterAmount->store(std::clamp(amount, Filter::kMinAmount, Filter::kMaxAmount));
+}
+
+// 每個 sf::Sound 後面接一個濾波器（SFML 3 的 effect processor，在音訊執行緒上跑）。
+// 一定要在 sound 剛建立、還沒播放時設定：SFML 換 processor 時沒有上鎖。
+//
+// 音訊引擎的取樣率 SFML 沒有公開，所以濾波器自己量：數一數每秒處理了幾個 frame，
+// 對到最接近的標準取樣率（44.1k、48k、88.2k、96k）。量好之前先當作 48 kHz（Windows 最常見）。
+std::unique_ptr<sf::Sound> InstrumentTrack::makeSound() {
+    auto created = std::make_unique<sf::Sound>(*soundBuffer);
+    created->setEffectProcessor(
+        [amount = filterAmount, filters = std::vector<Filter>(), rate = 48000.0, counted = 0.0,
+         startedAt = std::chrono::steady_clock::time_point()](const float* in, unsigned int& inCount, float* out,
+                                                              unsigned int& outCount, unsigned int channels) mutable {
+            // 量取樣率（只量一次）
+            const auto now = std::chrono::steady_clock::now();
+            if (startedAt == std::chrono::steady_clock::time_point()) {
+                startedAt = now;
+            } else if (counted >= 0.0) {
+                counted += outCount;
+                const double seconds = std::chrono::duration<double>(now - startedAt).count();
+                if (seconds >= 0.5) {
+                    const double measured = counted / seconds;
+                    double       best     = 48000.0;
+                    for (double standard : {44100.0, 48000.0, 88200.0, 96000.0}) {
+                        if (std::abs(standard - measured) < std::abs(best - measured)) best = standard;
+                    }
+                    rate    = best;
+                    counted = -1.0;   // 量好了
+                }
+            }
+            if (in == nullptr) {   // 這個聲音沒在響
+                inCount  = 0;
+                outCount = 0;
+                return;
+            }
+            const unsigned int frames = std::min(inCount, outCount);
+            const int          knob   = amount->load(std::memory_order_relaxed);
+            filters.resize(channels);
+            for (unsigned int c = 0; c < channels; ++c) {
+                filters[c].set(knob, rate);
+            }
+            for (unsigned int f = 0; f < frames; ++f) {
+                for (unsigned int c = 0; c < channels; ++c) {
+                    out[f * channels + c] = filters[c].process(in[f * channels + c]);
+                }
+            }
+            inCount  = frames;
+            outCount = frames;
+        });
+    return created;
+}
 void InstrumentTrack::setPan(int value) { pan = std::clamp(value, kMinPan, kMaxPan); }
 int InstrumentTrack::getChokeGroup() const { return chokeGroup; }
 void InstrumentTrack::setChokeGroup(int group) { chokeGroup = std::clamp(group, 0, kChokeGroups); }
@@ -93,7 +157,7 @@ void InstrumentTrack::fadeOut() {
     if (sound && sound->getStatus() == sf::SoundSource::Status::Playing) {
         std::swap(sound, tailSound);   // 正在響的那一個換到「尾巴」去淡出
         if (!sound) {
-            sound = std::make_unique<sf::Sound>(*soundBuffer);
+            sound = makeSound();
         }
         sound->stop();
         tailGain     = drumGain * decayEnvelope(drumAge, decay >= kMaxDecay ? 1e9 : decayLimit(drumPitch));
@@ -209,7 +273,7 @@ bool InstrumentTrack::loadWavFile(const std::string& utf8Path) {
     tailFadeLeft = -1.0;
     sound.reset();                       // 舊 sound 必須在舊 buffer 之前釋放
     soundBuffer = std::move(newBuffer);
-    sound       = std::make_unique<sf::Sound>(*soundBuffer);
+    sound       = makeSound();
     wavFilePath = utf8Path;
     return true;
 }
@@ -472,7 +536,7 @@ void InstrumentTrack::startVoice(int midiNote, int lengthInSteps, int velocity) 
     if (voices.empty()) {   // 第一次用到才建立發聲器
         voices.resize(kMaxVoices);
         for (Voice& voice : voices) {
-            voice.sound = std::make_unique<sf::Sound>(*soundBuffer);
+            voice.sound = makeSound();
         }
     }
 

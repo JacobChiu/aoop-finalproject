@@ -113,6 +113,7 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"Half-time snare, hi-hat rolls (ratchets) and an 808 bass", "半速的小鼓、hi-hat 滾奏（用連打做的），加上 808 低音"},
         {"Use each style's own kit", "用每個風格自己的鼓組"},
         {"Bar end", "小節結束才換"},
+        {"Filter %d  (left: low-pass, right: high-pass)", "濾波 %d（往左：低通、越悶；往右：高通、越薄）"},
         {"Condition", "條件"},
         {"Always", "每次都響"},
         {"Plays only on some loops of the pattern.\n1:2 = 1st, 3rd, 5th... time; 2:2 = every 2nd time;\n4:4 = the last of every 4 (good for fills).", "只在某幾次循環響。\n1:2 = 第 1、3、5…次；2:2 = 每 2 次的第 2 次；\n4:4 = 每 4 次的最後一次（適合做過門）。"},

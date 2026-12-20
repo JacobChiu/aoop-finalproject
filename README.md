@@ -93,6 +93,7 @@ src/core/
 ├─ TapTempo.h/.cpp         [B] 跟著按鍵算 BPM
 ├─ Euclidean.h/.cpp        [B] Euclidean 節奏產生器：k 下平均分散在 16 格
 ├─ Kit.h/.cpp              [B] 內建鼓組：讀每套鼓組的 kit.json、16 種角色、依音檔認出音軌的角色
+├─ Filter.h/.cpp           [B] 每軌濾波器（RBJ biquad，現場播放和 WAV 匯出共用）
 ├─ Instruments.h/.cpp      [B] 內建旋律樂器：讀 instruments.json（名稱、分類、音高、GM 音色）
 ├─ Templates.h/.cpp        [B] 風格範本：節奏 + 該風格的鼓組 + 旋律音軌（808 低音、和弦…）
 ├─ UndoHistory.h/.cpp      [B] 復原 / 重做 / 有沒有沒存的修改（整個專案的快照）
@@ -135,6 +136,7 @@ tests/wav_tests.cpp        [B] WavExporter 單元測試（和原本的音檔一�
 tests/sound_tests.cpp      [B] Tune / Decay / Pan / Choke / Ratchet 單元測試（WAV 逐個取樣點比對）
 tests/kit_tests.cpp        [B] 內建鼓組單元測試
 tests/instrument_tests.cpp [B] 內建旋律樂器單元測試
+tests/filter_tests.cpp     [B] 濾波器單元測試
 tests/template_tests.cpp   [B] 風格範本單元測試
 tests/collect_tests.cpp    [B] SampleCollector 單元測試（存檔 → 搬走整個資料夾 → 再打開）
 tests/euclid_tests.cpp     [B] Euclidean 單元測試（每一種打擊數都「最平均」）
@@ -250,6 +252,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
+| **每軌濾波器** | 每條音軌的 FILTER 旋鈕 | 像 DJ 混音器的濾波旋鈕：往左低通（越轉越悶，最多只剩 150 Hz 以下）、往右高通（越轉越薄，最多只剩 4 kHz 以上），中間是關。播放中轉也聽得到，做 build-up 很好用；WAV 匯出聽起來一樣 |
 | **條件觸發** | 右鍵格子 →「條件」 | Elektron 的 trig condition：A:B = 這個 Pattern 每播 B 次，只有第 A 次響。1:2 = 單數次、2:2 = 雙數次、4:4 = 每 4 次的最後一次（做過門）。格子左上角會寫「1:2」。現場播放、WAV、MIDI 匯出都照同一個規則，存檔也會記住 |
 | **Pattern 排隊** | 上方「小節結束才換」（預設打開） | 循環播放時點別的 Pattern，會等這一小節播完才換過去，節奏不會被切斷；排隊中的 Pattern 在列表裡是閃爍的空心三角形。Elektron、TR-8S 換 pattern 都是這樣。關掉就是下一格馬上換 |
 | **整排移動、複製貼上** | 音軌最右邊的「⋯」選單 | 整排往左 / 右移一格（超出的從另一頭繞回來，力度、機率、連打跟著走），複製一條音軌的格子貼到另一條（像 TR-8S 的 SHIFT、COPY）。旋律音軌移動 / 複製的是音符 |
@@ -322,6 +325,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 808 鼓組的頻率 | 大鼓 56 Hz；小鼓 238 / 476 Hz；Tom 90 / 135 / 185 Hz；Conga 185 / 400 Hz；Rim shot 455 + 1667 Hz；Claves 2500 Hz；Cowbell 540 + 800 Hz；Hi-hat / 銅鈸 六個方波 205.3 / 304.4 / 369.6 / 522.7 / 540 / 800 Hz | Roland TR-808 Service Notes（1981）裡每個聲音電路的振盪頻率（[整理](https://scrapbox.io/0b5vr/TR-808)）；六個方波的頻率見 Werner、Abel、Smith〈The TR-808 Cymbal〉（ICMC 2014，[論文](https://speech.di.uoa.gr/ICMC-SMC-2014/images/VOL_2/1453.pdf)）。原本的 hi-hat 把頻率乘了 2，已改回原廠值 |
 | 909 鼓組的 hi-hat 和銅鈸 | 合成後降成 6-bit | 909 的大鼓、小鼓、Tom 是類比電路，hi-hat、crash、ride 是 6-bit 取樣（[Wikipedia](https://en.wikipedia.org/wiki/Roland_TR-909)），所以只有這幾個聲音做 6-bit |
 | SP-1200 風格 | 12-bit、26.04 kHz、drop-sample | E-mu SP-1200 的規格（[Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200)、Rossum 復刻版的[規格表](https://www.rossum-electro.com/products/sp-1200/)）：它的「粗糙、溫暖」來自低取樣率和 12-bit。drop-sample = 重複同一個取樣值、不做內插，跟原機變調的方式一樣，會有疊頻 |
+| 濾波器 | 二階 biquad、Q = 0.707；低通 20 kHz → 150 Hz、高通 20 Hz → 4 kHz，旋鈕對截止頻率是對數的 | 係數公式照 Robert Bristow-Johnson 的〈Audio EQ Cookbook〉（[W3C 版本](https://www.w3.org/TR/audio-eq-cookbook/)）；Q = 1/√2 是 Butterworth，通帶最平、沒有共振突起。人耳對音高是對數感覺，所以旋鈕每一段聽起來變化差不多。音訊引擎的取樣率 SFML 沒有公開，濾波器自己數每秒處理幾個 frame，對到最近的標準取樣率 |
 | 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
 
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）
@@ -329,11 +333,13 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 檔案 | 改了什麼 | 為什麼 |
 |---|---|---|
 | `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set；加條件觸發 `conditionA` / `conditionB`、`setCondition()`、`conditionMet()` | 機率格、連打、條件觸發 |
+| `InstrumentTrack.h/.cpp` | 加 FILTER：`filterAmount`（`shared_ptr<atomic<int>>`，音訊執行緒也會讀）、`getFilter()` / `setFilter()`；所有 `sf::Sound` 改由 `makeSound()` 建立，接上 `core/Filter` 的濾波器（SFML 3 effect processor） | 每軌濾波器 |
 | `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製）；加 `relocateSample()`（只改記住的路徑）；加 `gainFor()`（GM / DLS 力度曲線）和 `fadeOut()`，再打一下時舊的聲音換到第二個 `sf::Sound` 淡出 20 ms、旋律音符結束也淡出（原本是瞬間停止） | Mute / Solo、Tune / Decay / Pan、Choke、存檔收集音檔、聲音不「喀」、大小聲符合規格 |
 | `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
 | `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
 | `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
 | `ArrangementPanel.h/.cpp`（介面改版，**只改外觀**） | 小節方塊改成深色鍵帽 + 上緣 Pattern 顏色，寬 64 → 88，編號和名稱不再重疊；說明文字移到標題列 | 介面改版 |
+| `PatternEditorPanel.h/.cpp` | 旋鈕欄多第 5 顆 FILTER（雙向，雙擊歸零） | 每軌濾波器 |
 | `PatternEditorPanel.h/.cpp` | 右鍵格子的視窗多「條件」下拉選單（每次都響、1:2…4:4），格子左上角顯示條件 | 條件觸發 |
 | `PatternEditorPanel.h/.cpp` | 「⋯」選單多「整排往左 / 右移一格」「複製 / 貼上格子」，呼叫 `Pattern::shiftTrack()` / `copySteps()` / `pasteSteps()` | 鼓機常用的編輯工具 |
 | `PatternEditorPanel.h/.cpp` | 「新增旋律音軌」選單的內建音色改成讀 `instruments.json`，依分類放進子選單（Bass / Keys / Mallets / Synth / Lead），右邊顯示 piano roll 的範圍；`addMelodyPreset()` 改成呼叫 `instruments::addTo()`（設定名稱、root、八度的方式跟原本一樣） | 內建樂器變多，要分類才好找 |
@@ -762,6 +768,7 @@ D:/作業/my beat_sounds/我的大鼓.wav      ← 存檔時自動複製進來
 | `velocity` | 每一格的力度 0~127 |
 | `ratchet` | 每一格連打幾下 1~4；全部 1 就不寫 |
 | `tune` / `decay` / `pan` / `choke` | 音色調整；是預設值（0 / 100 / 0 / 0）就不寫 |
+| `filter` | 濾波旋鈕 -100~100（負 = 低通、正 = 高通）；0 就不寫 |
 | `chance` | 每一格的機率 0~100；全部 100% 就不寫 |
 | `condition` | 每一格的條件觸發 `"A:B"`（例如 `"1:2"`）；全部 `"1:1"` 就不寫，舊存檔沒有這個欄位 = 每次都響 |
 | `mute` / `solo` | 只有打開時才寫 `true` |

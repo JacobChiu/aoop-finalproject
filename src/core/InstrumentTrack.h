@@ -3,6 +3,7 @@
 #include "core/Step.h"
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
@@ -112,6 +113,10 @@ public:
     void setDecay(int percent);
     int  getPan() const;
     void setPan(int pan);
+    // FILTER（組員 B 加的）：雙向濾波旋鈕 -100（低通，越轉越悶）~ 0（關）~ +100（高通，越轉越薄）。
+    // 播放中轉也會馬上聽到；濾波器本身在 core/Filter（WAV 匯出用同一個）
+    int  getFilter() const;
+    void setFilter(int amount);
     int  getChokeGroup() const;
     void setChokeGroup(int group);
     float tuneRatio() const;       // 2^(tune / 12)：播放速度要乘上的倍數
@@ -192,6 +197,8 @@ private:
     bool        playMelodyStep(int step);
     void        startVoice(int midiNote, int lengthInSteps, int velocity);
     void        stopVoices();
+    // 建立一個 sf::Sound，並且接上這條音軌的濾波器（組員 B）。每個 sf::Sound 都要從這裡建立
+    std::unique_ptr<sf::Sound> makeSound();
 
     // 旋律用的發聲器：每個音符佔一個，記錄還要響幾格
     struct Voice {
@@ -211,6 +218,9 @@ private:
     int                               decay  = kMaxDecay;
     int                               pan    = 0;
     int                               chokeGroup = 0;
+    // 組員 B：濾波旋鈕的位置。音訊執行緒（濾波器）也會讀，所以用 atomic；
+    // 用 shared_ptr 是因為每個 sf::Sound 的濾波器都要拿著它（音軌搬家時位址會變）
+    std::shared_ptr<std::atomic<int>> filterAmount = std::make_shared<std::atomic<int>>(0);
     double                            drumAge  = 0.0;  // 鼓的聲音響了幾秒
     float                             drumGain = 0.f;
     float                             drumPitch = 1.f;

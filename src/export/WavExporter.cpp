@@ -1,11 +1,13 @@
 #include "export/WavExporter.h"
 
+#include "core/Filter.h"
 #include "core/PlaybackEngine.h"
 #include "core/Project.h"
 
 #include <SFML/Audio/SoundBuffer.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -24,6 +26,7 @@ struct Hit {
     double                 decay  = std::numeric_limits<double>::infinity();   // Decay：最多響幾秒（會淡出）
     float                  left   = 1.f;  // Pan：左右聲道的音量
     float                  right  = 1.f;
+    int                    filter = 0;    // 音軌的 FILTER 旋鈕（和現場播放用同一個 Filter 類別）
 };
 
 // 和現場播放（miniaudio 的 balance 模式）一樣：往右轉時左邊變小，往左轉時右邊變小
@@ -40,6 +43,7 @@ void applyTrackSound(Hit& hit, const InstrumentTrack& track) {
         hit.decay = track.decayLimit(hit.pitch);
     }
     applyPan(hit, track.getPan());
+    hit.filter = track.getFilter();
 }
 
 // 這個取樣用 pitch 播放，自然響完要幾秒
@@ -199,6 +203,11 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
         const double           stopAt    = std::min({hit.end + fade, hit.start + hit.decay, length});
         const auto             last      = static_cast<std::size_t>(std::llround(stopAt * kSampleRate));
         double                 pos       = 0.0;
+        // 每一下有自己的濾波器（現場播放也是每個聲音一個），左右聲道各一個
+        std::array<Filter, kChannels> filters{};
+        for (Filter& filter : filters) {
+            filter.set(hit.filter, kSampleRate);
+        }
         for (std::size_t f = first; f < std::min(last, frames); ++f, pos += step) {
             const auto i = static_cast<std::size_t>(pos);
             if (i + 1 >= srcFrames) {
@@ -216,7 +225,8 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 const float       a  = samples[i * srcCh + sc];
                 const float       b  = samples[(i + 1) * srcCh + sc];
                 const float       side = c == 0 ? hit.left : hit.right;
-                mix[f * kChannels + c] += hit.gain * env * release * side * (a + (b - a) * frac);
+                const float       raw  = filters[c].process(a + (b - a) * frac);
+                mix[f * kChannels + c] += hit.gain * env * release * side * raw;
             }
         }
     }

@@ -1,6 +1,7 @@
 #include "gui/PatternEditorPanel.h"
 
 #include "core/Euclidean.h"
+#include "core/Filter.h"
 #include "core/Instruments.h"
 #include "core/Lang.h"
 
@@ -27,7 +28,7 @@ constexpr float kBeatGap        = 10.f;   // 每 4 格（一拍）之間多空�
 // 組員 B（介面改版）：音色欄和音量欄合併成「旋鈕」欄，換音色、上移下移、刪除收進每列最右邊的「⋯」選單
 constexpr float kNameColWidth   = 190.f;   // 色條 + 試聽 + 名稱 + M / S
 constexpr float kKnobSlot       = 40.f;    // 每個旋鈕佔的寬度
-constexpr int   kKnobCount      = 4;       // VOL / TUNE / DECAY / PAN（TR-808 面板上的叫法）
+constexpr int   kKnobCount      = 5;       // VOL / TUNE / DECAY / PAN（TR-808 面板上的叫法）+ FILTER（組員 B）
 constexpr float kKnobsColWidth  = kKnobSlot * kKnobCount;
 constexpr float kMoreColWidth   = 28.f;
 constexpr float kRowHeight      = 36.f;
@@ -196,7 +197,7 @@ void PatternEditorPanel::drawStepNumberRow() {
 
     ImGui::TableSetColumnIndex(1);
     {
-        static const char* const kLabels[kKnobCount] = {"VOL", "TUNE", "DECAY", "PAN"};
+        static const char* const kLabels[kKnobCount] = {"VOL", "TUNE", "DECAY", "PAN", "FILTER"};
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         for (int i = 0; i < kKnobCount; ++i) {
             const float w = small->CalcTextSizeA(small->FontSize, FLT_MAX, 0.f, kLabels[i]).x;
@@ -310,6 +311,13 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
         if (widgets::knobInt("##pan", &pan, InstrumentTrack::kMinPan, InstrumentTrack::kMaxPan, 0,
                              tr("Pan %d  (left -100 ... right +100)"), color, 0.f, true)) {
             track.setPan(pan);
+        }
+        // FILTER（組員 B 加的）：往左低通、往右高通，雙擊回到 0（關）
+        slot(4);
+        int filter = track.getFilter();
+        if (widgets::knobInt("##filter", &filter, Filter::kMinAmount, Filter::kMaxAmount, 0,
+                             tr("Filter %d  (left: low-pass, right: high-pass)"), color, 0.f, true)) {
+            track.setFilter(filter);
         }
     }
 
