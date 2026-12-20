@@ -881,6 +881,21 @@ void PatternEditorPanel::drawPianoRoll(Pattern& pattern, int highlightStep) {
             ImGui::SetTooltip("%s", tr("Which note the loaded .wav plays by itself.\nBuilt-in: Bass = C3, Guitar = C4"));
         }
         ImGui::SameLine();
+        // Release：音符結束後還響多久（組員 B 的 release，內建樂器的預設值來自 instruments.json）。
+        // 對數刻度：0.02~0.5 秒這段最常用，佔滑桿大半；拉到最左 = 音符結束就停
+        float release = static_cast<float>(track.getRelease());
+        const bool atMin = release <= static_cast<float>(InstrumentTrack::kMinRelease) + 1e-4f;
+        ImGui::SetNextItemWidth(120.f);
+        if (ImGui::SliderFloat(tr("Release"), &release, static_cast<float>(InstrumentTrack::kMinRelease),
+                               static_cast<float>(InstrumentTrack::kMaxRelease), atMin ? tr("Stop at note end") : "%.2f s",
+                               ImGuiSliderFlags_Logarithmic)) {
+            track.setRelease(release);
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", tr("How long a note keeps sounding after it ends.\n"
+                                       "All the way left: the note stops when it ends.\nCtrl+click to type a value."));
+        }
+        ImGui::SameLine();
         if (widgets::button(tr("Clear notes"), ImVec2(0.f, 0.f), widgets::ButtonKind::Danger, widgets::Icon::Trash)) {
             track.clearNotes();
             dragNote = -1;
