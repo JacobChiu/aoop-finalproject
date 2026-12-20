@@ -88,8 +88,8 @@ void InstrumentTrack::releaseNotes() {
     for (Voice& voice : voices) {
         if (voice.stepsLeft > 0 && voice.fadeLeft < 0.0) {
             voice.stepsLeft = 0;
-            voice.fadeLeft  = kVoiceFadeSeconds;   // 組員 A：放開就停（20 ms 淡出防爆音）
-            voice.fadeTotal = kVoiceFadeSeconds;
+            voice.fadeLeft  = release;
+            voice.fadeTotal = release;
         }
     }
 }
@@ -531,8 +531,8 @@ bool InstrumentTrack::playMelodyStep(int step) {
             voice.stepsLeft -= advanced;
             if (voice.stepsLeft <= 0) {
                 voice.stepsLeft = 0;
-                voice.fadeLeft  = kVoiceFadeSeconds;   // 音符結束就停：只留 20 ms 淡出，避免「喀」一聲
-                voice.fadeTotal = kVoiceFadeSeconds;
+                voice.fadeLeft  = release;   // 組員 B：音符結束時照樂器的 release 淡出，不是瞬間切掉
+                voice.fadeTotal = release;
             }
         }
     }

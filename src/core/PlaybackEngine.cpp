@@ -184,7 +184,7 @@ void PlaybackEngine::stopMelodyTails(int patternIndex) {
     }
     for (InstrumentTrack& track : project->getPattern(patternIndex)) {
         if (track.isMelody()) {
-            track.releaseNotes();   // 只放開旋律（20 ms 淡出後停）；鼓的尾音（例如銅鈸）讓它自然響完
+            track.releaseNotes();   // 只放開旋律（照 release 淡出）；鼓的尾音（例如銅鈸）讓它自然響完
         }
     }
 }

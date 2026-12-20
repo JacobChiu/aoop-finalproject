@@ -195,16 +195,24 @@ void testMelodyPitchAndLength() {
         if (std::abs(left(pcm, i) - sample.getSamples()[2 * i]) > 1) doubleSpeed = false;
     }
     CHECK(doubleSpeed);
-    // 音符結束（0.25 秒）後 20 ms 淡出，然後安靜（和現場播放一樣）
+    // 音符結束後照 release（預設 0.25 秒）淡出，然後安靜；淡出中聲音越來越小
+    const double      release = bass.getRelease();
+    const std::size_t end     = kRate / 4 + static_cast<std::size_t>(std::llround(release * kRate));
+    CHECK(std::abs(left(pcm, kRate / 4 + 1)) > 0);
+    CHECK(silentBetween(pcm, end + 1, frameCount(pcm)));
+    auto peakIn = [&pcm](std::size_t from, std::size_t to) {
+        int peak = 0;
+        for (std::size_t i = from; i < to && i < frameCount(pcm); ++i) peak = std::max(peak, std::abs(left(pcm, i)));
+        return peak;
+    };
     const std::size_t noteEnd = kRate / 4;
-    const std::size_t fadeEnd = noteEnd + static_cast<std::size_t>(InstrumentTrack::kVoiceFadeSeconds * kRate);
-    CHECK(std::abs(left(pcm, noteEnd + 1)) > 0);   // 淡出中還有聲音（不是瞬間切掉）
-    CHECK(silentBetween(pcm, fadeEnd + 1, frameCount(pcm)));
+    const std::size_t third   = static_cast<std::size_t>(release * kRate / 3);
+    CHECK(peakIn(noteEnd + third, noteEnd + 2 * third) > 0);   // 放開之後還在響（不是瞬間切掉）
 
-    // release 設多長都一樣：音符結束就停
-    bass.setRelease(InstrumentTrack::kMaxRelease);
-    const std::vector<std::int16_t> longRelease = WavExporter().render(project);
-    CHECK(silentBetween(longRelease, fadeEnd + 1, frameCount(longRelease)));
+    // release 設短：跟原本一樣 20 ms 就停
+    bass.setRelease(InstrumentTrack::kMinRelease);
+    const std::vector<std::int16_t> shortRelease = WavExporter().render(project);
+    CHECK(silentBetween(shortRelease, kRate / 4 + static_cast<std::size_t>(0.02 * kRate) + 1, frameCount(shortRelease)));
     bass.setRelease(99.0);
     CHECK(bass.getRelease() == InstrumentTrack::kMaxRelease);   // 夾住
 }

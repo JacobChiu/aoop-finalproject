@@ -165,7 +165,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
                 hit.end    = at(bar, note.step + note.length);   // 音符多長就響多長
                 hit.gain   = track.gainFor(note.velocity);
                 hit.pitch  = std::pow(2.f, static_cast<float>(track.rowToMidi(note.row) - track.getRootNote()) / 12.f);
-                // hit.release 用預設的 20 ms：音符結束就停（和現場一樣）
+                hit.release = track.getRelease();   // 音符正常結束：照樂器的 release 淡出（和現場一樣）
                 applyTrackSound(hit, track);
                 hits.push_back(hit);
             }
@@ -204,7 +204,8 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
         const std::size_t      srcFrames = static_cast<std::size_t>(buffer.getSampleCount()) / srcCh;
         const double           step      = static_cast<double>(buffer.getSampleRate()) / kSampleRate * hit.pitch;
         const auto             first     = static_cast<std::size_t>(std::llround(hit.start * kSampleRate));
-        // 被切掉（同軌下一下 / Choke）的聲音和結束的旋律音符：和現場一樣，從 end 起 20 ms 淡出
+        // 被切掉（同軌下一下 / Choke）的聲音：和現場一樣，從 end 起 20 ms 淡出；
+        // 旋律音符正常結束：照樂器的 release 淡出
         const double           fade      = hit.release;
         const double           stopAt    = std::min({hit.end + fade, hit.start + hit.decay, length});
         const auto             last      = static_cast<std::size_t>(std::llround(stopAt * kSampleRate));
