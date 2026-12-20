@@ -19,6 +19,7 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"Loop pattern", "循環 Pattern"},
         {"Repeat the selected pattern", "一直重複播放選取的 Pattern"},
         {"Play all", "全部播放"},
+        {"Play this pattern in Play all", "「全部播放」時要播這個 Pattern"},
         {"Play every pattern in list order, then start again", "照列表順序播放所有 Pattern，播完從頭再來"},
         {"Song", "歌曲"},
         {"Add bars to the song first (+ Add bar)", "請先在歌曲加入小節（+ 加入小節）"},

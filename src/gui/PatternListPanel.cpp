@@ -125,16 +125,31 @@ void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) 
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
     for (int i = 0; i < project.getPatternCount(); ++i) {
-        const Pattern& pattern = project.getPattern(i);
+        Pattern& pattern = project.getPattern(i);
         const bool selected = (i == project.getCurrentPatternIndex());
         const bool playing  = engine.isPlaying() && i == engine.getPlayingPatternIndex();
         const bool queued   = i == engine.getQueuedPatternIndex();   // 排在下一小節
 
         ImGui::PushID(i);
+        // 獨立播放開關（組員 A）：勾 = Play all 時會播；FramePadding 歸零讓勾選框跟一行文字一樣高
+        bool on = pattern.isEnabled();
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.f, 0.f));
+        if (ImGui::Checkbox("##enabled", &on)) {
+            pattern.setEnabled(on);
+        }
+        ImGui::PopStyleVar();
+        ImGui::SetItemTooltip("%s", tr("Play this pattern in Play all"));
+        ImGui::SameLine();
+        if (!on) {   // 關掉的 Pattern 名稱變暗
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::kMutedText);
+        }
         // 名字前面空出位置畫「正在播放」的三角形
         const std::string label = "     " + pattern.getName();
         if (ImGui::Selectable(label.c_str(), selected)) {
             project.selectPattern(i);
+        }
+        if (!on) {
+            ImGui::PopStyleColor();
         }
         // 名字前面：這個 Pattern 的顏色（和歌曲列一樣）；正在播放時變成三角形
         const ImVec2 min   = ImGui::GetItemRectMin();

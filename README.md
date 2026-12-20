@@ -162,6 +162,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | ✅ 匯入 .wav（Windows 檔案總管，`src/platform/WavPicker`） | ✅ `Exporter` / `JsonExporter` 存檔讀檔 |
 | ✅ 旋律音軌 + piano roll（擴充 `InstrumentTrack`，見下方「旋律音軌與 piano roll」） | |
 | ✅ 歌曲排序資料 `Arrangement` + 編曲列 `ArrangementPanel` | ✅ Song 模式：接進 Project、播放引擎、頂部列、主畫面、存檔（見下方「歌曲排序」） |
+| ✅ Play all 的獨立播放開關（Pattern 開關、播放引擎跳過、列表勾選框、存檔） | |
 
 ## 主程式畫面（DrumMachine）
 
@@ -200,7 +201,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **節拍器（Click）**、**Swing** | 見下方「專業鼓機功能」 |
 | **Rec**（Ctrl+R）、鍵盤 1~4 / Q~R / A~F / Z~V | 打擊墊與即時錄音，見下方「打擊墊與即時錄音」 |
 | **Loop pattern** | 一直循環「目前選取」的 Pattern；播放中點別的 Pattern 會立刻換過去 |
-| **Play all** | 從列表第一個 Pattern 開始依序播放，播完回到第一個（列表順序 = 播放順序） |
+| **Play all** | 從列表第一個 Pattern 開始依序播放，播完回到第一個（列表順序 = 播放順序）；只播列表裡**有打勾**的 Pattern |
 | **Song** | 照編曲列（歌曲）一小節一小節播，播完回到第一小節；歌曲還沒有小節時是灰色的。播放中右上角多顯示「Bar 2/5」 |
 | LCD | BPM、Swing、第幾小節（Song 模式）、第幾格、播放狀態、正在播的 Pattern，最下面 16 個小燈 |
 | **New** | 新增一個預設鼓組（Kick / Snare / Hi-Hat / Clap）的 Pattern |
@@ -208,6 +209,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Delete** | 刪除選取的 Pattern（會先跳出確認視窗）；只剩一個時不能刪 |
 | **Move up / Move down** | 調整順序（影響 Play all 的播放順序） |
 | 列表中的 ▶ | 正在播放的 Pattern |
+| 列表中的勾選框 | 獨立播放開關：打勾的 Pattern 才會在 Play all 時播，沒勾的名稱變暗；播放中也能切換（下一小節生效）。全部都沒勾時改播目前選取的 Pattern。Loop pattern 和 Song 模式不受影響 |
 | Selected pattern 輸入框 | 改名；清空的話會自動變成 "Untitled" |
 | 編輯區 | 見下方「Pattern 編輯畫面」 |
 
@@ -652,7 +654,7 @@ while (window.isOpen()) {
 |---|---|
 | `PlaybackEngine(project)` | 建立引擎 |
 | `play()` / `stop()` / `togglePlay()` / `isPlaying()` | 播放控制。`play()` 從第 0 格開始並立刻播出第 0 格；`stop()` 停止所有聲音並歸零 |
-| `setMode(mode)` / `getMode()` | `Mode::LoopPattern`：循環目前選取的 Pattern（播放中切換選取會跟著換）<br>`Mode::PlayAll`：從第 1 個 Pattern 開始依序播放全部，播完回到第 1 個 |
+| `setMode(mode)` / `getMode()` | `Mode::LoopPattern`：循環目前選取的 Pattern（播放中切換選取會跟著換）<br>`Mode::PlayAll`：從第 1 個 Pattern 開始依序播放全部，播完回到第 1 個；跳過 `Pattern::isEnabled() == false` 的 Pattern |
 | `int update(seconds)` | 主迴圈每個畫面呼叫；回傳這次走了幾格 |
 | `getCurrentStep()` | 目前播到第幾格（0~15），給 GUI 亮燈用 |
 | `getPlayingPatternIndex()` | 正在播哪一個 Pattern（一定是有效的 index，就算播放中有 Pattern 被刪掉） |
@@ -782,6 +784,7 @@ D:/作業/my beat_sounds/我的大鼓.wav      ← 存檔時自動複製進來
 | `chance` | 每一格的機率 0~100；全部 100% 就不寫 |
 | `condition` | 每一格的條件觸發 `"A:B"`（例如 `"1:2"`）；全部 `"1:1"` 就不寫，舊存檔沒有這個欄位 = 每次都響 |
 | `mute` / `solo` | 只有打開時才寫 `true` |
+| `enabled` | Pattern 的獨立播放開關（Play all 要不要播）；只有關掉時才寫 `false`，沒有這個欄位 = 打開 |
 | `swing` | 50~75；50 = 沒有 swing |
 | `song` | 歌曲：每一小節播第幾個 Pattern（從 0 開始的 index）；沒有這個欄位 = 空的歌 |
 | `kind` | 只有旋律音軌才寫 `"melody"`；沒有這個欄位 = 鼓音軌（舊的存檔照樣能開） |
