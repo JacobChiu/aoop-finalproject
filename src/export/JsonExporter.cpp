@@ -245,6 +245,9 @@ void JsonExporter::write(const Project& project, std::ostream& out) const {
     for (const Pattern& pattern : project) {
         json jsonPattern;
         jsonPattern["name"]   = pattern.getName();
+        if (!pattern.isEnabled()) {   // 只在關掉時才寫，預設打開的 Pattern 存檔內容跟以前一模一樣（組員 A）
+            jsonPattern["enabled"] = false;
+        }
         jsonPattern["tracks"] = json::array();
         for (const InstrumentTrack& track : pattern) {
             jsonPattern["tracks"].push_back(trackToJson(track, project.getSamplesDir(), projectFolder));
@@ -290,6 +293,7 @@ Project JsonExporter::read(std::istream& in, const std::string& samplesDir,
                 throw ProjectFileError("A pattern in the file is not valid.");
             }
             Pattern pattern(jsonPattern.value("name", std::string("Pattern")));
+            pattern.setEnabled(jsonPattern.value("enabled", true));   // 舊檔案沒有這個欄位 = 打開（組員 A）
             for (const json& jsonTrack : jsonPattern.value("tracks", json::array())) {
                 trackFromJson(jsonTrack, pattern, samplesDir, projectFolder, missingSamples);
             }
