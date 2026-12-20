@@ -59,6 +59,16 @@ if(DRUM_BUILD_APP)
         EXCLUDE_FROM_ALL
         SYSTEM)
     FetchContent_MakeAvailable(ImGui-SFML)
+
+    # 字型改用 FreeType 繪製（組員 B）：ImGui 內建的 stb_truetype 沒有 hinting，
+    # 18 px 的中文字看起來糊糊的；FreeType 會把筆畫對齊像素，跟 Windows 本身的字一樣清楚。
+    # FreeType 本來就是 SFML 的依賴（sfml-graphics 用它畫字），這裡直接拿來用。
+    if(NOT TARGET Freetype::Freetype)
+        find_package(Freetype REQUIRED)   # Linux：SFML 用系統的 FreeType
+    endif()
+    target_sources(ImGui-SFML PRIVATE ${IMGUI_DIR}/misc/freetype/imgui_freetype.cpp)
+    target_compile_definitions(ImGui-SFML PUBLIC IMGUI_ENABLE_FREETYPE)
+    target_link_libraries(ImGui-SFML PUBLIC Freetype::Freetype)
 endif()
 
 # ---------------------------------------------------------------------------

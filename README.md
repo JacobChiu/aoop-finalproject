@@ -328,6 +328,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | 濾波器 | 二階 biquad、Q = 0.707；低通 20 kHz → 150 Hz、高通 20 Hz → 4 kHz，旋鈕對截止頻率是對數的 | 係數公式照 Robert Bristow-Johnson 的〈Audio EQ Cookbook〉（[W3C 版本](https://www.w3.org/TR/audio-eq-cookbook/)）；Q = 1/√2 是 Butterworth，通帶最平、沒有共振突起。人耳對音高是對數感覺，所以旋鈕每一段聽起來變化差不多。音訊引擎的取樣率 SFML 沒有公開，濾波器自己數每秒處理幾個 frame，對到最近的標準取樣率 |
 | 旋律音符的 release | Rhodes、鋼琴 0.4 秒；低音大提琴 0.3 秒；管風琴 0.05 秒；管樂、Synth Lead 0.15 秒；馬林巴、鐵琴、卡林巴等 3 秒（讓它響完） | Rhodes 和低音大提琴直接用原作者 SFZ 檔裡的 `ampeg_release`（jRhodes3d：G3 附近 0.4；Smolken pizz：0.3）；其他照樂器構造：有制音器的鍵盤跟 Rhodes 一樣、風琴放開就停、沒有制音器的敲擊樂器放開還會響。原本一律 20 ms，小節最後的長音一到小節線就被切掉 |
 | WAV 匯出的尾巴 | 最多 4 秒，到上限還沒響完就在最後 0.3 秒淡出 | 原本 2 秒、直接截斷：2.5 秒的 crash 會在檔案結尾「喀」一聲斷掉 |
+| 字型繪製 | FreeType（有 hinting） | ImGui 內建的 stb_truetype 不做 hinting，筆畫不會對齊像素，18 px 的中文看起來糊糊的；原本中文字還關掉了水平超取樣（OversampleH = 1）。FreeType 本來就是 SFML 的依賴，`IMGUI_ENABLE_FREETYPE` 打開就能用 |
 | 錄音對齊的選項 | 1/16、1/8、1/4 | MPC 的 Timing Correct 有 1/8、1/16、1/32 和三連音（[MPC1000 說明書](https://www.manualsdir.com/manuals/720738/akai-mpc-1000.html?page=25)），SP-404 有 GRID 4 / 8 / 16 / 32。這台機器一小節 16 格，所以取 16 格放得下的三種 |
 
 ### 組員 B 對組員 A 檔案的改動（全部都是「加功能」，沒有改寫原本的邏輯）

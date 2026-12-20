@@ -157,8 +157,7 @@ void loadFonts() {
         ImFontConfig merge;
         merge.MergeMode   = true;
         merge.FontNo      = font.index;
-        merge.OversampleH = 1;   // 中文字很多，不做水平超取樣，字型貼圖小一半、開程式比較快
-        merge.PixelSnapH  = true;
+        merge.PixelSnapH  = true;   // 字寬對齊整數像素（FreeType 繪製，不用超取樣）
         if (io.Fonts->AddFontFromFileTTF(font.path, 18.f, &merge, io.Fonts->GetGlyphRangesChineseFull()) !=
             nullptr) {
             break;
