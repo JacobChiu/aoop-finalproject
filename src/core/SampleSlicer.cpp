@@ -1,11 +1,17 @@
 #include "core/SampleSlicer.h"
 
+#include "core/InstrumentTrack.h"
+#include "core/Pattern.h"
+
+#include <SFML/Audio/Sound.hpp>
 #include <SFML/Audio/SoundBuffer.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 SampleSlicer::SampleSlicer() = default;
@@ -17,9 +23,12 @@ SampleSlicer::SampleSlicer(SampleSlicer&&) noexcept = default;
 
 SampleSlicer& SampleSlicer::operator=(SampleSlicer&& other) noexcept {
     if (this != &other) {
+        previewSound.reset();   // 先放掉 sound，再換 buffer
         sourcePath    = std::move(other.sourcePath);
         source        = std::move(other.source);
         markers       = std::move(other.markers);
+        previewBuffer = std::move(other.previewBuffer);
+        previewSound  = std::move(other.previewSound);
     }
     return *this;
 }
@@ -36,6 +45,7 @@ bool SampleSlicer::load(const std::string& utf8Path) {
         buffer->getChannelCount() == 0) {
         return false;
     }
+    stopPreview();
     source     = std::move(buffer);
     sourcePath = utf8Path;
     markers    = {0};
@@ -186,4 +196,107 @@ int SampleSlicer::sliceAt(std::size_t frame) const {
 int SampleSlicer::stepOf(int slice) const {
     const double position = static_cast<double>(sliceStart(slice)) / static_cast<double>(std::max<std::size_t>(getFrameCount(), 1));
     return std::clamp(static_cast<int>(std::lround(position * 16.0)), 0, 15);
+}
+
+// ---- 輸出 -------------------------------------------------------------------
+
+std::vector<std::int16_t> SampleSlicer::extractSlice(int slice) const {
+    const std::size_t start    = sliceStart(slice);
+    const std::size_t end      = sliceEnd(slice);
+    const unsigned    channels = getChannelCount();
+    const std::size_t length   = end - start;
+    std::vector<std::int16_t> out(source->getSamples() + start * channels, source->getSamples() + end * channels);
+
+    // 淡入 0.5 ms、淡出 2 ms（最多各佔四分之一）：從波形中間切開時不會「啪」一聲
+    const double      rate    = static_cast<double>(getSampleRate());
+    const std::size_t fadeIn  = std::min(length / 4, static_cast<std::size_t>(rate * 0.0005));
+    const std::size_t fadeOut = std::min(length / 4, static_cast<std::size_t>(rate * 0.002));
+    for (std::size_t f = 0; f < length; ++f) {
+        double gain = 1.0;
+        if (f < fadeIn) {
+            gain = static_cast<double>(f) / static_cast<double>(fadeIn);
+        }
+        if (f + fadeOut >= length && fadeOut > 0) {
+            gain = std::min(gain, static_cast<double>(length - 1 - f) / static_cast<double>(fadeOut));
+        }
+        if (gain < 1.0) {
+            for (unsigned ch = 0; ch < channels; ++ch) {
+                std::int16_t& s = out[f * channels + ch];
+                s               = static_cast<std::int16_t>(std::lround(static_cast<double>(s) * gain));
+            }
+        }
+    }
+    return out;
+}
+
+bool SampleSlicer::writeSlice(int slice, const std::string& utf8Path) const {
+    const std::vector<std::int16_t> data = extractSlice(slice);
+    sf::SoundBuffer                 out;
+    if (!out.loadFromSamples(data.data(), data.size(), getChannelCount(), getSampleRate(), source->getChannelMap())) {
+        return false;
+    }
+    return out.saveToFile(std::filesystem::u8path(utf8Path));
+}
+
+int SampleSlicer::addSlicesToPattern(Pattern& pattern, const std::string& folder, bool placeOnSteps,
+                                     std::string* error) const {
+    auto fail = [&](const std::string& message) {
+        if (error != nullptr) {
+            *error = message;
+        }
+    };
+    if (!isLoaded()) {
+        fail("No sample is loaded.");
+        return 0;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(folder), ec);
+    if (ec) {
+        fail("Could not create the folder " + folder);
+        return 0;
+    }
+
+    const std::string name  = getSourceName();
+    int               added = 0;
+    for (int i = 0; i < getSliceCount(); ++i) {
+        char number[16];
+        std::snprintf(number, sizeof(number), "%02d", i + 1);
+        const std::string file = folder + "/" + name + " slice " + number + ".wav";
+        if (!writeSlice(i, file)) {
+            fail("Could not write " + file);
+            return added;
+        }
+        InstrumentTrack& track = pattern.addTrack(name + " " + std::to_string(i + 1));
+        if (!track.loadWavFile(file)) {
+            pattern.removeTrack(pattern.getTrackCount() - 1);   // 不留下沒有聲音的空音軌
+            fail("Could not load " + file);
+            return added;
+        }
+        if (placeOnSteps) {
+            track.setStepActive(stepOf(i), true);
+        }
+        ++added;
+    }
+    return added;
+}
+
+// ---- 試聽 -------------------------------------------------------------------
+
+void SampleSlicer::previewSlice(int slice) {
+    const std::vector<std::int16_t> data = extractSlice(slice);
+    previewSound.reset();   // 舊 sound 必須在舊 buffer 之前釋放
+    previewBuffer = std::make_unique<sf::SoundBuffer>();
+    if (!previewBuffer->loadFromSamples(data.data(), data.size(), getChannelCount(), getSampleRate(),
+                                        source->getChannelMap())) {
+        previewBuffer.reset();
+        return;
+    }
+    previewSound = std::make_unique<sf::Sound>(*previewBuffer);
+    previewSound->play();
+}
+
+void SampleSlicer::stopPreview() {
+    if (previewSound) {
+        previewSound->stop();
+    }
 }

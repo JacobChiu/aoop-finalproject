@@ -2,6 +2,8 @@
 //
 // 測試自己產生一段已知內容的 loop：2 秒、立體聲、44100 Hz，第 k/8 的位置各有一下「鼓」。
 #include "core/SampleSlicer.h"
+#include "core/InstrumentTrack.h"
+#include "core/Pattern.h"
 
 #include <SFML/Audio/SoundBuffer.hpp>
 
@@ -177,6 +179,87 @@ void testMarkers() {
     CHECK(s.addMarker(kFrames / 3) == -1);             // 已經 16 段：不能再加
 }
 
+// ---- 輸出 -------------------------------------------------------------------
+void testExtractAndFades() {
+    std::vector<std::int16_t> dc(kRate, 10000);        // 1 秒固定振幅：看得出淡入淡出
+    SampleSlicer s;
+    s.load(writeWav("dc.wav", dc, 1));
+    s.sliceEvenly(4);
+    const std::vector<std::int16_t> part = s.extractSlice(1);
+    CHECK(part.size() == kRate / 4);
+    CHECK(part.front() == 0);                          // 淡入：從 0 開始
+    CHECK(part.back() == 0);                           // 淡出：結束在 0
+    CHECK(part[part.size() / 2] == 10000);             // 中間不受影響
+    CHECK(part[10] > 0 && part[10] < 10000);           // 淡入中
+
+    SampleSlicer loop;
+    loop.load(makeLoop());
+    loop.sliceEvenly(8);
+    const std::vector<std::int16_t> hit = loop.extractSlice(3);
+    CHECK(hit.size() == kFrames / 8 * 2);              // 立體聲：frame 數 × 2
+    CHECK(hit[2000] == -hit[2001]);                    // 左右聲道沒有對調或混在一起
+}
+
+void testWriteSlices() {
+    SampleSlicer s;
+    s.load(makeLoop());
+    s.sliceEvenly(8);
+    const std::string file = (kTemp / fs::u8path("第三段.wav")).u8string();
+    CHECK(s.writeSlice(2, file));
+    InstrumentTrack t("x");
+    CHECK(t.loadWavFile(file));
+    CHECK(std::abs(t.getSampleDuration() - 0.25f) < 0.001f);   // 2 秒 / 8 = 0.25 秒
+}
+
+void testAddSlicesToPattern() {
+    SampleSlicer s;
+    s.load(makeLoop());
+    s.sliceEvenly(8);
+    Pattern p("P");
+    p.addTrack("Kick");
+    std::string error;
+    const std::string folder = (kTemp / fs::u8path("切好的")).u8string();
+    CHECK(s.addSlicesToPattern(p, folder, true, &error) == 8);
+    CHECK(error.empty());
+    CHECK(p.getTrackCount() == 9);                     // 原本的 Kick + 8 段
+    CHECK(p.getTrack(1).getTrackName() == "鼓 loop 1");
+    CHECK(p.getTrack(8).getTrackName() == "鼓 loop 8");
+    bool placed = true;
+    for (int i = 0; i < 8; ++i) {
+        const InstrumentTrack& t = p.getTrack(1 + i);
+        placed = placed && t.hasSample() && t.getActiveStepCount() == 1 && t.isStepActive(i * 2);
+    }
+    CHECK(placed);                                     // 每段在原本的位置：照原樣播出整段 loop
+    CHECK(fs::exists(fs::u8path(folder) / fs::u8path("鼓 loop slice 01.wav")));
+
+    Pattern q("Q");
+    CHECK(s.addSlicesToPattern(q, folder, false) == 8);
+    bool empty = true;
+    for (const InstrumentTrack& t : q) empty = empty && t.getActiveStepCount() == 0;
+    CHECK(empty);                                      // 不放到格子上：全部空白，自己排
+
+    SampleSlicer none;
+    Pattern r("R");
+    CHECK(none.addSlicesToPattern(r, folder, true, &error) == 0);
+    CHECK(!error.empty() && r.getTrackCount() == 0);
+}
+
+void testPreviewDoesNotCrash() {
+    SampleSlicer s;
+    s.load(makeLoop());
+    s.sliceEvenly(4);
+    s.previewSlice(0);
+    s.previewSlice(3);                                 // 換一段：舊的 sound 先釋放
+    s.load(makeLoop());                                // 試聽中換檔
+    s.stopPreview();
+    SampleSlicer moved(std::move(s));
+    moved.previewSlice(0);
+    SampleSlicer other;
+    other = std::move(moved);
+    other.stopPreview();
+    CHECK(other.isLoaded());
+}
+
 }  // namespace
 
 int main() {
@@ -185,6 +268,10 @@ int main() {
         {"Waveform peaks", testPeaks},
         {"Slice evenly and map to steps", testSliceEvenlyAndSteps},
         {"Add, move and remove markers", testMarkers},
+        {"Extract slices with fades", testExtractAndFades},
+        {"Write slices to .wav", testWriteSlices},
+        {"Add slices to a pattern", testAddSlicesToPattern},
+        {"Preview", testPreviewDoesNotCrash},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

@@ -6,8 +6,11 @@
 #include <string>
 #include <vector>
 
+class Pattern;
+
 namespace sf {
 class SoundBuffer;
+class Sound;
 }  // namespace sf
 
 // =============================================================================
@@ -61,6 +64,21 @@ public:
     // 把整段音檔當成一小節時，第 slice 段落在 16 格的哪一格
     int         stepOf(int slice) const;
 
+    // ---- 輸出 ---------------------------------------------------------------
+    // 第 slice 段的取樣點（交錯排列），頭尾各加一點點淡入 / 淡出，切開的地方不會有爆音
+    std::vector<std::int16_t> extractSlice(int slice) const;
+    // 存成 .wav；失敗回傳 false
+    bool writeSlice(int slice, const std::string& utf8Path) const;
+    // 把每一段存成 folder 裡的 .wav，並各新增一條鼓音軌到 pattern（名稱 = 檔名 1、檔名 2…）。
+    // placeOnSteps = true：每一段在它原本的位置那一格打開，整段 loop 照原樣播出來。
+    // 回傳新增了幾條音軌；有段落存檔失敗時把原因寫進 error 並停止。
+    int addSlicesToPattern(Pattern& pattern, const std::string& folder, bool placeOnSteps,
+                           std::string* error = nullptr) const;
+
+    // ---- 試聽 ---------------------------------------------------------------
+    void previewSlice(int slice);
+    void stopPreview();
+
 private:
     void checkSlice(int slice) const;
     std::size_t minGap() const;   // 兩個切點最少相隔幾個 frame
@@ -68,4 +86,6 @@ private:
     std::string                      sourcePath;
     std::unique_ptr<sf::SoundBuffer> source;
     std::vector<std::size_t>         markers;   // 由小到大，第一個永遠是 0
+    std::unique_ptr<sf::SoundBuffer> previewBuffer;
+    std::unique_ptr<sf::Sound>       previewSound;   // 宣告在 previewBuffer 之後：先釋放
 };
