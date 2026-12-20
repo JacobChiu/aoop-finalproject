@@ -112,6 +112,8 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"90s hip-hop: loose kick, classic MPC swing", "90 年代嘻哈：大鼓不規則、經典 MPC 搖擺"},
         {"Half-time snare, hi-hat rolls (ratchets) and an 808 bass", "半速的小鼓、hi-hat 滾奏（用連打做的），加上 808 低音"},
         {"Use each style's own kit", "用每個風格自己的鼓組"},
+        {"Bar end", "小節結束才換"},
+        {"On: picking another pattern while playing waits for the end of the bar,\nso the groove never breaks. Off: switch on the next step.", "打開：播放中選別的 Pattern，會等這一小節播完才換，\n節奏不會被切斷。關掉：下一格就換。"},
         {"Shift left", "整排往左移一格"},
         {"Shift right", "整排往右移一格"},
         {"Copy steps", "複製格子"},

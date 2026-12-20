@@ -169,17 +169,31 @@ void testLoopFollowsSelection() {
     CHECK(engine.getPlayingPatternIndex() == 0);
     engine.update(kStep120);          // 第 1 格
 
-    project.selectPattern(1);         // 播放中切換選取
-    engine.update(kStep120);          // 第 2 格 → 改播 Pattern 2，格數接著走不重來
+    project.selectPattern(1);         // 播放中切換選取：預設是排隊，這一小節播完才換
+    CHECK(engine.getQueuedPatternIndex() == 1);
+    engine.update(kStep120);          // 第 2 格：還是 Pattern 1
     CHECK(engine.getCurrentStep() == 2);
-    CHECK(engine.getPlayingPatternIndex() == 1);
-    CHECK(engine.getLastSoundedTrackCount() == 3);
+    CHECK(engine.getPlayingPatternIndex() == 0);
+    CHECK(engine.getLastSoundedTrackCount() == 1);
+    for (int i = 0; i < 13; ++i) engine.update(kStep120);   // 第 15 格
+    CHECK(engine.getCurrentStep() == 15 && engine.getPlayingPatternIndex() == 0);
+    engine.update(kStep120);          // 下一小節的第 0 格：換成 Pattern 2
+    CHECK(engine.getCurrentStep() == 0 && engine.getPlayingPatternIndex() == 1);
+    CHECK(engine.getQueuedPatternIndex() == -1);
 
     // 循環模式走完 16 格還是同一個 Pattern
-    for (int i = 0; i < 16; ++i) engine.update(kStep120);
+    for (int i = 0; i < 18; ++i) engine.update(kStep120);
     CHECK(engine.getCurrentStep() == 2);
     CHECK(engine.getPlayingPatternIndex() == 1);
+
+    // 關掉排隊：下一格馬上換，格數接著走不重來
+    engine.setSwitchAtBarEnd(false);
+    project.selectPattern(0);
+    CHECK(engine.getQueuedPatternIndex() == -1);
+    engine.update(kStep120);
+    CHECK(engine.getCurrentStep() == 3 && engine.getPlayingPatternIndex() == 0);
     engine.stop();
+    CHECK(engine.getQueuedPatternIndex() == -1);   // 沒在播放：沒有排隊
 }
 
 void testPlayAll() {
@@ -270,7 +284,9 @@ void testSwitchModeWhilePlaying() {
     project.selectPattern(1);
     engine.setMode(PlaybackEngine::Mode::LoopPattern);
     engine.update(kStep120);
-    CHECK(engine.getPlayingPatternIndex() == 1);    // 回到循環選取的那個
+    CHECK(engine.getPlayingPatternIndex() == 0);    // 這一小節還沒播完
+    engine.update(15 * kStep120);
+    CHECK(engine.getPlayingPatternIndex() == 1);    // 下一小節回到循環選取的那個
     engine.stop();
 }
 

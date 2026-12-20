@@ -113,6 +113,13 @@ void TopBar::draw(const ImVec2& pos, const ImVec2& size, Project& project, Playb
     if (widgets::segmented("mode", labels, 3, &mode, disabled, tips)) {
         engine.setMode(static_cast<PlaybackEngine::Mode>(mode));
     }
+    // Pattern 排隊：打開時播放中換 Pattern 要等這一小節播完（Elektron、TR-8S 的做法）
+    ImGui::SameLine(0.f, 10.f);
+    centerY(ImGui::GetFrameHeight());
+    if (widgets::ledToggle(tr("Bar end"), engine.getSwitchAtBarEnd(), theme::kAccent, ImVec2(0.f, 0.f))) {
+        engine.setSwitchAtBarEnd(!engine.getSwitchAtBarEnd());
+    }
+    ImGui::SetItemTooltip("%s", tr("On: picking another pattern while playing waits for the end of the bar,\nso the groove never breaks. Off: switch on the next step."));
 
     ImGui::End();
 }

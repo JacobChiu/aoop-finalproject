@@ -7,6 +7,7 @@
 
 #include <misc/cpp/imgui_stdlib.h>   // ImGui::InputText 直接編輯 std::string
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -97,6 +98,7 @@ void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) 
         const Pattern& pattern = project.getPattern(i);
         const bool selected = (i == project.getCurrentPatternIndex());
         const bool playing  = engine.isPlaying() && i == engine.getPlayingPatternIndex();
+        const bool queued   = i == engine.getQueuedPatternIndex();   // 排在下一小節
 
         ImGui::PushID(i);
         // 名字前面空出位置畫「正在播放」的三角形
@@ -112,6 +114,11 @@ void PatternListPanel::drawList(Project& project, const PlaybackEngine& engine) 
         const ImU32  color = theme::u32(theme::patternColor(i));
         if (playing) {
             draw->AddTriangleFilled(ImVec2(x, y - 6.f), ImVec2(x, y + 6.f), ImVec2(x + 11.f, y), color);
+        } else if (queued) {
+            // 排隊中：空心三角形一閃一閃（每拍兩次），像硬體鼓機上閃爍的 pattern 按鍵
+            const bool on = std::fmod(ImGui::GetTime() * 4.0, 2.0) < 1.0;
+            draw->AddTriangle(ImVec2(x, y - 6.f), ImVec2(x, y + 6.f), ImVec2(x + 11.f, y),
+                              on ? color : theme::u32(theme::withAlpha(theme::patternColor(i), 0.35f)), 1.5f);
         } else {
             draw->AddRectFilled(ImVec2(x, y - 5.f), ImVec2(x + 10.f, y + 5.f), color, 2.f);
         }

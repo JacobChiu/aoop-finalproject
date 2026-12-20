@@ -17,7 +17,9 @@
 // 這樣不需要開執行緒，也不會跟 GUI 同時改到資料。
 //
 // 三種模式：
-//  * LoopPattern：一直循環「目前選取」的 Pattern。播放中切換選取，下一格就改播新的那個。
+//  * LoopPattern：一直循環「目前選取」的 Pattern。播放中選了別的 Pattern，
+//                 這一小節播完才換過去（像 Elektron、TR-8S 的 pattern 排隊，節奏不會被切斷）；
+//                 setSwitchAtBarEnd(false) 就改成下一格馬上換。
 //  * PlayAll    ：從第一個 Pattern 開始，依照 Project 裡的順序一個接一個播，播完回到第一個。
 //  * Song       ：照 Project 的歌曲（Arrangement）一小節一小節播，播完最後一小節回到第一小節。
 //                 歌曲是空的時候，跟 LoopPattern 一樣循環目前選取的 Pattern。
@@ -48,6 +50,12 @@ public:
 
     Mode getMode() const;
     void setMode(Mode newMode);   // 播放中也可以切換，從下一格開始生效
+
+    // Pattern 排隊（LoopPattern 模式）：true（預設）= 播放中選了別的 Pattern，播完這一小節才換
+    bool getSwitchAtBarEnd() const;
+    void setSwitchAtBarEnd(bool atBarEnd);
+    // 排在下一小節要播的 Pattern；沒有排隊（或沒在播放）回傳 -1。畫面用來顯示「下一個」
+    int getQueuedPatternIndex() const;
 
     // ---- 計時 ---------------------------------------------------------------
     // 主迴圈每個畫面呼叫一次，傳入距離上次呼叫經過的秒數。
@@ -88,6 +96,7 @@ private:
     int      playingPattern     = 0;
     int      lastSoundedCount   = 0;
     int      songBar            = -1;    // Song 模式正在播的小節
+    bool     switchAtBarEnd     = true;  // Pattern 排隊：小節結束才換
     int      soundingPattern    = -1;    // 上一格實際發聲的 Pattern（用來偵測「換 Pattern 了」）
     int      lastRatchetCount   = 0;     // 開始播放以來響了幾下 Ratchet 連打（測試用）
     void     playRatchets(double fromFraction, double toFraction);

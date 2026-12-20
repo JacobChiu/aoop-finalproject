@@ -116,8 +116,27 @@ int PlaybackEngine::resolvePatternToPlay() {
         // 播放中有 Pattern 被刪掉，避免 index 超出範圍
         return playingPattern < project->getPatternCount() ? playingPattern : 0;
     }
-    // LoopPattern（以及歌曲是空的 Song 模式）：永遠播「目前選取」的 Pattern，播放中切換也會跟著換
-    return project->getCurrentPatternIndex();
+    // LoopPattern（以及歌曲是空的 Song 模式）：播「目前選取」的 Pattern。
+    // 排隊模式下，播放中選了別的 Pattern 要等到小節開頭（第 0 格）才換過去
+    const int selected = project->getCurrentPatternIndex();
+    if (!switchAtBarEnd || currentStep == 0 || soundingPattern < 0 ||
+        playingPattern >= project->getPatternCount()) {
+        return selected;
+    }
+    return playingPattern;
+}
+
+bool PlaybackEngine::getSwitchAtBarEnd() const { return switchAtBarEnd; }
+
+void PlaybackEngine::setSwitchAtBarEnd(bool atBarEnd) { switchAtBarEnd = atBarEnd; }
+
+int PlaybackEngine::getQueuedPatternIndex() const {
+    const bool followsSelection = mode == Mode::LoopPattern || (mode == Mode::Song && project->getSong().isEmpty());
+    if (!playing || !switchAtBarEnd || !followsSelection) {
+        return -1;
+    }
+    const int selected = project->getCurrentPatternIndex();
+    return selected != getPlayingPatternIndex() ? selected : -1;
 }
 
 void PlaybackEngine::triggerCurrentStep() {
