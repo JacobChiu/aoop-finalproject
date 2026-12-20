@@ -25,7 +25,11 @@ flowchart TB
         PlaybackEngine --> Metronome
         DrumPads
         UndoHistory
-        Kit["Kit（內建鼓組）"]
+        Kit["Kit（內建鼓組，讀 kit.json）"]
+        Instruments["Instruments（內建樂器，讀 instruments.json）"]
+        Templates["Templates（風格範本）"] --> Kit
+        Templates --> Instruments
+        InstrumentTrack --> Filter["Filter（每軌濾波器）"]
     end
     subgraph export["export/  ── 檔案格式"]
         Exporter
@@ -286,7 +290,11 @@ sequenceDiagram
 | Ratchet 怎麼準時？ | 引擎每一幀算「這一格走了多少（0~1）」，補上這段時間內 1/n、2/n… 的連打 | 和格子用同一個時鐘，一次跳過整格也不會漏；只有第一下真的響了才連打 |
 | 介面風格怎麼統一？ | 設計系統：顏色、圓角、按鈕、凹槽、標題列只在 `Theme` / `Widgets` 定義一次 | 每個畫面都用同一組元件，改一個地方全部一起變；元件介面跟 ImGui 一樣，換外觀不用改邏輯 |
 | 匯入的音檔換電腦怎麼辦？ | 存檔時 `SampleCollector` 把它們複製到「專案名稱_sounds」，.json 記相對路徑 | 和 DAW 的「收集檔案」一樣：整個資料夾帶走就能開；存檔只改路徑不重新讀檔，播放中存檔也不會斷音 |
-| 內建鼓組從哪來？ | `tools/make_kits.py` 用數學合成 | 沒有版權問題、可以重新產生；`kit::apply()` 依音軌名稱換聲音，使用者自己的音色不會被動到 |
+| 內建鼓組從哪來？ | 每套鼓組一個資料夾 + `kit.json`；808 / 909 和近代鼓組用 `tools/make_kits.py` 合成，真機錄音只用 Public Domain / CC0（`tools/import_kits.py`） | 資料和程式分開：加鼓組不用改程式；授權每一套都查得到，README 有一覽表 |
+| 換鼓組時怎麼知道音軌是什麼？ | 看音軌載入的**音檔**，查 `kit.json` 的角色（16 種） | 原本看名字：改了名字就認不得、自己的音檔叫「Kick」會被蓋掉。看音檔就沒有這兩個問題，自己的音檔一定不動 |
+| 樂器的音高怎麼保證準？ | `tools/make_instruments.py` 寫檔前量音高（subharmonic summation），差太多就報錯、差一點就重新取樣修準 | 每個樂器只錄一個音、其他音靠變調，root 錯了整個樂器就走音 |
+| 濾波器現場和匯出怎麼一樣？ | 同一個 `Filter` 類別：現場掛在每個 `sf::Sound` 後面（SFML 3 effect processor），WAV 匯出每一下也過一次 | 跟 Decay、Choke 一樣「規則只寫一次」；旋鈕值用 atomic，音訊執行緒讀才安全 |
+| 條件觸發（1:2…）現場和匯出怎麼一樣？ | `Step::conditionMet(第幾次)`；現場由 `Pattern` 數自己播了幾次，匯出時每個 Pattern 各自數 | 同一首歌，現場聽到的和 WAV / MIDI 匯出的一模一樣 |
 | 機率格怎麼測試？ | `Pattern::setRandomSeed()` 固定亂數種子 | 隨機的功能也能寫出「每次結果都一樣」的測試 |
 | WAV 怎麼匯出？ | 離線混音：直接讀取樣算出每個取樣點 | 不用等播完、不需要音效卡，GitHub 的測試機器也能測；測試逐個取樣點和原始音檔比對 |
 | 換成 Song 模式時，旋律的長音會不會一直響？ | 換 Pattern 時只停掉上一個 Pattern 的旋律音軌 | 鼓的尾音自然結束比較好聽，旋律長音則要停掉 |

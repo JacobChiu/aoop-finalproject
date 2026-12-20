@@ -38,6 +38,7 @@ README 裡的「InstrumentTrack 使用說明（給組員 B 實作 Pattern 用）
 | 12/16 | A | 編曲列畫面（新增小節、點選替換、拖曳排序） |
 | 12/19 | B | GitHub 自動測試與打包；Song 模式接上播放；打擊墊 + 即時錄音；復原 / 重做與「要存檔嗎？」；中英文介面；Swing、Mute / Solo、節拍器、Tap tempo、機率格、Euclidean；MIDI / WAV 匯出；架構文件 |
 | 12/19 晚上 | B | 介面改版：先做設計圖、改了三版才定案（見下方）；設計系統 Theme / Widgets；每軌 Tune / Decay / Pan、Ratchet 連打、Choke 互切；合成 808 / 909 / Lo-fi 內建鼓組 |
+| 12/20 | B | 鼓組改成資料（kit.json）、15 套不同年代的鼓組（真機錄音只用公開授權）、換鼓組 = 換整台鼓機的組成；23 個旋律樂器（錄音 + 合成，音高自動校正）；15 個風格範本（附旋律）；整排移動 / 複製貼上、Pattern 排隊、條件觸發、每軌濾波器 |
 
 完整記錄可以看 GitHub 的 commit 歷史：每個 commit 只做一件事，訊息說明「做了什麼、為什麼」。
 
