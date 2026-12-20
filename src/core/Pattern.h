@@ -2,8 +2,17 @@
 
 #include "core/InstrumentTrack.h"
 
+#include <array>
 #include <string>
 #include <vector>
+
+// 一條音軌的格子（鼓）或音符（旋律）：複製 / 貼上用
+struct StepClipboard {
+    TrackKind                         kind  = TrackKind::Drum;
+    bool                              empty = true;
+    std::array<Step, InstrumentTrack::kStepCount> steps{};
+    std::vector<Note>                 notes;
+};
 
 // =============================================================================
 // Pattern —— 一段 16 步的節奏（負責人：組員 B 邱禹峰）
@@ -81,6 +90,15 @@ public:
     void stopAll();
     // 每一幀呼叫：讓每條音軌照自己的 decay 淡出（PlaybackEngine 會呼叫）
     void updateVoices(double deltaSeconds);
+
+    // ---- 編輯工具（組員 B）---------------------------------------------------
+    // 整條音軌往右（amount > 0）或往左移 amount 格，超出 16 格的從另一頭繞回來（像 TR-8S 的 SHIFT）。
+    // 鼓：力度、機率、連打跟著格子一起移。旋律：音符一起移，繞過頭的音符長度會被截到第 16 格
+    void shiftTrack(int index, int amount);
+    // 複製第 index 條音軌的格子 / 音符（不含音色、音量）
+    StepClipboard copySteps(int index) const;
+    // 貼到第 index 條音軌，取代原本的格子 / 音符。鼓只能貼到鼓、旋律只能貼到旋律；不能貼回傳 false
+    bool pasteSteps(int index, const StepClipboard& clip);
 
     // ---- 其他 ---------------------------------------------------------------
     void clearAllSteps();   // 所有音軌的步進全部設為 OFF（音色、音量保留）

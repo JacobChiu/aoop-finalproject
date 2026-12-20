@@ -68,6 +68,8 @@ private:
     bool           requestDeletePopup   = false;
 
     // 上移 / 下移：畫完整張表格之後才執行，避免一邊走訪一邊改變順序
+    StepClipboard clipboard;   // 組員 B：⋯ 選單的「複製 / 貼上格子」
+
     int pendingMoveFrom = -1;
     int pendingMoveTo   = -1;
 

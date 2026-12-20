@@ -365,6 +365,21 @@ void PatternEditorPanel::drawTrackRow(Pattern& pattern, int index, int highlight
             ImGui::TextColored(theme::kMutedText, "%s", tr("Tracks in the same group cut each other off,\nlike a closed hi-hat cutting an open one."));
             ImGui::EndMenu();
         }
+        // 編輯工具（組員 B 加的）：整條移一格、複製 / 貼上格子（像 TR-8S 的 SHIFT、COPY）
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("Shift left"), "<")) {
+            pattern.shiftTrack(index, -1);
+        }
+        if (ImGui::MenuItem(tr("Shift right"), ">")) {
+            pattern.shiftTrack(index, 1);
+        }
+        if (ImGui::MenuItem(track.isMelody() ? tr("Copy notes") : tr("Copy steps"))) {
+            clipboard = pattern.copySteps(index);
+        }
+        const bool canPaste = !clipboard.empty && clipboard.kind == track.getKind();
+        if (ImGui::MenuItem(track.isMelody() ? tr("Paste notes") : tr("Paste steps"), nullptr, false, canPaste)) {
+            pattern.pasteSteps(index, clipboard);
+        }
         ImGui::Separator();
         if (ImGui::MenuItem(tr("Move up"), nullptr, false, !locked && index > 0)) {
             pendingMoveFrom = index;

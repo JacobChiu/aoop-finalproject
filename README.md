@@ -250,6 +250,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
+| **整排移動、複製貼上** | 音軌最右邊的「⋯」選單 | 整排往左 / 右移一格（超出的從另一頭繞回來，力度、機率、連打跟著走），複製一條音軌的格子貼到另一條（像 TR-8S 的 SHIFT、COPY）。旋律音軌移動 / 複製的是音符 |
 | **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow）、Disco、Funk、Techno、UK Garage、Drum & Bass、Afrobeats、Amapiano、Lo-fi hip-hop、Synthwave、Rock、Phonk（一共 15 個），並設定該風格的 BPM 和 Swing。每個風格用自己的鼓組（Boom bap = SP-1200 風格、Trap = Trap 鼓組…，選單右邊有寫），取消勾選「用每個風格自己的鼓組」就用上一次選的鼓組。有些範本附旋律音軌（Trap 的 808 低音、Disco 的八度貝斯、Funk 的 Clavi、Techno 的 acid 低音、UK Garage 的和弦打擊、Amapiano 的 log drum、Lo-fi 的 Rhodes 和弦、Synthwave 的貝斯和 Pad、Phonk 的 cowbell 旋律）。原本的 Pattern 不會被動到 |
 | **內建鼓組** | 「鼓組」選單 | 選一套鼓組，目前的 Pattern 就變成那台鼓機的完整組成（例如 808 的 15 個聲音），打擊墊 1 = Kick。有音符的音軌一定保留；自己匯入的音色不會被動到；Open Hat 自動和 Hi-Hat 互切 |
 
@@ -331,6 +332,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
 | `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
 | `ArrangementPanel.h/.cpp`（介面改版，**只改外觀**） | 小節方塊改成深色鍵帽 + 上緣 Pattern 顏色，寬 64 → 88，編號和名稱不再重疊；說明文字移到標題列 | 介面改版 |
+| `PatternEditorPanel.h/.cpp` | 「⋯」選單多「整排往左 / 右移一格」「複製 / 貼上格子」，呼叫 `Pattern::shiftTrack()` / `copySteps()` / `pasteSteps()` | 鼓機常用的編輯工具 |
 | `PatternEditorPanel.h/.cpp` | 「新增旋律音軌」選單的內建音色改成讀 `instruments.json`，依分類放進子選單（Bass / Keys / Mallets / Synth / Lead），右邊顯示 piano roll 的範圍；`addMelodyPreset()` 改成呼叫 `instruments::addTo()`（設定名稱、root、八度的方式跟原本一樣） | 內建樂器變多，要分類才好找 |
 | 組員 A 的所有畫面 | 畫面上的英文字包進 `tr()` | 中文 / English 切換 |
 

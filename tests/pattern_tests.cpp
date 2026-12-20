@@ -346,6 +346,64 @@ void testRatchet() {
     copy.stopAll();
 }
 
+void testShiftTrack() {
+    Pattern          p("P");
+    InstrumentTrack& kick = p.addTrack("Kick");
+    kick.setStepActive(0, true);
+    kick.getStep(0).setVelocity(90);
+    kick.getStep(0).setRatchet(3);
+    kick.setStepActive(15, true);
+    p.shiftTrack(0, 1);   // 往右一格：第 16 格繞回第 1 格
+    CHECK(p.getTrack(0).isStepActive(1) && p.getTrack(0).isStepActive(0));
+    CHECK(!p.getTrack(0).isStepActive(15));
+    CHECK(p.getTrack(0).getStep(1).getVelocity() == 90 && p.getTrack(0).getStep(1).getRatchet() == 3);
+    p.shiftTrack(0, -1);   // 往左一格：回到原本的樣子
+    CHECK(p.getTrack(0).isStepActive(0) && p.getTrack(0).isStepActive(15) && p.getTrack(0).getActiveStepCount() == 2);
+    p.shiftTrack(0, 16);   // 移一整圈：不變
+    CHECK(p.getTrack(0).isStepActive(0) && p.getTrack(0).isStepActive(15));
+
+    InstrumentTrack& bass = p.addTrack("Bass");
+    bass.setKind(TrackKind::Melody);
+    bass.addNote(12, 5, 4, 100);   // 第 13~16 格
+    p.shiftTrack(1, 2);            // 繞到第 15 格開始：長度截成 2 格
+    CHECK(p.getTrack(1).getNotes().size() == 1);
+    CHECK(p.getTrack(1).getNotes()[0].step == 14 && p.getTrack(1).getNotes()[0].length == 2);
+    CHECK(p.getTrack(1).getNotes()[0].row == 5);
+    bool threw = false;
+    try {
+        p.shiftTrack(5, 1);
+    } catch (const std::out_of_range&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+void testCopyPasteSteps() {
+    Pattern          p("P");
+    InstrumentTrack& a = p.addTrack("A");
+    a.setStepActive(3, true);
+    a.getStep(3).setProbability(40);
+    p.addTrack("B").setStepActive(9, true);
+    const StepClipboard clip = p.copySteps(0);
+    CHECK(!clip.empty && clip.kind == TrackKind::Drum);
+    CHECK(p.pasteSteps(1, clip));   // 取代原本的格子
+    CHECK(p.getTrack(1).isStepActive(3) && !p.getTrack(1).isStepActive(9));
+    CHECK(p.getTrack(1).getStep(3).getProbability() == 40);
+    CHECK(p.getTrack(1).getTrackName() == "B");   // 名稱、音色不動
+
+    InstrumentTrack& m = p.addTrack("Keys");
+    m.setKind(TrackKind::Melody);
+    m.addNote(0, 4, 2, 90);
+    CHECK(!p.pasteSteps(2, clip));            // 鼓的格子不能貼到旋律
+    CHECK(p.getTrack(2).getNotes().size() == 1);
+    const StepClipboard notes = p.copySteps(2);
+    InstrumentTrack& m2 = p.addTrack("Keys 2");
+    m2.setKind(TrackKind::Melody);
+    CHECK(p.pasteSteps(3, notes));
+    CHECK(p.getTrack(3).getNotes().size() == 1 && p.getTrack(3).getNotes()[0].length == 2);
+    CHECK(!p.pasteSteps(0, StepClipboard{}));   // 空的剪貼簿
+}
+
 }  // namespace
 
 int main() {
@@ -363,6 +421,8 @@ int main() {
         {"Pattern mute / solo", testMuteSolo},
         {"Pattern step probability", testProbability},
         {"Pattern ratchet", testRatchet},
+        {"Pattern shift a track", testShiftTrack},
+        {"Pattern copy / paste steps", testCopyPasteSteps},
     };
 
     for (const auto& [name, fn] : tests) {

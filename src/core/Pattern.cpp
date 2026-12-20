@@ -234,6 +234,64 @@ void Pattern::stopAll() {
 
 // ---- 其他 -------------------------------------------------------------------
 
+void Pattern::shiftTrack(int index, int amount) {
+    checkTrackIndex(index);
+    InstrumentTrack& track = tracks[static_cast<std::size_t>(index)];
+    const int        n     = kStepCount;
+    const int        shift = ((amount % n) + n) % n;   // -1 → 15：往左一格 = 往右 15 格
+    if (shift == 0) {
+        return;
+    }
+    if (!track.isMelody()) {
+        std::array<Step, kStepCount> moved{};
+        for (int i = 0; i < n; ++i) {
+            moved[static_cast<std::size_t>((i + shift) % n)] = track.getStep(i);
+        }
+        for (int i = 0; i < n; ++i) {
+            track.getStep(i) = moved[static_cast<std::size_t>(i)];
+        }
+        return;
+    }
+    const std::vector<Note> notes = track.getNotes();
+    track.clearNotes();
+    for (const Note& note : notes) {
+        const int start = (note.step + shift) % n;
+        track.addNote(start, note.row, std::min(note.length, n - start), note.velocity);
+    }
+}
+
+StepClipboard Pattern::copySteps(int index) const {
+    checkTrackIndex(index);
+    const InstrumentTrack& track = tracks[static_cast<std::size_t>(index)];
+    StepClipboard          clip;
+    clip.kind  = track.getKind();
+    clip.empty = false;
+    for (int i = 0; i < kStepCount; ++i) {
+        clip.steps[static_cast<std::size_t>(i)] = track.getStep(i);
+    }
+    clip.notes = track.getNotes();
+    return clip;
+}
+
+bool Pattern::pasteSteps(int index, const StepClipboard& clip) {
+    checkTrackIndex(index);
+    InstrumentTrack& track = tracks[static_cast<std::size_t>(index)];
+    if (clip.empty || clip.kind != track.getKind()) {
+        return false;
+    }
+    if (track.isMelody()) {
+        track.clearNotes();
+        for (const Note& note : clip.notes) {
+            track.addNote(note.step, note.row, note.length, note.velocity);
+        }
+    } else {
+        for (int i = 0; i < kStepCount; ++i) {
+            track.getStep(i) = clip.steps[static_cast<std::size_t>(i)];
+        }
+    }
+    return true;
+}
+
 void Pattern::clearAllSteps() {
     for (InstrumentTrack& track : tracks) {
         track.clearSteps();
