@@ -114,9 +114,11 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
     };
 
     std::vector<Hit> hits;
+    std::map<int, int> loops;   // 條件觸發：每個 Pattern 播到第幾次了（跟現場播放一樣，從 0 算）
     for (std::size_t bar = 0; bar < bars.size(); ++bar) {
         const int      patternIndex = bars[bar];
         const Pattern& pattern      = project.getPattern(patternIndex);
+        const int      loop         = loops[patternIndex]++;
         for (int t = 0; t < pattern.getTrackCount(); ++t) {
             const InstrumentTrack& track = pattern.getTrack(t);
             if (!pattern.isTrackAudible(t)) {
@@ -129,7 +131,7 @@ std::vector<std::int16_t> WavExporter::render(const Project& project) const {
             if (!track.isMelody()) {
                 for (int s = 0; s < kSteps; ++s) {
                     const Step& step = track.getStep(s);
-                    if (step.getIsActive() && roll(step.getProbability())) {
+                    if (step.getIsActive() && step.conditionMet(loop) && roll(step.getProbability())) {
                         // Ratchet：這一格平均分成幾下；每一下都是一個聲音事件（後一下會 choke 前一下）
                         const int    hitsInStep = step.getRatchet();
                         const double stepStartT = at(bar, s);

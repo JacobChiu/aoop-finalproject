@@ -85,6 +85,11 @@ public:
     // 過了 stepsAhead 格還沒播到（例如換了 Pattern）就作廢
     void skipNextHit(int index, int step, int stepsAhead);
 
+    // 條件觸發（組員 B）：這個 Pattern 從開始播放以來是第幾次循環（0 起算）。
+    // playStep(0) 時加一，所以一小節裡的每一格看到的是同一個數字。resetLoops() 回到「還沒播過」
+    int  getLoopIndex() const;
+    void resetLoops();
+
     // 機率格用的亂數種子（測試時設定固定的種子，結果才會每次都一樣）
     static void setRandomSeed(unsigned int seed);
     void stopAll();
@@ -120,6 +125,7 @@ private:
 
     std::string                  name;
     std::vector<InstrumentTrack> tracks;
+    int                          loopCount = -1;   // 條件觸發：playStep(0) 被呼叫了幾次 - 1
     std::vector<int>             firedAtStep;   // 每條音軌上一次在第幾格真的響了（Ratchet 用，-1 = 沒有）
     struct PadSkip {
         int step      = -1;   // 要跳過的格子；-1 = 沒有

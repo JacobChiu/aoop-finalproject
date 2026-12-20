@@ -404,6 +404,40 @@ void testCopyPasteSteps() {
     CHECK(!p.pasteSteps(0, StepClipboard{}));   // 空的剪貼簿
 }
 
+void testTrigConditions() {
+    Step step(true);
+    CHECK(step.getConditionA() == 1 && step.getConditionB() == 1);   // 預設：每次都響
+    for (int loop = 0; loop < 8; ++loop) CHECK(step.conditionMet(loop));
+    step.setCondition(1, 2);   // 第 1、3、5…次
+    CHECK(step.conditionMet(0) && !step.conditionMet(1) && step.conditionMet(2));
+    step.setCondition(4, 4);   // 每 4 次的最後一次
+    CHECK(!step.conditionMet(0) && !step.conditionMet(2) && step.conditionMet(3) && step.conditionMet(7));
+    step.setCondition(9, 9);   // 夾住：B 最多 4，A 最多 B
+    CHECK(step.getConditionB() == 4 && step.getConditionA() == 4);
+    step.setCondition(0, 3);
+    CHECK(step.getConditionA() == 1 && step.getConditionB() == 3);
+
+    // Pattern：playStep(0) 算一次新的循環，條件看這是第幾次
+    Pattern          p("P");
+    InstrumentTrack& kick = p.addTrack("Kick");
+    CHECK(kick.loadWavFile(kSamples + "/kick.wav"));
+    kick.setStepActive(4, true);
+    kick.getStep(4).setCondition(2, 2);   // 只有第 2、4…次響
+    std::vector<int> sounded;
+    for (int loop = 0; loop < 4; ++loop) {
+        for (int s = 0; s < Pattern::kStepCount; ++s) {
+            const int n = p.playStep(s);
+            if (s == 4) sounded.push_back(n);
+        }
+    }
+    CHECK((sounded == std::vector<int>{0, 1, 0, 1}));
+    CHECK(p.getLoopIndex() == 3);
+    p.resetLoops();
+    CHECK(p.getLoopIndex() == 0);
+    p.playStep(0);
+    CHECK(p.playStep(4) == 0);   // 重新開始：又是第 1 次
+}
+
 }  // namespace
 
 int main() {
@@ -423,6 +457,7 @@ int main() {
         {"Pattern ratchet", testRatchet},
         {"Pattern shift a track", testShiftTrack},
         {"Pattern copy / paste steps", testCopyPasteSteps},
+        {"Pattern trig conditions", testTrigConditions},
     };
 
     for (const auto& [name, fn] : tests) {

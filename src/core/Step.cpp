@@ -23,3 +23,20 @@ void Step::setProbability(int percent) { probability = std::clamp(percent, 0, kM
 int Step::getRatchet() const { return ratchet; }
 
 void Step::setRatchet(int hits) { ratchet = std::clamp(hits, 1, kMaxRatchet); }
+
+// ---- 條件觸發（組員 B）-------------------------------------------------------------
+int Step::getConditionA() const { return conditionA; }
+
+int Step::getConditionB() const { return conditionB; }
+
+void Step::setCondition(int a, int b) {
+    conditionB = std::clamp(b, 1, kMaxConditionCycle);
+    conditionA = std::clamp(a, 1, conditionB);
+}
+
+bool Step::conditionMet(int loopIndex) const {
+    if (conditionB <= 1) {
+        return true;
+    }
+    return std::max(loopIndex, 0) % conditionB + 1 == conditionA;
+}

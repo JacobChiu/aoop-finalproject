@@ -87,6 +87,9 @@ std::vector<InstrumentTrack>::const_iterator Pattern::end() const { return track
 
 int Pattern::playStep(int step) {
     checkStep(step);
+    if (step == 0) {
+        ++loopCount;   // 又從頭播一次（條件觸發用）
+    }
     int sounded = 0;
     for (int i = 0; i < getTrackCount(); ++i) {
         InstrumentTrack& track = tracks[static_cast<std::size_t>(i)];
@@ -101,9 +104,10 @@ int Pattern::playStep(int step) {
         if (consumeSkip(i, step)) {
             continue;
         }
-        // 機率格：鼓音軌這一格打開、但沒骰中，這一次就不發聲（旋律音軌照音符播，不用機率）
+        // 條件觸發：這一次循環不該響（例如 1:2 的第 2 次）。機率格：沒骰中，這一次也不發聲
+        // （旋律音軌照音符播，不用條件和機率）
         if (!track.isMelody() && track.isStepActive(step) &&
-            !rollChance(track.getStep(step).getProbability())) {
+            (!track.getStep(step).conditionMet(getLoopIndex()) || !rollChance(track.getStep(step).getProbability()))) {
             continue;
         }
         if (track.playStep(step)) {
@@ -213,6 +217,10 @@ std::mt19937& randomEngine() {
 }  // namespace
 
 void Pattern::setRandomSeed(unsigned int seed) { randomEngine().seed(seed); }
+
+int Pattern::getLoopIndex() const { return std::max(loopCount, 0); }
+
+void Pattern::resetLoops() { loopCount = -1; }
 
 bool Pattern::rollChance(int percent) {
     if (percent >= Step::kMaxProbability) {

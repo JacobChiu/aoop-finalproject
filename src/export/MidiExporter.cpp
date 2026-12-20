@@ -190,8 +190,10 @@ void MidiExporter::write(const Project& project, std::ostream& out) const {
     std::vector<std::string>                 melodyNames;   // 依第一次出現的順序
     std::map<std::string, std::vector<Event>> melodies;
 
+    std::map<int, int> loops;   // 條件觸發：每個 Pattern 播到第幾次了（跟現場播放、WAV 匯出一樣）
     for (int bar = 0; bar < static_cast<int>(bars.size()); ++bar) {
         const Pattern& pattern = project.getPattern(bars[static_cast<std::size_t>(bar)]);
+        const int      loop    = loops[bars[static_cast<std::size_t>(bar)]]++;
         for (int t = 0; t < pattern.getTrackCount(); ++t) {
             if (!pattern.isTrackAudible(t)) {
                 continue;
@@ -203,7 +205,7 @@ void MidiExporter::write(const Project& project, std::ostream& out) const {
                 const int       note = role != kit::Role::Unknown ? drumNoteFor(role) : drumNoteFor(track.getTrackName(), t);
                 for (int s = 0; s < Pattern::kStepCount; ++s) {
                     const Step& step = track.getStep(s);
-                    if (step.getIsActive() && step.getProbability() > 0) {
+                    if (step.getIsActive() && step.getProbability() > 0 && step.conditionMet(loop)) {
                         // Ratchet：一格平均分成幾下，每一下一個音符
                         const int hits   = step.getRatchet();
                         const int start  = at(bar, s);

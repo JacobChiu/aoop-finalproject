@@ -65,6 +65,8 @@ struct StepLook {
     bool   playhead  = false;   // 正在播這一格
     bool   chance    = false;   // 機率低於 100%：右上角小三角形
     int    ratchet   = 1;       // 連打幾下：2~4 時底部畫幾個小點
+    int    conditionA = 1;      // 條件觸發 A:B：B > 1 時左上角寫小小的「A:B」
+    int    conditionB = 1;
 };
 // 回傳 true = 左鍵按下。右鍵選單照常用 ImGui::BeginPopupContextItem() 接在後面
 bool stepPad(const char* id, const StepLook& look, const ImVec2& size);

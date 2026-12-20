@@ -453,6 +453,13 @@ void drawPadSurface(const ImVec2& min, const ImVec2& max, const StepLook& look, 
         draw->AddTriangleFilled(ImVec2(max.x - t, min.y), ImVec2(max.x, min.y), ImVec2(max.x, min.y + t),
                                 theme::u32(ImVec4(1.f, 1.f, 1.f, look.on ? 0.9f : 0.4f)));
     }
+    if (look.conditionB > 1) {   // 條件觸發：左上角小字「1:2」，像 Elektron 格子上的 trig condition
+        char   text[8];
+        std::snprintf(text, sizeof(text), "%d:%d", look.conditionA, look.conditionB);
+        ImFont* font = theme::smallFont();
+        draw->AddText(font, font->FontSize * 0.85f, ImVec2(min.x + 3.f, min.y + 1.f),
+                      theme::u32(ImVec4(1.f, 1.f, 1.f, look.on ? 0.9f : 0.45f)), text);
+    }
     if (look.ratchet > 1) {   // 連打：底部一排小點，幾個點就是連打幾下
         const float gap = 4.5f;
         const float cx  = (min.x + max.x) * 0.5f - gap * static_cast<float>(look.ratchet - 1) * 0.5f;

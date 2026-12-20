@@ -424,6 +424,8 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int index, int hi
         look.playhead  = step == highlightStep;
         look.chance    = cell.getProbability() < Step::kMaxProbability;
         look.ratchet   = cell.getRatchet();
+        look.conditionA = cell.getConditionA();
+        look.conditionB = cell.getConditionB();
         if (widgets::stepPad("##step", look, ImVec2(theme::kStepButtonSize, theme::kStepButtonSize))) {
             track.toggleStep(step);
         }
@@ -458,6 +460,25 @@ void PatternEditorPanel::drawStepCells(InstrumentTrack& track, int index, int hi
                 cell.setRatchet(ratchet + 1);
                 cell.setActive(true);
             }
+            // 條件觸發（組員 B 加的，Elektron 的 trig condition）：A:B = 每 B 次只有第 A 次響
+            static const int kConditions[][2] = {{1, 1}, {1, 2}, {2, 2}, {1, 3}, {2, 3}, {3, 3},
+                                                 {1, 4}, {2, 4}, {3, 4}, {4, 4}};
+            char current[16];
+            std::snprintf(current, sizeof(current), "%d:%d", cell.getConditionA(), cell.getConditionB());
+            ImGui::SetNextItemWidth(180.f);
+            if (ImGui::BeginCombo(tr("Condition"), cell.getConditionB() == 1 ? tr("Always") : current)) {
+                for (const auto& c : kConditions) {
+                    char label[16];
+                    std::snprintf(label, sizeof(label), "%d:%d", c[0], c[1]);
+                    const bool selected = cell.getConditionA() == c[0] && cell.getConditionB() == c[1];
+                    if (ImGui::Selectable(c[1] == 1 ? tr("Always") : label, selected)) {
+                        cell.setCondition(c[0], c[1]);
+                        cell.setActive(true);
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SetItemTooltip("%s", tr("Plays only on some loops of the pattern.\n1:2 = 1st, 3rd, 5th... time; 2:2 = every 2nd time;\n4:4 = the last of every 4 (good for fills)."));
             if (widgets::button(cell.getIsActive() ? tr("Turn off") : tr("Turn on"))) {
                 cell.toggle();
             }

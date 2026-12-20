@@ -250,6 +250,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | **Tune / Decay / Pan** | 每條音軌的 **TUNE / DECAY / PAN** 旋鈕 | TR-808 每軌都有的旋鈕：變調 ±12 半音、聲音長度（後半段淡出，不會「喀」一聲）、左右聲道 |
 | **Ratchet 連打** | 右鍵格子 →「連打」x1~x4 | 一格平均連打 2~4 下（hi-hat 滾奏、鼓花），格子底部的小點數 = 幾下。只有第一下真的響了（機率骰中）才會連打 |
 | **Choke 互切** | 每列最右邊的「⋯」→「Choke 互切」 | 同一組的音軌互相切斷：打 closed hat 會切掉正在響的 open hat，和真的鼓機一樣 |
+| **條件觸發** | 右鍵格子 →「條件」 | Elektron 的 trig condition：A:B = 這個 Pattern 每播 B 次，只有第 A 次響。1:2 = 單數次、2:2 = 雙數次、4:4 = 每 4 次的最後一次（做過門）。格子左上角會寫「1:2」。現場播放、WAV、MIDI 匯出都照同一個規則，存檔也會記住 |
 | **Pattern 排隊** | 上方「小節結束才換」（預設打開） | 循環播放時點別的 Pattern，會等這一小節播完才換過去，節奏不會被切斷；排隊中的 Pattern 在列表裡是閃爍的空心三角形。Elektron、TR-8S 換 pattern 都是這樣。關掉就是下一格馬上換 |
 | **整排移動、複製貼上** | 音軌最右邊的「⋯」選單 | 整排往左 / 右移一格（超出的從另一頭繞回來，力度、機率、連打跟著走），複製一條音軌的格子貼到另一條（像 TR-8S 的 SHIFT、COPY）。旋律音軌移動 / 複製的是音符 |
 | **風格範本** | 「風格範本」選單 | 一鍵新增一個寫好經典節奏的 Pattern：House、Boom bap、Trap（hi-hat 用連打做滾奏）、Reggaeton（dembow）、Disco、Funk、Techno、UK Garage、Drum & Bass、Afrobeats、Amapiano、Lo-fi hip-hop、Synthwave、Rock、Phonk（一共 15 個），並設定該風格的 BPM 和 Swing。每個風格用自己的鼓組（Boom bap = SP-1200 風格、Trap = Trap 鼓組…，選單右邊有寫），取消勾選「用每個風格自己的鼓組」就用上一次選的鼓組。有些範本附旋律音軌（Trap 的 808 低音、Disco 的八度貝斯、Funk 的 Clavi、Techno 的 acid 低音、UK Garage 的和弦打擊、Amapiano 的 log drum、Lo-fi 的 Rhodes 和弦、Synthwave 的貝斯和 Pad、Phonk 的 cowbell 旋律）。原本的 Pattern 不會被動到 |
@@ -327,12 +328,13 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 
 | 檔案 | 改了什麼 | 為什麼 |
 |---|---|---|
-| `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set | 機率格、連打 |
+| `Step.h/.cpp` | 加 `probability`、`ratchet` 欄位與 get / set；加條件觸發 `conditionA` / `conditionB`、`setCondition()`、`conditionMet()` | 機率格、連打、條件觸發 |
 | `InstrumentTrack.h/.cpp` | 加 `muted` / `soloed` 旗標；加 `tune` / `decay` / `pan` / `chokeGroup` 與 `update()`（淡出），發聲時套用變調與左右（move assignment 也一起複製）；加 `relocateSample()`（只改記住的路徑）；加 `gainFor()`（GM / DLS 力度曲線）和 `fadeOut()`，再打一下時舊的聲音換到第二個 `sf::Sound` 淡出 20 ms、旋律音符結束也淡出（原本是瞬間停止） | Mute / Solo、Tune / Decay / Pan、Choke、存檔收集音檔、聲音不「喀」、大小聲符合規格 |
 | `ArrangementPanel.h/.cpp` | 固定高度 78 改成 `preferredHeight()`，依字型大小計算 | 中文字型比較高，原本小節會被切掉 |
 | `PatternEditorPanel.h/.cpp` | 名稱旁加 M / S 按鈕；右鍵格子多「機率」「連打」；右鍵名稱開 Euclidean 視窗；「⋯」選單多「Choke 互切」 | Mute / Solo、機率格、連打、Euclidean、Choke |
 | `PatternEditorPanel.h/.cpp`（介面改版，**只改外觀**） | 格子改成自己畫的發光按鍵、每軌一個顏色；音量滑桿改成旋鈕，並加 TUNE / DECAY / PAN；試聽改成名稱前的喇叭鍵；「載入音色、編輯音符、上移、下移、刪除」收進每列最右邊的「⋯」選單（功能完全一樣，16 格才不會被擠出畫面）；說明文字移到面板標題列 | 介面改版（見「介面設計」） |
 | `ArrangementPanel.h/.cpp`（介面改版，**只改外觀**） | 小節方塊改成深色鍵帽 + 上緣 Pattern 顏色，寬 64 → 88，編號和名稱不再重疊；說明文字移到標題列 | 介面改版 |
+| `PatternEditorPanel.h/.cpp` | 右鍵格子的視窗多「條件」下拉選單（每次都響、1:2…4:4），格子左上角顯示條件 | 條件觸發 |
 | `PatternEditorPanel.h/.cpp` | 「⋯」選單多「整排往左 / 右移一格」「複製 / 貼上格子」，呼叫 `Pattern::shiftTrack()` / `copySteps()` / `pasteSteps()` | 鼓機常用的編輯工具 |
 | `PatternEditorPanel.h/.cpp` | 「新增旋律音軌」選單的內建音色改成讀 `instruments.json`，依分類放進子選單（Bass / Keys / Mallets / Synth / Lead），右邊顯示 piano roll 的範圍；`addMelodyPreset()` 改成呼叫 `instruments::addTo()`（設定名稱、root、八度的方式跟原本一樣） | 內建樂器變多，要分類才好找 |
 | 組員 A 的所有畫面 | 畫面上的英文字包進 `tr()` | 中文 / English 切換 |
@@ -761,6 +763,7 @@ D:/作業/my beat_sounds/我的大鼓.wav      ← 存檔時自動複製進來
 | `ratchet` | 每一格連打幾下 1~4；全部 1 就不寫 |
 | `tune` / `decay` / `pan` / `choke` | 音色調整；是預設值（0 / 100 / 0 / 0）就不寫 |
 | `chance` | 每一格的機率 0~100；全部 100% 就不寫 |
+| `condition` | 每一格的條件觸發 `"A:B"`（例如 `"1:2"`）；全部 `"1:1"` 就不寫，舊存檔沒有這個欄位 = 每次都響 |
 | `mute` / `solo` | 只有打開時才寫 `true` |
 | `swing` | 50~75；50 = 沒有 swing |
 | `song` | 歌曲：每一小節播第幾個 Pattern（從 0 開始的 index）；沒有這個欄位 = 空的歌 |

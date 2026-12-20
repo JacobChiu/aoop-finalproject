@@ -16,6 +16,7 @@ void PlaybackEngine::play() {
     songBar         = 0;    // Song 模式從第一小節開始
     soundingPattern = -1;
     lastRatchetCount = 0;
+    project->resetLoops();   // 條件觸發（1:2、3:4…）從第一次循環開始算
     playingPattern  = (mode == Mode::PlayAll) ? 0 : project->getCurrentPatternIndex();
     triggerCurrentStep();   // 按下播放的瞬間就要聽到第一拍
 }

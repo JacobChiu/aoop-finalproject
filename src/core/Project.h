@@ -81,6 +81,7 @@ public:
 
     // ---- 其他 ---------------------------------------------------------------
     void               stopAll();   // 所有 Pattern 的所有音軌停止發聲
+    void               resetLoops();   // 所有 Pattern 的循環次數歸零（開始播放時，條件觸發從頭算）
     const std::string& getSamplesDir() const;
 
 private:

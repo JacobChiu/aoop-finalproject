@@ -173,4 +173,10 @@ void Project::stopAll() {
     }
 }
 
+void Project::resetLoops() {
+    for (Pattern& pattern : patterns) {
+        pattern.resetLoops();
+    }
+}
+
 const std::string& Project::getSamplesDir() const { return samplesDir; }

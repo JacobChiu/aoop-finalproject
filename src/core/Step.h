@@ -13,6 +13,7 @@ public:
     static constexpr int kDefaultVelocity = 127;
     static constexpr int kMaxProbability  = 100;   // 機率格（組員 B 加的）：100% = 每次都響
     static constexpr int kMaxRatchet      = 4;     // Ratchet（組員 B 加的）：一格最多連打 4 下
+    static constexpr int kMaxConditionCycle = 4;   // 條件觸發（組員 B 加的）：最多每 4 次一循環
 
     Step() = default;
     explicit Step(bool active, int velocity = kDefaultVelocity);
@@ -32,9 +33,18 @@ public:
     int  getRatchet() const;
     void setRatchet(int hits);          // 超出範圍會被夾到 1~4
 
+    // 條件觸發（組員 B 加的，Elektron 的 trig condition）：A:B = 每 B 次播到這個 Pattern，只有第 A 次響。
+    // 1:1（預設）= 每次都響；1:2 = 第 1、3、5…次；2:2 = 第 2、4、6…次；4:4 = 每 4 次的最後一次（過門）
+    int  getConditionA() const;
+    int  getConditionB() const;
+    void setCondition(int a, int b);            // b 夾在 1~4，a 夾在 1~b
+    bool conditionMet(int loopIndex) const;     // 第 loopIndex 次（從 0 算）播到時要不要響
+
 private:
     bool isActive = false;
     int  velocity = kDefaultVelocity;
     int  probability = kMaxProbability;
     int  ratchet     = 1;
+    int  conditionA  = 1;
+    int  conditionB  = 1;
 };

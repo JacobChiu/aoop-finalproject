@@ -244,6 +244,12 @@ void testSongBars() {
     CHECK(kicks.size() == 2 && kicks[0].start == 0 && kicks[1].start == 3 * bar);
     CHECK(snares.size() == 2 && snares[0].start == bar && snares[1].start == 2 * bar);
 
+    // 條件觸發：Pattern 1 的 kick 設 2:2，歌曲裡 Pattern 1 出現兩次（第 1、4 小節），只有第 2 次響
+    project.getPattern(0).getTrack(0).getStep(0).setCondition(2, 2);
+    const auto conditional = notesWithKey(exportAndParse(project), 36);
+    CHECK(conditional.size() == 1 && conditional[0].start == 3 * bar);
+    project.getPattern(0).getTrack(0).getStep(0).setCondition(1, 1);
+
     project.getSong().clear();   // 沒有歌曲：只匯出目前選取的 Pattern（B）
     const ParsedMidi single = exportAndParse(project);
     CHECK(single.notes.size() == 1 && single.notes[0].key == 38);

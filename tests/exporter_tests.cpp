@@ -159,7 +159,8 @@ void testPolymorphism() {
 }
 
 void testRoundTrip() {
-    const Project     original = makeRichProject();
+    Project original = makeRichProject();
+    original.getPattern(0).getTrack(0).getStep(4).setCondition(3, 4);   // 條件觸發也要存
     const std::string text     = toJson(original);
 
     std::vector<std::string> missing;
@@ -170,6 +171,10 @@ void testRoundTrip() {
     CHECK(loaded.getSwing() == 62);
     CHECK(loaded.getPattern(0).getTrack(0).getStep(8).getProbability() == 35);
     CHECK(loaded.getPattern(0).getTrack(1).getStep(8).getProbability() == 100);
+    CHECK(loaded.getPattern(0).getTrack(0).getStep(4).getConditionA() == 3);
+    CHECK(loaded.getPattern(0).getTrack(0).getStep(4).getConditionB() == 4);
+    CHECK(loaded.getPattern(0).getTrack(1).getStep(4).getConditionB() == 1);   // 沒設的還是 1:1
+    CHECK(text.find("\"condition\"") != std::string::npos);
     CHECK(loaded.getPattern(1).getTrack(3).isMuted());
     CHECK(loaded.getPattern(1).getTrack(1).isSoloed());
     CHECK(!loaded.getPattern(0).getTrack(3).isMuted());

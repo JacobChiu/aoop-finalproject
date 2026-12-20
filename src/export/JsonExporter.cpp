@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -87,6 +88,16 @@ json trackToJson(const InstrumentTrack& track, const std::string& samplesDir, co
     if (anyChance) {
         out["chance"] = chance;   // 機率格：全部 100% 就不寫
     }
+    std::vector<std::string> condition;
+    bool                     anyCondition = false;
+    for (int i = 0; i < Pattern::kStepCount; ++i) {
+        const Step& step = track.getStep(i);
+        condition.push_back(std::to_string(step.getConditionA()) + ":" + std::to_string(step.getConditionB()));
+        anyCondition = anyCondition || step.getConditionB() > 1;
+    }
+    if (anyCondition) {
+        out["condition"] = condition;   // 條件觸發 "A:B"：全部 1:1 就不寫
+    }
 
     // 旋律音軌（組員 A）。鼓音軌不寫這些欄位，舊的存檔也能照常讀取。
     if (track.isMelody()) {
@@ -164,6 +175,22 @@ void trackFromJson(const json& in, Pattern& pattern, const std::string& samplesD
         }
         for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(chance.size()); ++i) {
             track.getStep(i).setProbability(chance.at(i).get<int>());
+        }
+    }
+
+    if (in.contains("condition")) {   // 條件觸發（沒有這個欄位 = 全部 1:1，每次都響）
+        const json& condition = in.at("condition");
+        if (!condition.is_array()) {
+            throw ProjectFileError("Track \"" + track.getTrackName() + "\" has invalid condition data.");
+        }
+        for (int i = 0; i < Pattern::kStepCount && i < static_cast<int>(condition.size()); ++i) {
+            const std::string text  = condition.at(i).get<std::string>();
+            const auto        colon = text.find(':');
+            if (colon == std::string::npos) {
+                throw ProjectFileError("Track \"" + track.getTrackName() + "\" has invalid condition data.");
+            }
+            track.getStep(i).setCondition(std::atoi(text.substr(0, colon).c_str()),
+                                          std::atoi(text.substr(colon + 1).c_str()));
         }
     }
 
