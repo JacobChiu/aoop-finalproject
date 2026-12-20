@@ -42,6 +42,11 @@ public:
     const std::string& getName() const;
     void               setName(std::string newName);
 
+    // 「全部播放」(Play all) 時要不要播這個 Pattern（提案的「獨立播放開關」，組員 A 加的）。
+    // 預設打開；只影響 Play all，「循環目前 Pattern」和 Song 模式不受影響。
+    bool isEnabled() const;
+    void setEnabled(bool on);
+
     // ---- 音軌管理 -----------------------------------------------------------
     // 在最後面新增一條空音軌並回傳它（還沒有音色，要再呼叫 loadWavFile）。
     // 名稱留空時自動取名為 "Track N"。
@@ -124,6 +129,7 @@ private:
     void        markFired(int index, int step);
 
     std::string                  name;
+    bool                         enabled = true;   // Play all 時要不要播（組員 A）
     std::vector<InstrumentTrack> tracks;
     int                          loopCount = -1;   // 條件觸發：playStep(0) 被呼叫了幾次 - 1
     std::vector<int>             firedAtStep;   // 每條音軌上一次在第幾格真的響了（Ratchet 用，-1 = 沒有）

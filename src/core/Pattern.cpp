@@ -14,6 +14,10 @@ const std::string& Pattern::getName() const { return name; }
 
 void Pattern::setName(std::string newName) { name = std::move(newName); }
 
+bool Pattern::isEnabled() const { return enabled; }
+
+void Pattern::setEnabled(bool on) { enabled = on; }
+
 // ---- 音軌管理 ---------------------------------------------------------------
 
 void Pattern::checkTrackIndex(int index) const {
@@ -308,6 +312,7 @@ void Pattern::clearAllSteps() {
 
 Pattern Pattern::duplicate(std::string newName) const {
     Pattern copy(std::move(newName));
+    copy.setEnabled(enabled);   // 獨立播放開關也一起複製（組員 A）
     for (const InstrumentTrack& src : tracks) {
         InstrumentTrack& dst = copy.addTrack(src.getTrackName());
         if (src.hasSample()) {
