@@ -83,6 +83,7 @@ public:
     static double swungStepDuration(int bpm, int swingPercent, int step);
 
 private:
+    int  nextEnabledPattern(int after) const;   // Play all：下一個有打開的 Pattern（組員 A）
     void advanceOneStep();
     void triggerCurrentStep();
     int    resolvePatternToPlay();

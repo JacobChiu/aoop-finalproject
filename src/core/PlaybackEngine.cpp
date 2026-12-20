@@ -17,7 +17,8 @@ void PlaybackEngine::play() {
     soundingPattern = -1;
     lastRatchetCount = 0;
     project->resetLoops();   // 條件觸發（1:2、3:4…）從第一次循環開始算
-    playingPattern  = (mode == Mode::PlayAll) ? 0 : project->getCurrentPatternIndex();
+    // Play all 從第一個有打開的 Pattern 開始（組員 A）
+    playingPattern  = (mode == Mode::PlayAll) ? nextEnabledPattern(-1) : project->getCurrentPatternIndex();
     triggerCurrentStep();   // 按下播放的瞬間就要聽到第一拍
 }
 
@@ -97,11 +98,25 @@ void PlaybackEngine::advanceOneStep() {
     if (currentStep >= Pattern::kStepCount) {
         currentStep = 0;   // 一小節播完
         if (mode == Mode::PlayAll) {
-            playingPattern = (playingPattern + 1) % project->getPatternCount();
+            playingPattern = nextEnabledPattern(playingPattern);   // 跳過關掉的 Pattern（組員 A）
         } else if (mode == Mode::Song && !project->getSong().isEmpty()) {
             songBar = (songBar + 1) % project->getSong().getBarCount();
         }
     }
+}
+
+// Play all 的獨立播放開關（組員 A）：從 after 的下一個開始往後找（循環）第一個打開的 Pattern。
+// 剛好只有一個打開 → 一直播它；全部都關掉 → 退回播「目前選取」的 Pattern，不會卡住或沒聲音。
+// 播放中把正在播的 Pattern 關掉：這一小節照樣播完，下一小節才跳過。
+int PlaybackEngine::nextEnabledPattern(int after) const {
+    const int count = project->getPatternCount();
+    for (int i = 1; i <= count; ++i) {
+        const int candidate = ((after + i) % count + count) % count;
+        if (project->getPattern(candidate).isEnabled()) {
+            return candidate;
+        }
+    }
+    return project->getCurrentPatternIndex();
 }
 
 int PlaybackEngine::resolvePatternToPlay() {
@@ -115,7 +130,7 @@ int PlaybackEngine::resolvePatternToPlay() {
     }
     if (mode == Mode::PlayAll) {
         // 播放中有 Pattern 被刪掉，避免 index 超出範圍
-        return playingPattern < project->getPatternCount() ? playingPattern : 0;
+        return playingPattern < project->getPatternCount() ? playingPattern : nextEnabledPattern(-1);
     }
     // LoopPattern（以及歌曲是空的 Song 模式）：播「目前選取」的 Pattern。
     // 排隊模式下，播放中選了別的 Pattern 要等到小節開頭（第 0 格）才換過去
