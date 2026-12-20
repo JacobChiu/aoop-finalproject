@@ -51,7 +51,7 @@ CMake 會自動收集以下位置的 `.cpp`：
 
 ### 單元測試
 
-共有 18 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 2,060 個檢查。
+共有 24 個測試程式（`tests/*.cpp`，每個檔案自動變成一個程式），約 3,450 個檢查。
 Build 完之後在 VS Code 終端機（PowerShell）可以一行全部跑完，每個最後都應該顯示 `0 failure(s)`：
 
 ```powershell
@@ -85,6 +85,7 @@ src/core/
 ├─ Step.h/.cpp             [A] 單一步進：ON/OFF + 力度 (0~127)
 ├─ InstrumentTrack.h/.cpp  [A] 單一樂器音軌：名稱、.wav、音量、16 個 Step、發聲
 ├─ Arrangement.h/.cpp      [A] 歌曲排序：第幾小節播哪個 Pattern（Song 模式用）
+├─ SampleSlicer.h/.cpp     [A] 切取樣：載入較長的 .wav、切點、輸出每一段成為鼓音軌
 ├─ Pattern.h/.cpp          [B] 一段 16 步節奏：管理多條 InstrumentTrack、整排播放、複製
 ├─ Project.h/.cpp          [B] 整個專案：多個 Pattern、目前選取、BPM
 ├─ PlaybackEngine.h/.cpp   [B] 播放引擎：照 BPM 計時，「循環目前 Pattern / 依序播放全部 / Song」三種模式
@@ -109,6 +110,7 @@ src/gui/                   （只用 ImGui，不碰 SFML）
 ├─ TopBar.h/.cpp           [B] 頂部控制列：播放鍵、LCD、BPM / Swing 旋鈕、TAP、節拍器、播放模式
 ├─ PatternListPanel.h/.cpp [B] 所有 Pattern：列表、新增、複製、刪除、排序、改名
 ├─ ArrangementPanel.h/.cpp [A] 編曲列：排列 Pattern 成一首歌（拖曳、右鍵刪除）
+├─ SlicerWindow.h/.cpp     [A] 切取樣視窗：波形、拖曳切點、試聽、加成音軌
 ├─ PadPanel.h/.cpp         [B] 左下角 4×4 打擊墊 + Rec 錄音開關
 └─ PatternEditorPanel.h/.cpp [A] 單一 Pattern 編輯畫面：音軌、旋鈕、16 格 + 力度 / 機率 / 連打、新增 / 刪除 / 移動音軌
 src/export/
@@ -125,6 +127,9 @@ src/platform/
 tests/track_tests.cpp      [A] Step / InstrumentTrack 單元測試
 tests/melody_tests.cpp     [A] 旋律音軌單元測試（音符、發聲、複製、存檔）
 tests/arrangement_tests.cpp [A] 歌曲排序單元測試（含對真正的 Project 做 600 次隨機操作）
+tests/pattern_switch_tests.cpp [A] Play all 獨立播放開關（Pattern、存檔、播放引擎）
+tests/track_sound_tests.cpp [A] 音色設定在移動 / 複製後保留、旋律音符 release、Step 選項
+tests/slicer_tests.cpp     [A] 切取樣（切點、淡入淡出、輸出 .wav、加成音軌）
 tests/pattern_tests.cpp    [B] Pattern 單元測試
 tests/project_tests.cpp    [B] Project 單元測試
 tests/playback_tests.cpp   [B] PlaybackEngine 單元測試
@@ -163,6 +168,7 @@ tools/import_kits.py       [B] 下載公開授權的真實錄音、整理成鼓�
 | ✅ 旋律音軌 + piano roll（擴充 `InstrumentTrack`，見下方「旋律音軌與 piano roll」） | |
 | ✅ 歌曲排序資料 `Arrangement` + 編曲列 `ArrangementPanel` | ✅ Song 模式：接進 Project、播放引擎、頂部列、主畫面、存檔（見下方「歌曲排序」） |
 | ✅ Play all 的獨立播放開關（Pattern 開關、播放引擎跳過、列表勾選框、存檔） | |
+| ✅ 切取樣（Sample slicer）：把一段 loop 切成好幾條鼓音軌 | |
 
 ## 主程式畫面（DrumMachine）
 
@@ -444,6 +450,37 @@ Range [C2 - B3]   Sample pitch [C3]   [Clear notes]
 - **自己的旋律音色**：錄 / 找一個「只有一個音」的 .wav（例如吉他彈一個 C4，2~3 秒），用「+ Add melody track → From a single-note .wav...」匯入，再到 piano roll 設定 Sample pitch。
 - 原理：其他音高用變調播放（`sf::Sound::setPitch`，升一個半音 = 速度 × 2^(1/12)）做出來，所以離取樣音高越遠，音色變化越大、聲音也越短。兩個八度內效果都還可以。
 - 播放中換到別的 Pattern（任何模式）時，舊 Pattern 的旋律長音會立刻停；鼓的尾音（例如銅鈸）讓它自然響完。
+
+## 切取樣（Sample slicer，組員 A）
+
+把一段較長的 .wav（例如一小節的鼓 loop）切成好幾段，**每一段變成一條鼓音軌**，再用 16 格重新排出新的節奏。從編輯區下方的 **+ Slice a sample...** 打開：
+
+```
+切取樣 - breakbeat                                                   [x]
+2.00 s - 44100 Hz - 立體聲
+平均切成：[2] [4] [8] [16]   共 8 段
+┌─────────────────────────────────────────────────────────────────────┐
+│▼      ▼       ▼       ▼       ▼       ▼       ▼       ▼             │  ← 切點（三角形 = 可以拖）
+│█▃▁    █▃▁     █▃▁     █▃▁     █▃▁     █▃▁     █▃▁     █▃▁           │  ← 波形
+│1      2       3       4       5       6       7       8             │
+└─────────────────────────────────────────────────────────────────────┘
+[x] 每一段放在它原本的格子上（照原樣播出整段 loop）
+[把 8 段加成音軌]  [Cancel]
+```
+
+| 操作 | 說明 |
+|---|---|
+| **2 / 4 / 8 / 16** | 平均切成幾段（打開時預設 8 段） |
+| 點波形上的一段 | 試聽那一段 |
+| 拖曳直線 | 移動切點（兩個切點至少相隔 10 ms） |
+| **雙擊**波形 | 在那裡加一個切點（最多 16 段） |
+| **右鍵**直線 | 刪除那個切點 |
+| 「每一段放在它原本的格子上」 | 打勾：把整段當成一小節，每一段在它原本的位置那一格打開，按 Play 會照原樣播出 loop；不勾：全部空白，自己排 |
+| **把 N 段加成音軌** | 每一段變成一條鼓音軌（名稱 = 檔名 1、檔名 2…），加進目前的 Pattern；播放中不能加 |
+
+- 每一段的頭尾各有很短的淡入 / 淡出（0.5 ms / 2 ms），從聲音中間切開也不會有「啪」的爆音。
+- 切好的段落先存在系統暫存資料夾；**存檔時會跟其他匯入的音檔一起複製到「專案名稱_sounds」**，整個資料夾帶走也能打開。
+- 切出來的就是一般的鼓音軌：Tune、Decay、Pan、濾波、力度、機率、連打都能用。
 
 ## 歌曲排序（Song，組員 A 資料與畫面 / 組員 B 接上播放）
 
