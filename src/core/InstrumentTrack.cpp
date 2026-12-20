@@ -593,6 +593,11 @@ int InstrumentTrack::getSoundingNoteCount() const {
                                           [](const Voice& v) { return v.stepsLeft > 0; }));
 }
 
+int InstrumentTrack::getReleasingNoteCount() const {
+    return static_cast<int>(std::count_if(voices.begin(), voices.end(),
+                                          [](const Voice& v) { return v.fadeLeft >= 0.0; }));
+}
+
 void InstrumentTrack::stopVoices() {
     for (Voice& voice : voices) {
         voice.sound->stop();

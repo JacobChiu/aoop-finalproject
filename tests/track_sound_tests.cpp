@@ -5,6 +5,7 @@
 #include "core/InstrumentTrack.h"
 #include "core/Pattern.h"
 #include "core/Project.h"
+#include "core/PlaybackEngine.h"
 
 #include <functional>
 #include <iostream>
@@ -141,6 +142,106 @@ void testRelocateSample() {
     t.stop();
 }
 
+// ---- 旋律音符的 release（音符結束後照樂器的 release 淡出，不是瞬間切掉）-----------
+InstrumentTrack makeMelody(double release) {
+    InstrumentTrack t("Lead");
+    t.setKind(TrackKind::Melody);
+    t.loadWavFile(kKick);
+    t.setRelease(release);
+    return t;
+}
+
+void testReleaseClamp() {
+    InstrumentTrack t("x");
+    CHECK(t.getRelease() == InstrumentTrack::kDefaultRelease);
+    t.setRelease(0.0);
+    CHECK(t.getRelease() == InstrumentTrack::kMinRelease);
+    t.setRelease(99.0);
+    CHECK(t.getRelease() == InstrumentTrack::kMaxRelease);
+}
+
+void testNoteEndStartsRelease() {
+    InstrumentTrack t = makeMelody(0.5);
+    t.addNote(0, 12, 2);                 // 第 0~1 格
+    t.playStep(0);
+    t.playStep(1);
+    CHECK(t.getSoundingNoteCount() == 1);
+    CHECK(t.getReleasingNoteCount() == 0);
+    t.playStep(2);                       // 長度到了
+    CHECK(t.getSoundingNoteCount() == 0);
+    CHECK(t.getReleasingNoteCount() == 1);   // 不是瞬間切掉，而是開始淡出
+    t.update(0.3);
+    CHECK(t.getReleasingNoteCount() == 1);   // release 0.5 秒：0.3 秒時還在淡出
+    t.update(0.3);
+    CHECK(t.getReleasingNoteCount() == 0);   // 0.6 秒：淡出結束
+}
+
+void testShortAndLongRelease() {
+    InstrumentTrack quick = makeMelody(InstrumentTrack::kMinRelease);
+    quick.addNote(0, 0, 1);
+    quick.playStep(0);
+    quick.playStep(1);
+    quick.update(InstrumentTrack::kMinRelease + 0.005);
+    CHECK(quick.getReleasingNoteCount() == 0);
+
+    InstrumentTrack slow = makeMelody(2.0);
+    slow.addNote(0, 0, 1);
+    slow.playStep(0);
+    slow.playStep(1);
+    slow.update(1.9);
+    CHECK(slow.getReleasingNoteCount() == 1);
+    slow.update(0.2);
+    CHECK(slow.getReleasingNoteCount() == 0);
+}
+
+void testReleaseNotesAndStop() {
+    InstrumentTrack t = makeMelody(0.4);
+    t.addNote(0, 0, 8);
+    t.addNote(0, 4, 8);
+    t.addNote(0, 7, 8);
+    t.playStep(0);
+    CHECK(t.getSoundingNoteCount() == 3);
+    t.releaseNotes();                    // 換 Pattern 時播放引擎會呼叫：全部放開
+    CHECK(t.getSoundingNoteCount() == 0);
+    CHECK(t.getReleasingNoteCount() == 3);
+    t.update(0.5);
+    CHECK(t.getReleasingNoteCount() == 0);
+
+    t.stop();
+    t.playStep(0);
+    t.releaseNotes();
+    CHECK(t.getReleasingNoteCount() == 3);
+    t.stop();                            // Stop：淡出中的也馬上停
+    CHECK(t.getReleasingNoteCount() == 0);
+    CHECK(t.getSoundingNoteCount() == 0);
+}
+
+void testEngineReleasesWhenPatternChanges() {
+    // 一整小節長的旋律音：Play all 換到下一個 Pattern 時要被放開，不能繼續卡著
+    Project project(kSamples);
+    project.addPattern();
+    InstrumentTrack& lead = project.getPattern(0).addTrack("Lead");
+    lead.setKind(TrackKind::Melody);
+    CHECK(lead.loadWavFile(kKick));
+    lead.setRelease(0.3);
+    lead.addNote(0, 12, InstrumentTrack::kStepCount);
+
+    PlaybackEngine engine(project);
+    engine.setMode(PlaybackEngine::Mode::PlayAll);
+    engine.play();
+    const double step = PlaybackEngine::stepDurationSeconds(project.getBpm()) + 1e-9;
+    for (int s = 0; s < Pattern::kStepCount - 1; ++s) {
+        engine.update(step);
+    }
+    const InstrumentTrack& playing = project.getPattern(0).getTrack(project.getPattern(0).getTrackCount() - 1);
+    CHECK(playing.getSoundingNoteCount() == 1);   // 第 16 格，還在響
+    engine.update(step);                           // 換到 Pattern 2
+    CHECK(engine.getPlayingPatternIndex() == 1);
+    CHECK(playing.getSoundingNoteCount() == 0);
+    CHECK(playing.getReleasingNoteCount() == 1);   // 照 release 淡出
+    engine.stop();
+}
+
 }  // namespace
 
 int main() {
@@ -149,6 +250,11 @@ int main() {
         {"Settings survive move assignment", testSettingsSurviveMoveAssignment},
         {"Settings survive moveTrack and copies", testSettingsSurviveMoveTrackAndCopies},
         {"Relocating a sample keeps the sound", testRelocateSample},
+        {"Release time is clamped", testReleaseClamp},
+        {"A note that ends fades with the release", testNoteEndStartsRelease},
+        {"Short and long release", testShortAndLongRelease},
+        {"releaseNotes() and stop()", testReleaseNotesAndStop},
+        {"Changing pattern releases long notes", testEngineReleasesWhenPatternChanges},
     };
     for (const auto& [name, fn] : tests) {
         const int before = failures;

@@ -198,6 +198,7 @@ public:
     void previewNote(int row);   // 旋律：試聽第 row 列的音高（piano roll 點琴鍵用）
     void stop();
     int  getSoundingNoteCount() const;   // 旋律：長度還沒到、還在響的音符數（測試 / 畫面用）
+    int  getReleasingNoteCount() const;  // 旋律：已經結束、正在照 release 淡出的音符數（測試用）
 
 private:
     static void checkIndex(int index);
