@@ -143,7 +143,7 @@ void testRelocateSample() {
     t.stop();
 }
 
-// ---- 旋律音符的 release（音符結束後照樂器的 release 淡出，不是瞬間切掉）-----------
+// ---- 旋律音符結束就停（只留 20 ms 淡出防爆音；release 設多長都一樣）------------
 InstrumentTrack makeMelody(double release) {
     InstrumentTrack t("Lead");
     t.setKind(TrackKind::Melody);
@@ -161,7 +161,7 @@ void testReleaseClamp() {
     CHECK(t.getRelease() == InstrumentTrack::kMaxRelease);
 }
 
-void testNoteEndStartsRelease() {
+void testNoteStopsWhenItEnds() {
     InstrumentTrack t = makeMelody(0.5);
     t.addNote(0, 12, 2);                 // 第 0~1 格
     t.playStep(0);
@@ -170,29 +170,25 @@ void testNoteEndStartsRelease() {
     CHECK(t.getReleasingNoteCount() == 0);
     t.playStep(2);                       // 長度到了
     CHECK(t.getSoundingNoteCount() == 0);
-    CHECK(t.getReleasingNoteCount() == 1);   // 不是瞬間切掉，而是開始淡出
-    t.update(0.3);
-    CHECK(t.getReleasingNoteCount() == 1);   // release 0.5 秒：0.3 秒時還在淡出
-    t.update(0.3);
-    CHECK(t.getReleasingNoteCount() == 0);   // 0.6 秒：淡出結束
+    CHECK(t.getReleasingNoteCount() == 1);   // 20 ms 淡出中（不是「喀」一聲切掉）
+    t.update(InstrumentTrack::kVoiceFadeSeconds / 2);
+    CHECK(t.getReleasingNoteCount() == 1);
+    t.update(InstrumentTrack::kVoiceFadeSeconds / 2 + 0.001);
+    CHECK(t.getReleasingNoteCount() == 0);   // 20 ms 後就停了，不會照 release 0.5 秒拖著
 }
 
-void testShortAndLongRelease() {
-    InstrumentTrack quick = makeMelody(InstrumentTrack::kMinRelease);
-    quick.addNote(0, 0, 1);
-    quick.playStep(0);
-    quick.playStep(1);
-    quick.update(InstrumentTrack::kMinRelease + 0.005);
-    CHECK(quick.getReleasingNoteCount() == 0);
-
-    InstrumentTrack slow = makeMelody(2.0);
-    slow.addNote(0, 0, 1);
-    slow.playStep(0);
-    slow.playStep(1);
-    slow.update(1.9);
-    CHECK(slow.getReleasingNoteCount() == 1);
-    slow.update(0.2);
-    CHECK(slow.getReleasingNoteCount() == 0);
+void testLongReleaseDoesNotLengthenNotes() {
+    // 管風琴、馬林巴這些樂器的 release 不一樣，但音符結束時一樣是 20 ms 就停
+    for (double release : {InstrumentTrack::kMinRelease, 0.4, InstrumentTrack::kMaxRelease}) {
+        InstrumentTrack t = makeMelody(release);
+        t.addNote(0, 0, 1);
+        t.playStep(0);
+        t.playStep(1);
+        CHECK(t.getReleasingNoteCount() == 1);
+        t.update(InstrumentTrack::kVoiceFadeSeconds + 0.005);
+        CHECK(t.getReleasingNoteCount() == 0);
+        CHECK(t.getSoundingNoteCount() == 0);
+    }
 }
 
 void testReleaseNotesAndStop() {
@@ -205,7 +201,7 @@ void testReleaseNotesAndStop() {
     t.releaseNotes();                    // 換 Pattern 時播放引擎會呼叫：全部放開
     CHECK(t.getSoundingNoteCount() == 0);
     CHECK(t.getReleasingNoteCount() == 3);
-    t.update(0.5);
+    t.update(InstrumentTrack::kVoiceFadeSeconds + 0.005);   // release 0.4，但 20 ms 就停
     CHECK(t.getReleasingNoteCount() == 0);
 
     t.stop();
@@ -239,7 +235,9 @@ void testEngineReleasesWhenPatternChanges() {
     engine.update(step);                           // 換到 Pattern 2
     CHECK(engine.getPlayingPatternIndex() == 1);
     CHECK(playing.getSoundingNoteCount() == 0);
-    CHECK(playing.getReleasingNoteCount() == 1);   // 照 release 淡出
+    CHECK(playing.getReleasingNoteCount() == 1);   // 20 ms 淡出中
+    engine.update(step);                           // 下一格：早就停了
+    CHECK(playing.getReleasingNoteCount() == 0);
     engine.stop();
 }
 
@@ -325,8 +323,8 @@ int main() {
         {"Settings survive moveTrack and copies", testSettingsSurviveMoveTrackAndCopies},
         {"Relocating a sample keeps the sound", testRelocateSample},
         {"Release time is clamped", testReleaseClamp},
-        {"A note that ends fades with the release", testNoteEndStartsRelease},
-        {"Short and long release", testShortAndLongRelease},
+        {"A note stops 20 ms after it ends", testNoteStopsWhenItEnds},
+        {"A long release does not lengthen notes", testLongReleaseDoesNotLengthenNotes},
         {"releaseNotes() and stop()", testReleaseNotesAndStop},
         {"Changing pattern releases long notes", testEngineReleasesWhenPatternChanges},
         {"Step defaults and clamps", testStepDefaultsAndClamps},

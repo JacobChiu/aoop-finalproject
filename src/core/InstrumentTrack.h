@@ -117,10 +117,11 @@ public:
     // 播放中轉也會馬上聽到；濾波器本身在 core/Filter（WAV 匯出用同一個）
     int  getFilter() const;
     void setFilter(int amount);
-    // Release 秒數（內建樂器由 instruments.json 決定）
+    // Release 秒數（內建樂器由 instruments.json 決定）。
+    // 目前音符一律在結束時停止（20 ms 淡出），release 只保存在專案檔裡、不影響聲音
     double getRelease() const;
     void   setRelease(double seconds);
-    // 還按著的音符全部「放開」：用 release 自然淡出（換小節、換 Pattern 時用，不像 fadeOut 那樣 20 ms 切掉）
+    // 還按著的音符全部「放開」：20 ms 淡出後停止（換 Pattern 時用）
     void releaseNotes();
     int  getChokeGroup() const;
     void setChokeGroup(int group);
@@ -146,7 +147,7 @@ public:
     // 避免「喀」一聲。20 ms 是取樣器常見的預設值（例如 HISE 的 voice fade time）
     static constexpr double kVoiceFadeSeconds = 0.020;
     // Release（組員 B 加的）：旋律音符「放開」之後還響多久才淡出完。
-    // 被切掉（換音、Choke、靜音）一樣是上面的 20 ms；正常結束的音符用 release，長音才不會在小節線被硬切
+    // 組員 A 改成：音符結束就停（一樣用上面的 20 ms），所以 release 目前只存在專案檔裡，不影響聲音
     static constexpr double kDefaultRelease = 0.25;
     static constexpr double kMinRelease     = 0.02;
     static constexpr double kMaxRelease     = 3.0;
